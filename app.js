@@ -11,6 +11,7 @@
   function del(k) { try { LS.removeItem('amjad_' + k); } catch (e) {} }
 
   var state = { token: get('token', ''), user: get('user', null), menu: get('menu', null), sending: false };
+  function menu() { var m = state.menu || {}; m.forms = m.forms || []; m.views = m.views || []; state.menu = m; return m; }
 
   // ---------- أدوات ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -57,10 +58,10 @@
   function dequeue(id) { saveOutbox(outbox().filter(function (x) { return x.clientId !== id; })); }
   function markOutbox(id, patch) { saveOutbox(outbox().map(function (x) { return x.clientId === id ? Object.assign(x, patch) : x; })); }
 
-  var flushing = false;
+  var flushing = false, inFlight = {}; // inFlight: إدخالات يرسلها النموذج الآن، لا يعيد صندوق الإرسال إرسالها (منع التكرار)
   function flushOutbox() {
     if (flushing || !state.token) return Promise.resolve();
-    var pending = outbox().filter(function (x) { return x.status !== 'error'; });
+    var pending = outbox().filter(function (x) { return x.status !== 'error' && !inFlight[x.clientId]; });
     if (!pending.length) return Promise.resolve();
     flushing = true;
     var sent = 0;
@@ -98,7 +99,7 @@
   function logout(expired) {
     state.token = ''; state.user = null; state.menu = null;
     del('token'); del('user'); del('menu'); del('home');
-    Object.keys(LS).forEach(function (k) { if (/^amjad_(form_|view_)/.test(k)) LS.removeItem(k); });
+    try { Object.keys(LS).forEach(function (k) { if (/^amjad_(form_|view_)/.test(k) || (!expired && /^amjad_(draft_|vis_)/.test(k))) LS.removeItem(k); }); } catch (e) {}
     if (expired) toast('انتهت الجلسة، سجّل الدخول من جديد');
     location.hash = '#/login'; route();
   }
@@ -358,7 +359,7 @@
 
   // ---------- الرئيسية ----------
   function viewHome() {
-    var u = state.user || {}, m = state.menu || { forms: [], views: [] };
+    var u = state.user || {}, m = menu();
     var html = '<div class="card userline"><div><b>' + esc(u.name || u.email) + '</b><div class="muted" dir="ltr" style="text-align:right">' + esc(u.email) + '</div></div>' +
       '<div><span class="role">' + esc(u.roleLabel || '') + '</span> <button id="out" class="btn small ghost">خروج</button></div></div>';
     html += '<div id="alerts"></div><div id="mysubs"></div><div id="kpis"></div>';
@@ -387,7 +388,7 @@
   var homeSeq = 0;
   var SEEN = { abs_daily: 1 }; // خانات يختفي إشعارها بمجرد فتحها
   function refreshHome() {
-    var m = state.menu || { views: [] };
+    var m = menu();
     if (!m.views.length || !state.token) return;
     var seq = ++homeSeq;
     api('home').then(function (j) { if (seq !== homeSeq) return; set('home', j.home); renderKpis(j.home); }).catch(function (e) { if (e.auth) logout(true); });
@@ -818,6 +819,7 @@
     var page = F.def.pages[F.page];
     for (var i = 0; i < page.items.length; i++) {
       var it = page.items[i];
+      if (it.type === 'checkbox' && isAbsPage(page) && F.answers['__noabs_' + F.page] === true) continue;
       if (it.required && isEmpty(F.answers[it.id])) return 'الحقل «' + it.title + '» مطلوب';
       if (String(F.answers[it.id] || '').indexOf('__MISSING__') === 0) return 'اسمك غير موجود في قائمة النموذج. راجع الوكيل.';
     }
@@ -850,12 +852,15 @@
     var entry = { clientId: uuid(), formKey: F.key, title: F.def.title, answers: c.answers, visitedPages: c.visitedPages, createdAt: new Date().toISOString(), status: 'sending', summary: summary(c.answers) };
     queue(entry);               // يُحفظ في الجهاز قبل الإرسال؛ لا يضيع حتى لو أُغلق التطبيق
     del('draft_' + F.key);
+    inFlight[entry.clientId] = 1;
     api('submit', { formKey: entry.formKey, answers: entry.answers, visitedPages: entry.visitedPages, clientId: entry.clientId }, 60000)
       .then(function (j) {
+        delete inFlight[entry.clientId];
         dequeue(entry.clientId); state.sending = false;
         viewDone(true, j.savedAt);
       })
       .catch(function (e) {
+        delete inFlight[entry.clientId];
         state.sending = false;
         if (e.auth) { markOutbox(entry.clientId, { status: 'pending' }); return logout(true); }
         if (e.server) {
@@ -884,7 +889,7 @@
         '<div class="actions"><button class="btn" id="retry">إعادة المحاولة</button><a class="btn ghost" href="#/home">الرئيسية</a></div>');
       document.getElementById('retry').onclick = function () {
         this.disabled = true; this.textContent = 'جارٍ الإرسال…';
-        flushOutbox().then(function () { if (!outbox().length) toast('✓ تم الإرسال والحفظ'); location.hash = '#/outbox'; route(); });
+        flushOutbox().then(function () { if (!outbox().length) toast('✓ تم الإرسال والحفظ'); if (location.hash === '#/outbox') route(); else location.hash = '#/outbox'; });
       };
     }
   }
@@ -1330,6 +1335,7 @@
       '.wles{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.wles .btn{font-size:13px;padding:7px 10px}details.wp{margin:6px 0}details.wp summary{font-weight:800;cursor:pointer;padding:6px 0;color:var(--blue-d)}';
     document.head.appendChild(st);
   }
+  function numScores(o) { var r = {}; Object.keys(o || {}).forEach(function (k) { var n = Number(o[k]); if (o[k] !== '' && o[k] !== null && !isNaN(n)) r[k] = n; }); return r; }
   function visPct(scores) {
     var s = 0, n = 0; Object.keys(scores || {}).forEach(function (k) { var v = +scores[k]; if (v >= 1 && v <= 5) { s += v; n++; } });
     var p = n ? Math.round(s * 1000 / (n * 5)) / 10 : '';
@@ -1386,7 +1392,7 @@
         b.onclick = function () {
           var v = j.visits.filter(function (x) { return x.id === b.dataset.del; })[0];
           if (!confirm('حذف زيارة أ. ' + v.t + ' يوم ' + v.date + '؟')) return;
-          api('visDel', { id: v.id }).then(function () { toast('تم الحذف'); load(); }).catch(function (e) { toast(e.message); });
+          api('visDel', { id: v.id }).then(function () { toast('تم الحذف'); load(); }).catch(function (e) { if (e.auth) return logout(true); toast(e.message); });
         };
       });
     }
@@ -1423,7 +1429,7 @@
         this.disabled = true;
         api(v ? 'visMove' : 'visAdd', v ? { id: v.id, date: d, p: p } : { t: t, date: d, p: p }).then(function () {
           $f.innerHTML = ''; toast('تم الحفظ ✓'); var mo = d.slice(0, 7); if (mo !== month) { month = mo; document.getElementById('vm').value = mo; } load();
-        }).catch(function (e) { toast(e.message); document.getElementById('fok').disabled = false; });
+        }).catch(function (e) { if (e.auth) return logout(true); toast(e.message); var fb = document.getElementById('fok'); if (fb) fb.disabled = false; });
       };
     }
     document.getElementById('vm').onchange = function () { month = this.value || month; load(); };
@@ -1474,7 +1480,7 @@
       });
     }
     function walkForm(o) {
-      var j = WK.data, L = j.lessons.filter(function (x) { return x.p === o.p && x.t === o.t; })[0] || o, sc = Object.assign({}, o.scores || {});
+      var j = WK.data, L = j.lessons.filter(function (x) { return x.p === o.p && x.t === o.t; })[0] || o, sc = numScores(o.scores);
       var $f = document.getElementById('wform');
       $f.innerHTML = '<div class="vbox"><b>🚶 جولة: الحصة ' + L.p + ' · ' + esc(L.c || '') + ' · أ. ' + esc(L.t) + '</b><div class="vm">' + esc(L.s || '') + '</div>' +
         j.items.map(function (w) {
@@ -1504,7 +1510,7 @@
       api('visPlan', { month: month }, 60000).then(function (j) {
         toast(j.msg || ('أُضيفت ' + j.added + ' زيارة' + (j.missed && j.missed.length ? ' — تعذّر جدولة: ' + j.missed.join('، ') : '')), 5000);
         b.disabled = false; b.textContent = '⚙️ إنشاء أجندة الشهر'; load();
-      }).catch(function (e) { toast(e.message, 5000); b.disabled = false; b.textContent = '⚙️ إنشاء أجندة الشهر'; });
+      }).catch(function (e) { if (e.auth) return logout(true); toast(e.message, 5000); b.disabled = false; b.textContent = '⚙️ إنشاء أجندة الشهر'; });
     };
     load();
   }
@@ -1524,6 +1530,7 @@
   function renderEval(v, j) {
     var key = 'vis_' + v.id, loc = get(key, null);
     var E = loc && loc.scores ? loc : { scores: v.scores || {}, topic: v.topic || '', str: v.str || '', imp: v.imp || '', rec: v.rec || '' };
+    E.scores = numScores(E.scores);
     var fin = /معتمدة|أُرسلت/.test(v.st), sent = /أُرسلت/.test(v.st);
     var save = function () { E.at = new Date().toISOString(); set(key, E); };
     var html = '<button class="back" onclick="location.hash=\'#/visits\'">→ الأجندة</button><h1>📝 تقييم زيارة صفية</h1>' +
@@ -1609,7 +1616,7 @@
           toast('أُرسل التقرير إلى ' + r.to + ' ✓', 4000);
           var i = VS.data.visits.map(function (x) { return x.id; }).indexOf(v.id); if (i >= 0) VS.data.visits[i] = r.visit;
           renderEval(r.visit, VS.data);
-        }).catch(function (e) { b.disabled = false; b.textContent = '📧 إرسال بالبريد للمعلم'; toast(e.message, 5000); });
+        }).catch(function (e) { if (e.auth) return logout(true); b.disabled = false; b.textContent = '📧 إرسال بالبريد للمعلم'; toast(e.message, 5000); });
       };
     }
   }
@@ -1620,6 +1627,7 @@
     document.body.classList.toggle('wide', /^#\/(view|report|subs)\b/.test(location.hash || ''));
     var hash = location.hash || '#/home';
     if (!state.token) { return viewLogin('email'); }
+    menu();
     var m = hash.match(/^#\/(\w+)(?:\/([\w-]+))?/) || [];
     if (m[1] === 'form' && m[2]) {
       if (!(state.menu.forms || []).some(function (f) { return f.key === m[2]; })) { location.hash = '#/home'; return; }
@@ -1652,9 +1660,10 @@
   // تحديث تلقائي: عند نشر نسخة جديدة يُعاد تحميل التطبيق (إلا أثناء تعبئة نموذج فيُؤجَّل للعودة للرئيسية)
   if ('serviceWorker' in navigator) {
     var hadCtl = !!navigator.serviceWorker.controller, pendingReload = false;
-    var doReload = function () { if (/^#\/form\//.test(location.hash || '') || state.sending) { pendingReload = true; return; } location.reload(); };
+    var atHome = function () { return /^(#\/(home|login)?)?$/.test(location.hash || ''); };
+    var doReload = function () { if (!atHome() || state.sending || document.querySelector('.overlay')) { pendingReload = true; return; } location.reload(); };
     navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadCtl) doReload(); hadCtl = true; });
-    window.addEventListener('hashchange', function () { if (pendingReload && !/^#\/form\//.test(location.hash || '')) location.reload(); });
+    window.addEventListener('hashchange', function () { if (pendingReload && atHome() && !state.sending) location.reload(); });
     var checkUpd = function () { navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {}); };
     document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpd(); });
     setInterval(checkUpd, 10 * 60 * 1000);
