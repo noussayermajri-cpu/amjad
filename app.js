@@ -365,6 +365,7 @@
     html += '<div id="alerts"></div><div id="mysubs"></div><div id="kpis"></div>';
     if (m.subs || /admin|director|supervisor/.test((u.roles || []).join(','))) html += '<div class="grid"><a class="tile report" href="#/subs">🔄 حصص الانتظار<small>توزيع آلي حسب جدول المعلمين ونصاب اليوم</small></a></div>';
     if (m.visits || /admin|director|supervisor/.test((u.roles || []).join(','))) html += '<div class="grid"><a class="tile report" href="#/visits">🗓️ الزيارات الصفية وتقييم الأداء<small>أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب</small></a></div>';
+    if (m.views.some(function (v) { return v.key === 'tch_viol'; })) html += '<div class="grid"><a class="tile report" href="#/viol">📄 نماذج المساءلات<small>طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة</small></a></div>';
     if (m.reports || /admin|director|supervisor/.test((u.roles || []).join(','))) html += '<div class="grid"><a class="tile report" href="#/report">📊 تقارير الأداء (أسبوعي / شهري)<small>قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة</small></a></div>';
     if (m.forms.length) {
       html += '<h2>الإدخال</h2><div class="grid">' + m.forms.map(function (f) {
@@ -912,6 +913,158 @@
     $app.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { if (confirm('حذف هذا الإدخال نهائياً؟')) { dequeue(b.dataset.del); viewOutbox(); } }; });
   }
 
+  // أدوات مشتركة لنموذج المساءلة (تُستعمل من لوحة «رصد المخالفات» ومن خانة «نماذج المساءلات»)
+  function txt(c) { return c && typeof c === 'object' ? (c.t || '') : String(c == null ? '' : c); }
+  function colVal(sec, row, re) { for (var i = 0; i < sec.header.length; i++) if (re.test(txt(sec.header[i].t))) return txt(row.cells[i]); return ''; }
+  function clean(d) { return String(d || '').replace(/^[^\u0600-\u06FFA-Za-z0-9]+/, '').trim(); }
+  // ---------- نموذج المساءلة: يُعرض مكتملاً (المخالفة + إفادة المعلم + القرار) للطباعة أو الحفظ PDF ----------
+  function cleanReply(t) {
+    t = String(t || '').replace(/[‎‏‪-‮]/g, '');
+    var m = /\s*\((رد بالبريد[^)]*)\)\s*$/.exec(t), meta = '';
+    if (m) { meta = m[1]; t = t.slice(0, m.index); }
+    t = t.replace(/\s*(في|On)\s[^\n]{0,90}?(كتب|wrote)\s*[^\n]*$/, ''); // حذف سطر الاقتباس من رسالة البريد
+    var d = /(\d{4}\/\d{1,2}\/\d{1,2})/.exec(meta);
+    return { text: t.trim(), date: d ? d[1] : '', mail: !!meta };
+  }
+  function docCss() {
+    if (document.getElementById('docCss')) return;
+    var st = document.createElement('style'); st.id = 'docCss';
+    st.textContent = '.docov{position:fixed;inset:0;z-index:60;background:#eef2f4;overflow:auto;-webkit-overflow-scrolling:touch}' +
+      '.docbar{position:sticky;top:0;z-index:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;background:#fff;border-bottom:2px solid var(--blue);padding:8px;padding-top:max(8px,env(safe-area-inset-top))}' +
+      '.mdoc{background:#fff;color:#111;width:100%;max-width:794px;margin:10px auto;padding:22px 26px;box-sizing:border-box;font-size:16px;line-height:1.75;direction:rtl}' +
+      '.mdoc .mh{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:3px solid #1A9BD7;padding-bottom:8px}' +
+      '.mdoc .mh img{height:62px}.mdoc .mh .n{text-align:center;flex:1}.mdoc .mh .n b{display:block;color:#1A9BD7;font-size:20px}.mdoc .mh .n span{display:block;color:#1A9BD7;font-weight:700;font-size:13px;letter-spacing:.3px}.mdoc .mh .n i{color:#6f9a4e;font-size:12px}' +
+      '.mdoc .mh .o{font-size:13px;font-weight:700;color:#137aab;text-align:left;line-height:1.5}' +
+      '.mdoc h2{margin:12px 0 4px;text-align:center;font-size:22px;color:#137aab}' +
+      '.mdoc .mt{width:100%;border-collapse:collapse;margin:4px 0;table-layout:fixed}.mdoc .mt td{border:1px solid #9fb3bf;padding:5px 8px;vertical-align:top;overflow-wrap:anywhere}.mdoc .mt td.k{background:#eef5e7;font-weight:700;width:22%;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '@media (max-width:600px){.mdoc{padding:14px 10px;font-size:14.5px}.mdoc .mh img{height:44px}.mdoc .mh .n b{font-size:16px}.mdoc .mh .n span{font-size:10px}.mdoc .mh .o{font-size:11px}.mdoc .mt td{padding:4px 5px}.mdoc .mt td.k{width:26%}}' +
+      '.mdoc .sec{margin:12px 0 4px;background:#8DB56B;color:#fff;font-weight:800;padding:4px 10px;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '.mdoc .box{border:1px solid #9fb3bf;border-radius:4px;padding:8px 10px;min-height:44px;white-space:pre-wrap}.mdoc .dots{color:#8a99a3;white-space:pre-line}' +
+      '.mdoc .sig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-top:10px}.mdoc .sig b{display:block;color:#137aab}.mdoc .sig small{display:block;margin-top:18px;color:#555}' +
+      '.mdoc .ft{margin-top:12px;text-align:center;font-size:12px;color:#c0392b;font-weight:700}' +
+      '@media print{body.printdoc>*:not(.docov){display:none!important}body.printdoc .docov{position:static;overflow:visible;background:#fff}body.printdoc .docbar{display:none!important}body.printdoc .mdoc{margin:0;max-width:none;padding:0}body.printdoc .mdoc{font-size:12.5px;line-height:1.45}body.printdoc .mdoc .mt td{padding:3px 6px}body.printdoc .mdoc .sec{margin:7px 0 3px;padding:2px 8px}body.printdoc .mdoc .box{padding:5px 8px;min-height:0}body.printdoc .mdoc h2{margin:6px 0 3px;font-size:19px}body.printdoc .mdoc .mh img{height:52px}body.printdoc .mdoc .sig small{margin-top:10px}@page{size:A4;margin:12mm}}';
+    document.head.appendChild(st);
+  }
+  function violDocHtml(sec, row) {
+    var g = function (re) { return colVal(sec, row, re).trim(); };
+    var no = g(/^رقم$/), tch = g(/^المعلم$/), sub = g(/^المادة$/), dt = g(/تاريخ المخالفة/), by = g(/الراصد/), vio = g(/^المخالفة$/),
+      desc = g(/وصف الواقعة/), rep_ = g(/^التكرار$/), dec = clean(g(/القرار ▼|③ القرار|^القرار$/)), decD = g(/تاريخ القرار/), note = g(/^ملاحظات$/);
+    var R = cleanReply(g(/إفادة المعلم/));
+    var dots = '<div class="dots">..........................................................................................\n..........................................................................................\n..........................................................................................</div>';
+    var td = function (k, v) { return '<td class="k">' + esc(k) + '</td><td>' + (v ? esc(v) : '&nbsp;') + '</td>'; };
+    var today = todayISO().replace(/-/g, '/');
+    return '<div class="mdoc" id="mdoc">' +
+      '<div class="mh"><img src="icons/logo.png" alt="AL-AMJAD"><div class="n"><b>مدارس الأمجاد العالمية</b><span>AL-AMJAD INTERNATIONAL SCHOOLS</span><i>Learning for the life</i></div><div class="o">قسم البنين<br>وكالة شؤون المعلمين</div></div>' +
+      '<h2>نموذج مساءلة إدارية</h2>' +
+      '<table class="mt"><tr>' + td('رقم المساءلة', no) + td('تاريخ النموذج', dt || today) + '</tr></table>' +
+      '<div class="sec">أولاً: بيانات المعلم</div><table class="mt"><tr>' + td('اسم المعلم', tch) + (sub ? td('المادة', sub) : '') + '</tr></table>' +
+      '<div class="sec">ثانياً: بيانات المخالفة</div><table class="mt">' +
+      '<tr>' + td('تاريخ المخالفة', dt) + td('جهة الرصد', by) + '</tr>' +
+      '<tr><td class="k">المخالفة</td><td colspan="3">' + esc(vio) + '</td></tr>' +
+      '<tr><td class="k">وصف الواقعة</td><td colspan="3">' + (desc ? esc(desc) : '&nbsp;') + '</td></tr>' +
+      '<tr>' + td('رقم التكرار', rep_) + td('مدة احتساب التكرار', '180 يوماً') + '</tr></table>' +
+      '<div class="sec">ثالثاً: طلب الإفادة</div><div class="box">المكرم الأستاذ/ ' + esc(tch) + '      المحترم\nالسلام عليكم ورحمة الله وبركاته، وبعد:\nعملاً بالمادة (71) من نظام العمل، نأمل إفادتنا خطياً عن أسباب المخالفة الموضحة أعلاه خلال (24 ساعة) من وقت استلامكم هذا النموذج، علماً بأنه في حال عدم الرد يُتخذ القرار وفق لائحة الجزاءات المعتمدة.</div>' +
+      '<div class="sec">رابعاً: إفادة المعلم</div>' + (R.text ? '<div class="box">' + esc(R.text) + '</div>' : dots) +
+      '<table class="mt"><tr>' + td('تاريخ الإفادة', R.date) + td('طريقة الرد', R.text ? (R.mail ? 'بالبريد الإلكتروني' : 'خطياً') : '') + '</tr></table>' +
+      '<div class="sec">خامساً: قرار الإدارة</div><table class="mt">' +
+      '<tr><td class="k">القرار</td><td colspan="3"><b>' + (dec ? esc(dec) : '&nbsp;') + '</b></td></tr>' +
+      '<tr><td class="k">ملاحظات</td><td colspan="3">' + (note ? esc(note) : '&nbsp;') + '</td></tr>' +
+      '<tr>' + td('تاريخ القرار', decD || (dec ? today : '')) + '<td class="k">الحالة</td><td>' + esc(clean(g(/^الحالة$/))) + '</td></tr></table>' +
+      '<div class="sig"><div><b>وكيل شؤون المعلمين</b>نصير الماجري<small>التوقيع: ................</small></div><div><b>المشرف التعليمي</b>محمد صابر رمضان<small>التوقيع: ................</small></div><div><b>مدير المدرسة</b>سعد سعود العتيبي<small>التوقيع: ................</small></div></div>' +
+      '<div class="box" style="margin-top:12px"><b>العلم بالجزاء (المادة 72 من نظام العمل):</b> أقرّ أنا الموقع أدناه بعلمي بالقرار المتخذ بحقي.\nاسم المعلم: ' + esc(tch) + '          التوقيع: ........................</div>' +
+      '<div class="ft">سري – يُحفظ أصل هذا النموذج في الملف الخاص بالمعلم</div></div>';
+  }
+  function openViolDoc(sec, row) {
+    docCss();
+    var no = colVal(sec, row, /^رقم$/).trim(), tch = colVal(sec, row, /^المعلم$/).trim();
+    var fname = ('مساءلة ' + no + ' - ' + tch).replace(/[\\/:*?"<>|]/g, '-') + '.pdf';
+    var ov = document.createElement('div'); ov.className = 'docov';
+    ov.innerHTML = '<div class="docbar"><button class="btn small" id="dpr">🖨️ طباعة</button><button class="btn small green" id="dsh">📤 إرسال PDF</button><button class="btn small ghost" id="dml">📧 للمعلم بالبريد</button><button class="btn small ghost" id="ddl">⬇ حفظ PDF</button><button class="btn small ghost" id="dcl">✕ إغلاق</button></div>' + violDocHtml(sec, row);
+    document.body.appendChild(ov); document.body.classList.add('printdoc');
+    var close = function () { ov.remove(); document.body.classList.remove('printdoc'); };
+    document.getElementById('dcl').onclick = close;
+    document.getElementById('dpr').onclick = function () { window.print(); };
+    // ملف PDF يُنشأ في خادم المدرسة (Google) فيظهر الخط العربي سليماً، وتُحفظ نسخة سرية في درايف
+    var make = function (btn) {
+      var t = btn.textContent; btn.disabled = true; btn.textContent = '⏳ جارٍ إنشاء PDF…';
+      return api('violPdf', { no: no }, 90000).then(function (r) {
+        btn.disabled = false; btn.textContent = t;
+        var bin = atob(r.b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        return new Blob([u], { type: 'application/pdf' });
+      }, function (e) { btn.disabled = false; btn.textContent = t; if (e.auth) { close(); logout(true); } throw e; });
+    };
+    var save = function (blob) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname;
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    };
+    var errMsg = function (e) { if (!e.auth) toast(e.net ? 'تعذر الاتصال، حاول مرة أخرى' : e.message, 5000); };
+    document.getElementById('ddl').onclick = function () { make(this).then(save).catch(errMsg); };
+    document.getElementById('dml').onclick = function () {
+      var b = this; if (!confirm('إرسال نموذج المساءلة PDF إلى بريد أ. ' + tch + '؟')) return;
+      b.disabled = true; var t = b.textContent; b.textContent = '⏳ جارٍ الإرسال…';
+      api('violMail', { no: no }, 90000).then(function (r) { b.disabled = false; b.textContent = t; toast('✓ أُرسل النموذج إلى ' + r.to, 5000); })
+        .catch(function (e) { b.disabled = false; b.textContent = t; if (e.auth) { close(); return logout(true); } errMsg(e); });
+    };
+    // المشاركة تحتاج ضغطة مباشرة من المستخدم؛ إن انتهت مهلتها أثناء تجهيز الملف يصبح الزر «مشاركة الملف الآن»
+    var ready = null, shareBtn = document.getElementById('dsh');
+    var share = function (blob) {
+      var file = new File([blob], fname, { type: 'application/pdf' });
+      if (!(navigator.canShare && navigator.canShare({ files: [file] }))) { save(blob); toast('تم حفظ الملف، أرفقه في واتساب أو البريد', 5000); return; }
+      navigator.share({ files: [file], title: fname.replace(/\.pdf$/, '') }).then(function () { ready = null; shareBtn.textContent = '📤 إرسال PDF'; })
+        .catch(function (e) {
+          if (e && e.name === 'NotAllowedError') { shareBtn.textContent = '📤 الملف جاهز – اضغط للمشاركة'; toast('الملف جاهز، اضغط الزر مرة أخرى للمشاركة', 4000); }
+          else if (e && e.name !== 'AbortError') save(blob);
+        });
+    };
+    shareBtn.onclick = function () {
+      if (ready) return share(ready);
+      make(this).then(function (blob) { ready = blob; share(blob); }).catch(errMsg);
+    };
+  }
+
+  // ---------- خانة مستقلة: نماذج المساءلات (طباعة / PDF / بريد) ----------
+  function viewViol() {
+    var back = '<button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button>';
+    var f = get('violFilter', 'all'), SEC = null;
+    h(back + '<h1>📄 نماذج المساءلات</h1><div class="loading">جارٍ التحميل…</div>');
+    function stKind(st) { return /مغلق|✅/.test(st) ? 'done' : /رد|بانتظار قرار/.test(st) ? 'dec' : 'wait'; }
+    function draw() {
+      var rows = SEC.rows.filter(function (r) { return colVal(SEC, r, /^رقم$/).trim() && colVal(SEC, r, /^المعلم$/).trim(); }).slice().reverse();
+      var cnt = { all: rows.length, dec: 0, wait: 0, done: 0 };
+      rows.forEach(function (r) { cnt[stKind(colVal(SEC, r, /^الحالة$/))]++; });
+      var tabs = [['all', 'الكل'], ['dec', 'ردّ المعلم – بانتظار القرار'], ['wait', 'بانتظار رد المعلم'], ['done', 'مغلقة']];
+      var q = (document.getElementById('vq') || {}).value || '';
+      var html = back + '<h1>📄 نماذج المساءلات</h1>' +
+        '<p class="help" style="margin:0 0 8px">افتح نموذج أي مساءلة لطباعته أو إرساله PDF. يظهر فيه رد المعلم وقرار الإدارة تلقائياً. لاتخاذ القرار افتح لوحة «رصد المخالفات».</p>' +
+        '<div class="ptabs">' + tabs.map(function (t) { return '<button class="btn small ' + (t[0] === f ? '' : 'ghost') + '" data-f="' + t[0] + '">' + t[1] + ' (' + cnt[t[0]] + ')</button>'; }).join('') + '</div>' +
+        '<div class="toolbar"><input type="search" id="vq" placeholder="🔎 ابحث باسم المعلم أو رقم المساءلة…" value="' + esc(q) + '"></div><div id="vlst">';
+      var shown = rows.filter(function (r) { return f === 'all' || stKind(colVal(SEC, r, /^الحالة$/)) === f; });
+      if (!shown.length) html += '<div class="infoline">لا توجد مساءلات هنا ✓</div>';
+      shown.forEach(function (r) {
+        var i = SEC.rows.indexOf(r), st = colVal(SEC, r, /^الحالة$/), k = stKind(st), dec = clean(colVal(SEC, r, /القرار ▼|③ القرار|^القرار$/));
+        html += '<div class="card vrow2" data-s="' + esc(colVal(SEC, r, /^رقم$/) + ' ' + colVal(SEC, r, /^المعلم$/)) + '" style="border-right:5px solid ' + (k === 'done' ? 'var(--green)' : k === 'dec' ? '#e67e22' : '#d4a017') + '">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>رقم ' + esc(colVal(SEC, r, /^رقم$/)) + ' · أ. ' + esc(colVal(SEC, r, /^المعلم$/)) + '</b><span class="chip ' + (k === 'done' ? 'ok' : 'warn') + '">' + esc(st) + '</span></div>' +
+          '<div class="muted" style="margin:4px 0">' + esc(colVal(SEC, r, /تاريخ المخالفة/)) + ' – ' + esc(colVal(SEC, r, /^المخالفة$/)) + '</div>' +
+          (dec ? '<div style="margin:2px 0 4px"><b>القرار:</b> ' + esc(dec) + '</div>' : '') +
+          '<button class="btn small" data-o="' + i + '">📄 فتح النموذج (طباعة / PDF)</button></div>';
+      });
+      h(html + '</div>');
+      Array.prototype.forEach.call($app.querySelectorAll('[data-f]'), function (b) { b.onclick = function () { f = b.getAttribute('data-f'); set('violFilter', f); draw(); }; });
+      Array.prototype.forEach.call($app.querySelectorAll('[data-o]'), function (b) { b.onclick = function () { openViolDoc(SEC, SEC.rows[+b.getAttribute('data-o')]); }; });
+      var vq = document.getElementById('vq');
+      var ap = function () { var t = vq.value.trim(); Array.prototype.forEach.call($app.querySelectorAll('.vrow2'), function (c) { c.style.display = !t || c.getAttribute('data-s').indexOf(t) >= 0 ? '' : 'none'; }); };
+      vq.oninput = ap; ap();
+    }
+    api('view', { viewKey: 'tch_viol' }).then(function (j) {
+      SEC = j.view.sections.filter(function (x) { return x.type === 'table' && x.header.some(function (hh) { return txt(hh.t) === 'المعلم'; }); })[0];
+      if (!SEC) { h(back + '<div class="err">تعذر قراءة سجل المساءلات</div>'); return; }
+      draw();
+    }).catch(function (e) {
+      if (e.auth) return logout(true);
+      h(back + '<div class="err">' + esc(e.net ? 'تعذر الاتصال بالإنترنت' : e.message) + '</div><button class="btn" onclick="location.reload()">إعادة المحاولة</button>');
+    });
+  }
+
   // ---------- لوحات المتابعة (عرض فقط) ----------
   function viewSheet(key) {
     var meta = (state.menu.views || []).filter(function (v) { return v.key === key; })[0];
@@ -1236,110 +1389,6 @@
       return b ? '<div class="contactbar"><span class="muted small">تواصل:</span>' + b + '</div>' : '';
     }
 
-    // ---------- نموذج المساءلة: يُعرض مكتملاً (المخالفة + إفادة المعلم + القرار) للطباعة أو الحفظ PDF ----------
-    function cleanReply(t) {
-      t = String(t || '').replace(/[‎‏‪-‮]/g, '');
-      var m = /\s*\((رد بالبريد[^)]*)\)\s*$/.exec(t), meta = '';
-      if (m) { meta = m[1]; t = t.slice(0, m.index); }
-      t = t.replace(/\s*(في|On)\s[^\n]{0,90}?(كتب|wrote)\s*[^\n]*$/, ''); // حذف سطر الاقتباس من رسالة البريد
-      var d = /(\d{4}\/\d{1,2}\/\d{1,2})/.exec(meta);
-      return { text: t.trim(), date: d ? d[1] : '', mail: !!meta };
-    }
-    function docCss() {
-      if (document.getElementById('docCss')) return;
-      var st = document.createElement('style'); st.id = 'docCss';
-      st.textContent = '.docov{position:fixed;inset:0;z-index:60;background:#eef2f4;overflow:auto;-webkit-overflow-scrolling:touch}' +
-        '.docbar{position:sticky;top:0;z-index:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;background:#fff;border-bottom:2px solid var(--blue);padding:8px;padding-top:max(8px,env(safe-area-inset-top))}' +
-        '.mdoc{background:#fff;color:#111;width:100%;max-width:794px;margin:10px auto;padding:22px 26px;box-sizing:border-box;font-size:16px;line-height:1.75;direction:rtl}' +
-        '.mdoc .mh{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:3px solid #1A9BD7;padding-bottom:8px}' +
-        '.mdoc .mh img{height:62px}.mdoc .mh .n{text-align:center;flex:1}.mdoc .mh .n b{display:block;color:#1A9BD7;font-size:20px}.mdoc .mh .n span{display:block;color:#1A9BD7;font-weight:700;font-size:13px;letter-spacing:.3px}.mdoc .mh .n i{color:#6f9a4e;font-size:12px}' +
-        '.mdoc .mh .o{font-size:13px;font-weight:700;color:#137aab;text-align:left;line-height:1.5}' +
-        '.mdoc h2{margin:12px 0 4px;text-align:center;font-size:22px;color:#137aab}' +
-        '.mdoc .mt{width:100%;border-collapse:collapse;margin:4px 0;table-layout:fixed}.mdoc .mt td{border:1px solid #9fb3bf;padding:5px 8px;vertical-align:top;overflow-wrap:anywhere}.mdoc .mt td.k{background:#eef5e7;font-weight:700;width:22%;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-        '@media (max-width:600px){.mdoc{padding:14px 10px;font-size:14.5px}.mdoc .mh img{height:44px}.mdoc .mh .n b{font-size:16px}.mdoc .mh .n span{font-size:10px}.mdoc .mh .o{font-size:11px}.mdoc .mt td{padding:4px 5px}.mdoc .mt td.k{width:26%}}' +
-        '.mdoc .sec{margin:12px 0 4px;background:#8DB56B;color:#fff;font-weight:800;padding:4px 10px;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-        '.mdoc .box{border:1px solid #9fb3bf;border-radius:4px;padding:8px 10px;min-height:44px;white-space:pre-wrap}.mdoc .dots{color:#8a99a3;white-space:pre-line}' +
-        '.mdoc .sig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-top:10px}.mdoc .sig b{display:block;color:#137aab}.mdoc .sig small{display:block;margin-top:18px;color:#555}' +
-        '.mdoc .ft{margin-top:12px;text-align:center;font-size:12px;color:#c0392b;font-weight:700}' +
-        '@media print{body.printdoc>*:not(.docov){display:none!important}body.printdoc .docov{position:static;overflow:visible;background:#fff}body.printdoc .docbar{display:none!important}body.printdoc .mdoc{margin:0;max-width:none;padding:0}body.printdoc .mdoc{font-size:12.5px;line-height:1.45}body.printdoc .mdoc .mt td{padding:3px 6px}body.printdoc .mdoc .sec{margin:7px 0 3px;padding:2px 8px}body.printdoc .mdoc .box{padding:5px 8px;min-height:0}body.printdoc .mdoc h2{margin:6px 0 3px;font-size:19px}body.printdoc .mdoc .mh img{height:52px}body.printdoc .mdoc .sig small{margin-top:10px}@page{size:A4;margin:12mm}}';
-      document.head.appendChild(st);
-    }
-    function violDocHtml(sec, row) {
-      var g = function (re) { return colVal(sec, row, re).trim(); };
-      var no = g(/^رقم$/), tch = g(/^المعلم$/), sub = g(/^المادة$/), dt = g(/تاريخ المخالفة/), by = g(/الراصد/), vio = g(/^المخالفة$/),
-        desc = g(/وصف الواقعة/), rep_ = g(/^التكرار$/), dec = clean(g(/القرار ▼|③ القرار|^القرار$/)), decD = g(/تاريخ القرار/), note = g(/^ملاحظات$/);
-      var R = cleanReply(g(/إفادة المعلم/));
-      var dots = '<div class="dots">..........................................................................................\n..........................................................................................\n..........................................................................................</div>';
-      var td = function (k, v) { return '<td class="k">' + esc(k) + '</td><td>' + (v ? esc(v) : '&nbsp;') + '</td>'; };
-      var today = todayISO().replace(/-/g, '/');
-      return '<div class="mdoc" id="mdoc">' +
-        '<div class="mh"><img src="icons/logo.png" alt="AL-AMJAD"><div class="n"><b>مدارس الأمجاد العالمية</b><span>AL-AMJAD INTERNATIONAL SCHOOLS</span><i>Learning for the life</i></div><div class="o">قسم البنين<br>وكالة شؤون المعلمين</div></div>' +
-        '<h2>نموذج مساءلة إدارية</h2>' +
-        '<table class="mt"><tr>' + td('رقم المساءلة', no) + td('تاريخ النموذج', dt || today) + '</tr></table>' +
-        '<div class="sec">أولاً: بيانات المعلم</div><table class="mt"><tr>' + td('اسم المعلم', tch) + (sub ? td('المادة', sub) : '') + '</tr></table>' +
-        '<div class="sec">ثانياً: بيانات المخالفة</div><table class="mt">' +
-        '<tr>' + td('تاريخ المخالفة', dt) + td('جهة الرصد', by) + '</tr>' +
-        '<tr><td class="k">المخالفة</td><td colspan="3">' + esc(vio) + '</td></tr>' +
-        '<tr><td class="k">وصف الواقعة</td><td colspan="3">' + (desc ? esc(desc) : '&nbsp;') + '</td></tr>' +
-        '<tr>' + td('رقم التكرار', rep_) + td('مدة احتساب التكرار', '180 يوماً') + '</tr></table>' +
-        '<div class="sec">ثالثاً: طلب الإفادة</div><div class="box">المكرم الأستاذ/ ' + esc(tch) + '      المحترم\nالسلام عليكم ورحمة الله وبركاته، وبعد:\nعملاً بالمادة (71) من نظام العمل، نأمل إفادتنا خطياً عن أسباب المخالفة الموضحة أعلاه خلال (24 ساعة) من وقت استلامكم هذا النموذج، علماً بأنه في حال عدم الرد يُتخذ القرار وفق لائحة الجزاءات المعتمدة.</div>' +
-        '<div class="sec">رابعاً: إفادة المعلم</div>' + (R.text ? '<div class="box">' + esc(R.text) + '</div>' : dots) +
-        '<table class="mt"><tr>' + td('تاريخ الإفادة', R.date) + td('طريقة الرد', R.text ? (R.mail ? 'بالبريد الإلكتروني' : 'خطياً') : '') + '</tr></table>' +
-        '<div class="sec">خامساً: قرار الإدارة</div><table class="mt">' +
-        '<tr><td class="k">القرار</td><td colspan="3"><b>' + (dec ? esc(dec) : '&nbsp;') + '</b></td></tr>' +
-        '<tr><td class="k">ملاحظات</td><td colspan="3">' + (note ? esc(note) : '&nbsp;') + '</td></tr>' +
-        '<tr>' + td('تاريخ القرار', decD || (dec ? today : '')) + '<td class="k">الحالة</td><td>' + esc(clean(g(/^الحالة$/))) + '</td></tr></table>' +
-        '<div class="sig"><div><b>وكيل شؤون المعلمين</b>نصير الماجري<small>التوقيع: ................</small></div><div><b>المشرف التعليمي</b>محمد صابر رمضان<small>التوقيع: ................</small></div><div><b>مدير المدرسة</b>سعد سعود العتيبي<small>التوقيع: ................</small></div></div>' +
-        '<div class="box" style="margin-top:12px"><b>العلم بالجزاء (المادة 72 من نظام العمل):</b> أقرّ أنا الموقع أدناه بعلمي بالقرار المتخذ بحقي.\nاسم المعلم: ' + esc(tch) + '          التوقيع: ........................</div>' +
-        '<div class="ft">سري – يُحفظ أصل هذا النموذج في الملف الخاص بالمعلم</div></div>';
-    }
-    function openViolDoc(sec, row) {
-      docCss();
-      var no = colVal(sec, row, /^رقم$/).trim(), tch = colVal(sec, row, /^المعلم$/).trim();
-      var fname = ('مساءلة ' + no + ' - ' + tch).replace(/[\\/:*?"<>|]/g, '-') + '.pdf';
-      var ov = document.createElement('div'); ov.className = 'docov';
-      ov.innerHTML = '<div class="docbar"><button class="btn small" id="dpr">🖨️ طباعة</button><button class="btn small green" id="dsh">📤 إرسال PDF</button><button class="btn small ghost" id="dml">📧 للمعلم بالبريد</button><button class="btn small ghost" id="ddl">⬇ حفظ PDF</button><button class="btn small ghost" id="dcl">✕ إغلاق</button></div>' + violDocHtml(sec, row);
-      document.body.appendChild(ov); document.body.classList.add('printdoc');
-      var close = function () { ov.remove(); document.body.classList.remove('printdoc'); };
-      document.getElementById('dcl').onclick = close;
-      document.getElementById('dpr').onclick = function () { window.print(); };
-      // ملف PDF يُنشأ في خادم المدرسة (Google) فيظهر الخط العربي سليماً، وتُحفظ نسخة سرية في درايف
-      var make = function (btn) {
-        var t = btn.textContent; btn.disabled = true; btn.textContent = '⏳ جارٍ إنشاء PDF…';
-        return api('violPdf', { no: no }, 90000).then(function (r) {
-          btn.disabled = false; btn.textContent = t;
-          var bin = atob(r.b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-          return new Blob([u], { type: 'application/pdf' });
-        }, function (e) { btn.disabled = false; btn.textContent = t; if (e.auth) { close(); logout(true); } throw e; });
-      };
-      var save = function (blob) {
-        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname;
-        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-      };
-      var errMsg = function (e) { if (!e.auth) toast(e.net ? 'تعذر الاتصال، حاول مرة أخرى' : e.message, 5000); };
-      document.getElementById('ddl').onclick = function () { make(this).then(save).catch(errMsg); };
-      document.getElementById('dml').onclick = function () {
-        var b = this; if (!confirm('إرسال نموذج المساءلة PDF إلى بريد أ. ' + tch + '؟')) return;
-        b.disabled = true; var t = b.textContent; b.textContent = '⏳ جارٍ الإرسال…';
-        api('violMail', { no: no }, 90000).then(function (r) { b.disabled = false; b.textContent = t; toast('✓ أُرسل النموذج إلى ' + r.to, 5000); })
-          .catch(function (e) { b.disabled = false; b.textContent = t; if (e.auth) { close(); return logout(true); } errMsg(e); });
-      };
-      // المشاركة تحتاج ضغطة مباشرة من المستخدم؛ إن انتهت مهلتها أثناء تجهيز الملف يصبح الزر «مشاركة الملف الآن»
-      var ready = null, shareBtn = document.getElementById('dsh');
-      var share = function (blob) {
-        var file = new File([blob], fname, { type: 'application/pdf' });
-        if (!(navigator.canShare && navigator.canShare({ files: [file] }))) { save(blob); toast('تم حفظ الملف، أرفقه في واتساب أو البريد', 5000); return; }
-        navigator.share({ files: [file], title: fname.replace(/\.pdf$/, '') }).then(function () { ready = null; shareBtn.textContent = '📤 إرسال PDF'; })
-          .catch(function (e) {
-            if (e && e.name === 'NotAllowedError') { shareBtn.textContent = '📤 الملف جاهز – اضغط للمشاركة'; toast('الملف جاهز، اضغط الزر مرة أخرى للمشاركة', 4000); }
-            else if (e && e.name !== 'AbortError') save(blob);
-          });
-      };
-      shareBtn.onclick = function () {
-        if (ready) return share(ready);
-        make(this).then(function (blob) { ready = blob; share(blob); }).catch(errMsg);
-      };
-    }
     function followUp(msgs, onDoc) {
       var ov = document.createElement('div'); ov.className = 'overlay';
       ov.innerHTML = '<div class="sheetbox" role="dialog" aria-modal="true"><div class="sheethead"><b>✓ تم حفظ القرار</b><button class="x" id="fcl" aria-label="إغلاق">✕</button></div>' +
@@ -1781,6 +1830,7 @@
     if (m[1] === 'report') return viewReport();
     if (m[1] === 'subs') return viewSubs();
     if (m[1] === 'visits') return viewVisits(m[2]);
+    if (m[1] === 'viol') return viewViol();
     return viewHome();
   }
   window.addEventListener('hashchange', function () { if (!state.sending) route(); });
