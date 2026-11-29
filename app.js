@@ -1027,7 +1027,7 @@
     var back = '<button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button>';
     var f = get('violFilter', 'all'), SEC = null;
     h(back + '<h1>📄 نماذج المساءلات</h1><div class="loading">جارٍ التحميل…</div>');
-    function stKind(st) { return /مغلق|✅/.test(st) ? 'done' : /رد|بانتظار قرار/.test(st) ? 'dec' : 'wait'; }
+    function stKind(st) { return /مغلق|✅/.test(st) ? 'done' : /بانتظار قرار/.test(st) ? 'dec' : 'wait'; }
     function draw() {
       var rows = SEC.rows.filter(function (r) { return colVal(SEC, r, /^رقم$/).trim() && colVal(SEC, r, /^المعلم$/).trim(); }).slice().reverse();
       var cnt = { all: rows.length, dec: 0, wait: 0, done: 0 };
