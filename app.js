@@ -1026,7 +1026,7 @@
         heads.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>';
       if (!sec.rows.length) html += '<tr><td colspan="' + (heads.length + 1) + '" class="emptyrow">لا توجد سجلات حالياً ✓</td></tr>';
       sec.rows.forEach(function (r, ri) {
-        html += '<tr class="data"' + (di >= 0 ? ' data-d="' + esc(toISO(txt(r.cells[di]))) + '"' : '') + '>' + (sec.edit ? '<td class="act"><button class="btn small" data-edit="' + si + ':' + ri + '">✏️ قرار / تعديل</button></td>' : '') + r.cells.map(function (c, ci) {
+        html += '<tr class="data"' + (di >= 0 ? ' data-d="' + esc(toISO(txt(r.cells[di]))) + '"' : '') + '>' + (sec.edit ? '<td class="act"><button class="btn small" data-edit="' + si + ':' + ri + '">✏️ قرار / تعديل</button>' + (key === 'tch_viol' ? ' <button class="btn small ghost" data-doc="' + si + ':' + ri + '">📄 النموذج</button>' : '') + '</td>' : '') + r.cells.map(function (c, ci) {
           var t = txt(c);
           return '<td data-label="' + esc(heads[ci]) + '"' + (t === '' ? ' class="empty"' : '') + '>' + cellHtml(c, heads[ci]) + '</td>';
         }).join('') + '</tr>';
@@ -1158,6 +1158,9 @@
         ks.reduce(function (p, k) { return p.then(function () { return api('setDate', { viewKey: k, date: ds.value }, 60000); }); }, Promise.resolve()).then(function () { load(); })
           .catch(function (e) { ds.disabled = false; if (e.auth) return logout(true); toast(e.net ? 'تعذر الاتصال' : e.message); });
       };
+      $app.querySelectorAll('[data-doc]').forEach(function (b) {
+        b.onclick = function () { var p = b.dataset.doc.split(':'); openViolDoc(v.sections[+p[0]], v.sections[+p[0]].rows[+p[1]]); };
+      });
       $app.querySelectorAll('[data-edit]').forEach(function (b) {
         b.onclick = function () { var p = b.dataset.edit.split(':'); openEditor(v.sections[+p[0]], v.sections[+p[0]].rows[+p[1]]); };
       });
@@ -1232,14 +1235,121 @@
       if (c.mailLink) b += '<a class="btn small ghost" href="' + esc(c.mailLink) + '" target="_blank" rel="noopener">📧 إرسال المساءلة للمعلم</a>';
       return b ? '<div class="contactbar"><span class="muted small">تواصل:</span>' + b + '</div>' : '';
     }
-    function followUp(msgs) {
+
+    // ---------- نموذج المساءلة: يُعرض مكتملاً (المخالفة + إفادة المعلم + القرار) للطباعة أو الحفظ PDF ----------
+    function cleanReply(t) {
+      t = String(t || '').replace(/[‎‏‪-‮]/g, '');
+      var m = /\s*\((رد بالبريد[^)]*)\)\s*$/.exec(t), meta = '';
+      if (m) { meta = m[1]; t = t.slice(0, m.index); }
+      t = t.replace(/\s*(في|On)\s[^\n]{0,90}?(كتب|wrote)\s*[^\n]*$/, ''); // حذف سطر الاقتباس من رسالة البريد
+      var d = /(\d{4}\/\d{1,2}\/\d{1,2})/.exec(meta);
+      return { text: t.trim(), date: d ? d[1] : '', mail: !!meta };
+    }
+    function docCss() {
+      if (document.getElementById('docCss')) return;
+      var st = document.createElement('style'); st.id = 'docCss';
+      st.textContent = '.docov{position:fixed;inset:0;z-index:60;background:#eef2f4;overflow:auto;-webkit-overflow-scrolling:touch}' +
+        '.docbar{position:sticky;top:0;z-index:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;background:#fff;border-bottom:2px solid var(--blue);padding:8px;padding-top:max(8px,env(safe-area-inset-top))}' +
+        '.mdoc{background:#fff;color:#111;width:100%;max-width:794px;margin:10px auto;padding:22px 26px;box-sizing:border-box;font-size:16px;line-height:1.75;direction:rtl}' +
+        '.mdoc .mh{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:3px solid #1A9BD7;padding-bottom:8px}' +
+        '.mdoc .mh img{height:62px}.mdoc .mh .n{text-align:center;flex:1}.mdoc .mh .n b{display:block;color:#1A9BD7;font-size:20px}.mdoc .mh .n span{display:block;color:#1A9BD7;font-weight:700;font-size:13px;letter-spacing:.3px}.mdoc .mh .n i{color:#6f9a4e;font-size:12px}' +
+        '.mdoc .mh .o{font-size:13px;font-weight:700;color:#137aab;text-align:left;line-height:1.5}' +
+        '.mdoc h2{margin:12px 0 4px;text-align:center;font-size:22px;color:#137aab}' +
+        '.mdoc .mt{width:100%;border-collapse:collapse;margin:4px 0;table-layout:fixed}.mdoc .mt td{border:1px solid #9fb3bf;padding:5px 8px;vertical-align:top;overflow-wrap:anywhere}.mdoc .mt td.k{background:#eef5e7;font-weight:700;width:22%;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+        '@media (max-width:600px){.mdoc{padding:14px 10px;font-size:14.5px}.mdoc .mh img{height:44px}.mdoc .mh .n b{font-size:16px}.mdoc .mh .n span{font-size:10px}.mdoc .mh .o{font-size:11px}.mdoc .mt td{padding:4px 5px}.mdoc .mt td.k{width:26%}}' +
+        '.mdoc .sec{margin:12px 0 4px;background:#8DB56B;color:#fff;font-weight:800;padding:4px 10px;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+        '.mdoc .box{border:1px solid #9fb3bf;border-radius:4px;padding:8px 10px;min-height:44px;white-space:pre-wrap}.mdoc .dots{color:#8a99a3;white-space:pre-line}' +
+        '.mdoc .sig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-top:10px}.mdoc .sig b{display:block;color:#137aab}.mdoc .sig small{display:block;margin-top:18px;color:#555}' +
+        '.mdoc .ft{margin-top:12px;text-align:center;font-size:12px;color:#c0392b;font-weight:700}' +
+        '@media print{body.printdoc>*:not(.docov){display:none!important}body.printdoc .docov{position:static;overflow:visible;background:#fff}body.printdoc .docbar{display:none!important}body.printdoc .mdoc{margin:0;max-width:none;padding:0}body.printdoc .mdoc{font-size:12.5px;line-height:1.45}body.printdoc .mdoc .mt td{padding:3px 6px}body.printdoc .mdoc .sec{margin:7px 0 3px;padding:2px 8px}body.printdoc .mdoc .box{padding:5px 8px;min-height:0}body.printdoc .mdoc h2{margin:6px 0 3px;font-size:19px}body.printdoc .mdoc .mh img{height:52px}body.printdoc .mdoc .sig small{margin-top:10px}@page{size:A4;margin:12mm}}';
+      document.head.appendChild(st);
+    }
+    function violDocHtml(sec, row) {
+      var g = function (re) { return colVal(sec, row, re).trim(); };
+      var no = g(/^رقم$/), tch = g(/^المعلم$/), sub = g(/^المادة$/), dt = g(/تاريخ المخالفة/), by = g(/الراصد/), vio = g(/^المخالفة$/),
+        desc = g(/وصف الواقعة/), rep_ = g(/^التكرار$/), dec = clean(g(/القرار ▼|③ القرار|^القرار$/)), decD = g(/تاريخ القرار/), note = g(/^ملاحظات$/);
+      var R = cleanReply(g(/إفادة المعلم/));
+      var dots = '<div class="dots">..........................................................................................\n..........................................................................................\n..........................................................................................</div>';
+      var td = function (k, v) { return '<td class="k">' + esc(k) + '</td><td>' + (v ? esc(v) : '&nbsp;') + '</td>'; };
+      var today = todayISO().replace(/-/g, '/');
+      return '<div class="mdoc" id="mdoc">' +
+        '<div class="mh"><img src="icons/logo.png" alt="AL-AMJAD"><div class="n"><b>مدارس الأمجاد العالمية</b><span>AL-AMJAD INTERNATIONAL SCHOOLS</span><i>Learning for the life</i></div><div class="o">قسم البنين<br>وكالة شؤون المعلمين</div></div>' +
+        '<h2>نموذج مساءلة إدارية</h2>' +
+        '<table class="mt"><tr>' + td('رقم المساءلة', no) + td('تاريخ النموذج', dt || today) + '</tr></table>' +
+        '<div class="sec">أولاً: بيانات المعلم</div><table class="mt"><tr>' + td('اسم المعلم', tch) + (sub ? td('المادة', sub) : '') + '</tr></table>' +
+        '<div class="sec">ثانياً: بيانات المخالفة</div><table class="mt">' +
+        '<tr>' + td('تاريخ المخالفة', dt) + td('جهة الرصد', by) + '</tr>' +
+        '<tr><td class="k">المخالفة</td><td colspan="3">' + esc(vio) + '</td></tr>' +
+        '<tr><td class="k">وصف الواقعة</td><td colspan="3">' + (desc ? esc(desc) : '&nbsp;') + '</td></tr>' +
+        '<tr>' + td('رقم التكرار', rep_) + td('مدة احتساب التكرار', '180 يوماً') + '</tr></table>' +
+        '<div class="sec">ثالثاً: طلب الإفادة</div><div class="box">المكرم الأستاذ/ ' + esc(tch) + '      المحترم\nالسلام عليكم ورحمة الله وبركاته، وبعد:\nعملاً بالمادة (71) من نظام العمل، نأمل إفادتنا خطياً عن أسباب المخالفة الموضحة أعلاه خلال (24 ساعة) من وقت استلامكم هذا النموذج، علماً بأنه في حال عدم الرد يُتخذ القرار وفق لائحة الجزاءات المعتمدة.</div>' +
+        '<div class="sec">رابعاً: إفادة المعلم</div>' + (R.text ? '<div class="box">' + esc(R.text) + '</div>' : dots) +
+        '<table class="mt"><tr>' + td('تاريخ الإفادة', R.date) + td('طريقة الرد', R.text ? (R.mail ? 'بالبريد الإلكتروني' : 'خطياً') : '') + '</tr></table>' +
+        '<div class="sec">خامساً: قرار الإدارة</div><table class="mt">' +
+        '<tr><td class="k">القرار</td><td colspan="3"><b>' + (dec ? esc(dec) : '&nbsp;') + '</b></td></tr>' +
+        '<tr><td class="k">ملاحظات</td><td colspan="3">' + (note ? esc(note) : '&nbsp;') + '</td></tr>' +
+        '<tr>' + td('تاريخ القرار', decD || (dec ? today : '')) + '<td class="k">الحالة</td><td>' + esc(clean(g(/^الحالة$/))) + '</td></tr></table>' +
+        '<div class="sig"><div><b>وكيل شؤون المعلمين</b>نصير الماجري<small>التوقيع: ................</small></div><div><b>المشرف التعليمي</b>محمد صابر رمضان<small>التوقيع: ................</small></div><div><b>مدير المدرسة</b>سعد سعود العتيبي<small>التوقيع: ................</small></div></div>' +
+        '<div class="box" style="margin-top:12px"><b>العلم بالجزاء (المادة 72 من نظام العمل):</b> أقرّ أنا الموقع أدناه بعلمي بالقرار المتخذ بحقي.\nاسم المعلم: ' + esc(tch) + '          التوقيع: ........................</div>' +
+        '<div class="ft">سري – يُحفظ أصل هذا النموذج في الملف الخاص بالمعلم</div></div>';
+    }
+    function openViolDoc(sec, row) {
+      docCss();
+      var no = colVal(sec, row, /^رقم$/).trim(), tch = colVal(sec, row, /^المعلم$/).trim();
+      var fname = ('مساءلة ' + no + ' - ' + tch).replace(/[\\/:*?"<>|]/g, '-') + '.pdf';
+      var ov = document.createElement('div'); ov.className = 'docov';
+      ov.innerHTML = '<div class="docbar"><button class="btn small" id="dpr">🖨️ طباعة</button><button class="btn small green" id="dsh">📤 إرسال PDF</button><button class="btn small ghost" id="dml">📧 للمعلم بالبريد</button><button class="btn small ghost" id="ddl">⬇ حفظ PDF</button><button class="btn small ghost" id="dcl">✕ إغلاق</button></div>' + violDocHtml(sec, row);
+      document.body.appendChild(ov); document.body.classList.add('printdoc');
+      var close = function () { ov.remove(); document.body.classList.remove('printdoc'); };
+      document.getElementById('dcl').onclick = close;
+      document.getElementById('dpr').onclick = function () { window.print(); };
+      // ملف PDF يُنشأ في خادم المدرسة (Google) فيظهر الخط العربي سليماً، وتُحفظ نسخة سرية في درايف
+      var make = function (btn) {
+        var t = btn.textContent; btn.disabled = true; btn.textContent = '⏳ جارٍ إنشاء PDF…';
+        return api('violPdf', { no: no }, 90000).then(function (r) {
+          btn.disabled = false; btn.textContent = t;
+          var bin = atob(r.b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+          return new Blob([u], { type: 'application/pdf' });
+        }, function (e) { btn.disabled = false; btn.textContent = t; if (e.auth) { close(); logout(true); } throw e; });
+      };
+      var save = function (blob) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname;
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      };
+      var errMsg = function (e) { if (!e.auth) toast(e.net ? 'تعذر الاتصال، حاول مرة أخرى' : e.message, 5000); };
+      document.getElementById('ddl').onclick = function () { make(this).then(save).catch(errMsg); };
+      document.getElementById('dml').onclick = function () {
+        var b = this; if (!confirm('إرسال نموذج المساءلة PDF إلى بريد أ. ' + tch + '؟')) return;
+        b.disabled = true; var t = b.textContent; b.textContent = '⏳ جارٍ الإرسال…';
+        api('violMail', { no: no }, 90000).then(function (r) { b.disabled = false; b.textContent = t; toast('✓ أُرسل النموذج إلى ' + r.to, 5000); })
+          .catch(function (e) { b.disabled = false; b.textContent = t; if (e.auth) { close(); return logout(true); } errMsg(e); });
+      };
+      // المشاركة تحتاج ضغطة مباشرة من المستخدم؛ إن انتهت مهلتها أثناء تجهيز الملف يصبح الزر «مشاركة الملف الآن»
+      var ready = null, shareBtn = document.getElementById('dsh');
+      var share = function (blob) {
+        var file = new File([blob], fname, { type: 'application/pdf' });
+        if (!(navigator.canShare && navigator.canShare({ files: [file] }))) { save(blob); toast('تم حفظ الملف، أرفقه في واتساب أو البريد', 5000); return; }
+        navigator.share({ files: [file], title: fname.replace(/\.pdf$/, '') }).then(function () { ready = null; shareBtn.textContent = '📤 إرسال PDF'; })
+          .catch(function (e) {
+            if (e && e.name === 'NotAllowedError') { shareBtn.textContent = '📤 الملف جاهز – اضغط للمشاركة'; toast('الملف جاهز، اضغط الزر مرة أخرى للمشاركة', 4000); }
+            else if (e && e.name !== 'AbortError') save(blob);
+          });
+      };
+      shareBtn.onclick = function () {
+        if (ready) return share(ready);
+        make(this).then(function (blob) { ready = blob; share(blob); }).catch(errMsg);
+      };
+    }
+    function followUp(msgs, onDoc) {
       var ov = document.createElement('div'); ov.className = 'overlay';
       ov.innerHTML = '<div class="sheetbox" role="dialog" aria-modal="true"><div class="sheethead"><b>✓ تم حفظ القرار</b><button class="x" id="fcl" aria-label="إغلاق">✕</button></div>' +
-        '<div class="sheetbody"><p>هل تريد إبلاغ ' + (msgs.mail ? 'المعلم' : 'ولي الأمر') + ' بالقرار الآن؟ تُفتح الرسالة جاهزة، وتراجعها ثم تضغط إرسال.</p>' +
+        '<div class="sheetbody">' + (msgs.wa || msgs.mail ? '<p>هل تريد إبلاغ ' + (msgs.mail ? 'المعلم' : 'ولي الأمر') + ' بالقرار الآن؟ تُفتح الرسالة جاهزة، وتراجعها ثم تضغط إرسال.</p>' : '') +
         (msgs.wa ? '<a class="btn wa" href="' + esc(msgs.wa) + '" target="_blank" rel="noopener">📲 إرسال القرار لولي الأمر (واتساب)</a>' : '') +
         (msgs.mail ? '<a class="btn" href="' + esc(msgs.mail) + '" target="_blank" rel="noopener">📧 إرسال القرار للمعلم (بريد)</a>' : '') +
+        (onDoc ? '<button class="btn ghost" id="fdoc">📄 نموذج المساءلة بعد القرار (طباعة / PDF)</button>' : '') +
         '</div><div class="actions"><button class="btn ghost" id="fln">لاحقاً</button></div></div>';
       document.body.appendChild(ov);
+      if (onDoc) document.getElementById('fdoc').onclick = function () { ov.remove(); onDoc(); };
       var close = function () { ov.remove(); };
       ov.onclick = function (e) { if (e.target === ov) close(); };
       document.getElementById('fcl').onclick = close; document.getElementById('fln').onclick = close;
@@ -1267,13 +1377,14 @@
       }).join('');
       var ov = document.createElement('div'); ov.className = 'overlay';
       ov.innerHTML = '<div class="sheetbox" role="dialog" aria-modal="true"><div class="sheethead"><b>اتخاذ قرار / تعديل</b><button class="x" id="ecl" aria-label="إغلاق">✕</button></div>' +
-        '<div class="sheetbody">' + contactBar(row) + '<div class="kvs">' + info + '</div>' + fields +
+        '<div class="sheetbody">' + contactBar(row) + (key === 'tch_viol' ? '<button class="btn small ghost" id="edoc" style="margin:0 0 8px">📄 نموذج المساءلة (طباعة / PDF)</button>' : '') + '<div class="kvs">' + info + '</div>' + fields +
         '<div class="muted small">يُحفظ مباشرة في الملف، ويُنفَّذ القرار تلقائياً كما لو اخترته من الشيت.</div><div id="eerr"></div></div>' +
         '<div class="actions"><button class="btn ghost" id="ecn">إلغاء</button><button class="btn green" id="esv">حفظ ✓</button></div></div>';
       document.body.appendChild(ov);
       var close = function () { ov.remove(); };
       ov.onclick = function (e) { if (e.target === ov) close(); };
       document.getElementById('ecl').onclick = close; document.getElementById('ecn').onclick = close;
+      var edoc = document.getElementById('edoc'); if (edoc) edoc.onclick = function () { close(); openViolDoc(sec, row); };
       var sv = document.getElementById('esv');
       sv.onclick = function () {
         var values = {}, n = 0;
@@ -1286,7 +1397,11 @@
         sv.disabled = true; sv.textContent = 'جارٍ الحفظ…';
         api('edit', { viewKey: key, row: row.r, key: row.key, values: values }, 60000).then(function () {
           close(); toast('✓ تم الحفظ في الملف'); load();
-          var msgs = decisionMessages(sec, row, values); if (msgs) followUp(msgs);
+          // نسخة من الصف بعد القرار، لطباعة النموذج مكتملاً مباشرة
+          var row2 = { r: row.r, key: row.key, cells: row.cells.slice() };
+          sec.edit.forEach(function (e) { if (values.hasOwnProperty(e.name)) row2.cells[e.i] = values[e.name]; });
+          var msgs = decisionMessages(sec, row, values);
+          if (msgs || key === 'tch_viol') followUp(msgs || {}, key === 'tch_viol' ? function () { openViolDoc(sec, row2); } : null);
         }).catch(function (e) {
           if (e.auth) { close(); return logout(true); }
           sv.disabled = false; sv.textContent = 'حفظ ✓';
@@ -1455,6 +1570,20 @@
       if (j.holiday) { $b.innerHTML = '<div class="warnbox">' + esc(j.day) + ' إجازة أو عطلة نهاية الأسبوع.</div>'; return; }
       var lbtn = function (x) { return '<button class="btn small ghost" data-wp="' + x.p + '" data-wt="' + esc(x.t) + '">ح' + x.p + ' · ' + esc(x.c) + ' · ' + esc(x.t) + '</button>'; };
       var html = '';
+      // جولة يدوية: يختار الزائر الفصل والحصة، ويظهر المعلم والمادة من الجدول ويمكن تغييرهما
+      var nat = function (a, b) { return String(a).localeCompare(String(b), 'ar', { numeric: true }); };
+      var uniq = function (a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); };
+      var classes = uniq(j.lessons.map(function (x) { return x.c; }).concat(j.classes || [])).sort(nat);
+      var tchs = uniq(j.lessons.map(function (x) { return x.t; }).concat(((VS.data && VS.data.summary) || []).map(function (x) { return x.t; }))).sort(nat);
+      var maxP = Math.max.apply(null, j.lessons.map(function (x) { return +x.p || 0; }).concat([7]));
+      var pOpts = ''; for (var pi = 1; pi <= maxP; pi++) pOpts += '<option value="' + pi + '">الحصة ' + pi + '</option>';
+      html += '<div class="card"><b>✍️ جولة يدوية</b> <small class="vm">اختر الفصل والحصة، ويظهر المعلم من الجدول (يمكنك تغييره)</small>' +
+        '<label class="q">الفصل</label><select id="wmc"><option value="">— اختر الفصل —</option>' + classes.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select>' +
+        '<label class="q">الحصة</label><select id="wmp"><option value="">— اختر الحصة —</option>' + pOpts + '</select>' +
+        '<label class="q">المعلم</label><select id="wmt"><option value="">— اختر المعلم —</option>' + tchs.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select>' +
+        '<label class="q">المادة</label><input type="text" id="wms" placeholder="تظهر من الجدول، أو اكتبها">' +
+        '<div class="vm" id="wmh" style="margin-top:4px"></div>' +
+        '<div class="vbtns"><button class="btn" id="wmgo">متابعة للتقييم ←</button></div></div>';
       html += '<div class="card"><b>🎯 مقترح جولة ' + esc(j.day) + '</b> <small class="vm">(الأقل زيارة تجوالية مؤخراً)</small><div class="wles">' +
         (j.suggest.length ? j.suggest.map(lbtn).join('') : '<span class="vm">لا مقترحات</span>') + '</div>';
       var byP = {}; j.lessons.forEach(function (x) { (byP[x.p] = byP[x.p] || []).push(x); });
@@ -1469,6 +1598,20 @@
           '<button class="btn small ghost" data-wx="' + esc(o.id) + '">🗑</button></div></div>';
       }).join('') : '<p class="vm">لا توجد جولات مسجلة في هذا اليوم.</p>';
       $b.innerHTML = html;
+      var $mc = document.getElementById('wmc'), $mp = document.getElementById('wmp'), $mt = document.getElementById('wmt'), $ms = document.getElementById('wms'), $mh = document.getElementById('wmh');
+      var fill = function () {
+        var c = $mc.value, p = +$mp.value;
+        if (!c || !p) { $mh.textContent = ''; return; }
+        var x = j.lessons.filter(function (l) { return l.c === c && +l.p === p; })[0];
+        if (x) { $mt.value = x.t; $ms.value = x.s || ''; $mh.textContent = '✓ من الجدول: أ. ' + x.t + (x.s ? ' – ' + x.s : ''); }
+        else { $mh.textContent = 'لا توجد حصة لهذا الفصل في الجدول، اختر المعلم والمادة يدوياً.'; }
+      };
+      $mc.onchange = fill; $mp.onchange = fill;
+      document.getElementById('wmgo').onclick = function () {
+        var c = $mc.value, p = +$mp.value, t = $mt.value;
+        if (!c || !p || !t) return toast('اختر الفصل والحصة والمعلم');
+        walkForm({ p: p, t: t, c: c, s: $ms.value.trim(), manual: true });
+      };
       $b.querySelectorAll('[data-wp]').forEach(function (b) { b.onclick = function () { walkForm({ p: +b.dataset.wp, t: b.dataset.wt }); }; });
       $b.querySelectorAll('[data-we]').forEach(function (b) { b.onclick = function () { walkForm(j.done.filter(function (o) { return o.id === b.dataset.we; })[0]); }; });
       $b.querySelectorAll('[data-wx]').forEach(function (b) { b.onclick = function () { if (!confirm('حذف هذه الجولة؟')) return; api('visDel', { id: b.dataset.wx }).then(function () { toast('تم الحذف'); walkLoad(); }).catch(function (e) { toast(e.message); }); }; });
@@ -1480,7 +1623,7 @@
       });
     }
     function walkForm(o) {
-      var j = WK.data, L = j.lessons.filter(function (x) { return x.p === o.p && x.t === o.t; })[0] || o, sc = numScores(o.scores);
+      var j = WK.data, L = o.manual ? o : (j.lessons.filter(function (x) { return x.p === o.p && x.t === o.t; })[0] || o), sc = numScores(o.scores);
       var $f = document.getElementById('wform');
       $f.innerHTML = '<div class="vbox"><b>🚶 جولة: الحصة ' + L.p + ' · ' + esc(L.c || '') + ' · أ. ' + esc(L.t) + '</b><div class="vm">' + esc(L.s || '') + '</div>' +
         j.items.map(function (w) {
@@ -1498,7 +1641,7 @@
       document.getElementById('wok').onclick = function () {
         if (!Object.keys(sc).length) return toast('قيّم بنداً واحداً على الأقل');
         var b = this; b.disabled = true;
-        api('visWalkSave', o.id ? { id: o.id, scores: sc, note: document.getElementById('wnote').value } : { date: WK.date, t: L.t, p: L.p, scores: sc, note: document.getElementById('wnote').value })
+        api('visWalkSave', o.id ? { id: o.id, scores: sc, note: document.getElementById('wnote').value } : { date: WK.date, t: L.t, p: L.p, c: L.c || '', s: L.s || '', scores: sc, note: document.getElementById('wnote').value })
           .then(function () { $f.innerHTML = ''; toast('تم حفظ الجولة ✓'); walkLoad(); })
           .catch(function (e) { b.disabled = false; toast(e.message, 5000); });
       };
