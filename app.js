@@ -298,6 +298,7 @@
               return '<option value="' + esc(f.t) + '"' + (f.t === r.sub ? ' selected' : '') + '>' + esc(f.t) + ' (' + f.load + ')' + (f.prot ? ' · مستثنى' : '') + '</option>';
             }).join('') + '</select> <span class="xb" data-x="' + i + '"></span>';
           } else cell = esc(r.sub) + (r.extreme ? ' <b style="color:#e00000;font-size:1.3em;font-weight:900;white-space:nowrap">⚠ حالة قصوى</b>' : '');
+          if (!edit && r.sub && r.sub !== 'لم يُسند' && r.rec !== undefined) cell += '<div style="font-size:13px;font-weight:700;color:' + (r.rec ? '#2e8b57' : '#c0392b') + '">' + (r.rec ? '✓ رصد الغياب ' + esc(r.rec) : '✗ لم يرصد الغياب بعد') + '</div>';
           return '<tr><td>' + r.p + '</td><td>' + esc(r.c) + '</td><td>' + esc(r.s) + '</td><td>' + esc(r.t) + '</td><td>' + cell + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
