@@ -353,7 +353,12 @@
     api('subMine').then(function (j) {
       if (!j.list || !j.list.length) return;
       box.innerHTML = '<div class="card" style="border-right:4px solid #1A9BD7"><b>🔄 حصص الانتظار المسندة لك اليوم</b><ul style="margin:.4em 0 0">' +
-        j.list.map(function (r) { return '<li>الحصة ' + r.p + ' — فصل ' + esc(r.c) + ' (' + esc(r.s) + ') بدلاً من أ. ' + esc(r.t) + '</li>'; }).join('') + '</ul></div>';
+        j.list.map(function (r) { return '<li style="margin:.35em 0">الحصة ' + r.p + ' — فصل ' + esc(r.c) + ' (' + esc(r.s) + ') بدلاً من أ. ' + esc(r.t) +
+          ' <button class="btn small" data-subabs="' + esc(JSON.stringify({ c: r.c, p: r.p, t: r.t })) + '">📝 رصد غياب ' + esc(r.c) + '</button></li>'; }).join('') + '</ul>' +
+        '<div class="muted" style="font-size:13px">ارصد غياب الفصل في حصة الانتظار، فالمعلم الغائب لا يستطيع رصده.</div></div>';
+      box.querySelectorAll('[data-subabs]').forEach(function (b) {
+        b.onclick = function () { set('preset_absence', JSON.parse(b.dataset.subabs)); location.hash = '#/form/absence'; };
+      });
     }).catch(function () {});
   }
 
@@ -442,11 +447,24 @@
     h('<button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button><div class="loading">جارٍ تحميل النموذج…</div>');
     var cached = get('form_' + key, null);
     var start = function (def, offline) {
-      var draft = get('draft_' + key, null);
+      var draft = get('draft_' + key, null), pre = get('preset_' + key, null); del('preset_' + key);
       F = { key: key, def: def, page: 0, history: [], answers: {}, filters: {}, offline: offline };
+      if (pre && pre.c) draft = null; // رصد حصة انتظار: نموذج جديد للفصل المحدد
       if (draft && draft.answers && confirm('لديك إدخال غير مكتمل لهذا النموذج. هل تريد إكماله؟')) { F.answers = draft.answers; F.page = draft.page || 0; F.history = draft.history || []; }
       else del('draft_' + key);
       Object.keys(def.locked || {}).forEach(function (id) { F.answers[id] = def.locked[id]; });
+      if (pre && pre.c) {
+        var ci = (def.pages[0] && def.pages[0].items || []).filter(function (it) { return it.choices && /الصف|الفصل/.test(String(it.title)) && it.choices.some(function (c) { return c.v === pre.c; }); })[0];
+        if (ci) {
+          F.answers[ci.id] = pre.c;
+          var ch = ci.choices.filter(function (c) { return c.v === pre.c; })[0];
+          var tch = (def.pages[0].items || []).filter(function (it) { return it.choices && /اسم المعلم/.test(String(it.title)) && isEmpty(F.answers[it.id]); })[0];
+          if (!tch && ch.nav && ch.nav.type === 'GO_TO_PAGE' && typeof ch.nav.page === 'number') { F.history = [0]; F.page = ch.nav.page; }
+          var pg = def.pages[ch.nav && ch.nav.page] || {}, note = (pg.items || []).filter(function (it) { return it.type === 'paragraph' && /ملاحظ/.test(String(it.title)); })[0];
+          if (note) F.answers[note.id] = 'حصة انتظار (الحصة ' + pre.p + ') بدلاً من أ. ' + pre.t;
+          toast('حصة انتظار: رصد غياب ' + pre.c + ' بدلاً من أ. ' + pre.t, 4000);
+        }
+      }
       renderPage();
     };
     api('getForm', { formKey: key }).then(function (j) { set('form_' + key, j.form); start(j.form, false); })
