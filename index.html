@@ -2,6 +2,10 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="preconnect" href="https://script.google.com" crossorigin>
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>إدارة مدارس الأمجاد العالمية | Al-Amjad International Schools Administration</title>
   <meta name="description" content="تطبيق مدارس الأمجاد العالمية – قسم البنين: رصد الغياب والسلوك ومتابعة المعلمين">
@@ -14,17 +18,21 @@
   <meta name="apple-mobile-web-app-title" content="إدارة الأمجاد">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="styles.css">
+  <script src="i18n.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand" id="brand">
-      <img src="icons/logo.png" alt="AL-AMJAD" style="height:46px;width:auto;display:block">
+      <img src="icons/logo.png" alt="AL-AMJAD" class="logo">
       <div class="brand-text">
         <div class="ar">إدارة مدارس الأمجاد العالمية</div>
         <div class="en">AL-AMJAD INTERNATIONAL SCHOOLS ADMINISTRATION · <i>Learning for the life</i></div>
       </div>
     </div>
-    <button id="installBtn" class="btn small ghost hidden" type="button">⬇ تثبيت</button>
+    <div class="topacts">
+      <button id="langBtn" class="btn small ghost langbtn" type="button" aria-label="Language / اللغة">English</button>
+      <button id="installBtn" class="btn small ghost hidden" type="button">⬇ تثبيت</button>
+    </div>
   </header>
   <div id="netbar" class="netbar hidden"></div>
   <main id="app" aria-live="polite"><div class="loading">جارٍ التحميل…</div></main>
@@ -42,40 +50,6 @@
       <button id="iosClose" type="button" style="margin-top:14px;width:100%;padding:12px;border:0;border-radius:12px;background:#1A9BD7;color:#fff;font-size:16px;font-weight:bold">فهمت</button>
     </div>
   </div>
-  <script>
-  (function () {
-    var ua = navigator.userAgent || '';
-    var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-    if (!isIOS || standalone) return;
-    var ib = document.getElementById('installBtn'), sheet = document.getElementById('iosSheet'), steps = document.getElementById('iosSteps');
-    var share = '<span style="display:inline-block;border:1px solid #1A9BD7;border-radius:6px;padding:0 6px;color:#1A9BD7">⬆︎</span>';
-    var html;
-    if (/CriOS/.test(ua)) {
-      html = '<ol style="margin:0;padding-right:20px">' +
-        '<li>اضغط زر المشاركة ' + share + ' في شريط العنوان أعلى الصفحة.</li>' +
-        '<li>اختر <b>«إضافة إلى الصفحة الرئيسية»</b> (إن لم تظهر، مرّر للأسفل أو اضغط «تعديل الإجراءات»).</li>' +
-        '<li>اضغط <b>«إضافة»</b>، فتظهر أيقونة التطبيق على الشاشة.</li></ol>';
-    } else if (/FxiOS|EdgiOS|FBAN|FBAV|Instagram|Line\/|WhatsApp|GSA\//.test(ua) || !/Safari/.test(ua)) {
-      html = '<p style="margin:0 0 6px">هذا المتصفح لا يدعم إضافة التطبيق. افتح الرابط في <b>Safari</b>:</p>' +
-        '<ol style="margin:0;padding-right:20px"><li>انسخ رابط الصفحة.</li><li>افتح Safari والصق الرابط.</li>' +
-        '<li>اضغط زر المشاركة ' + share + ' ثم <b>«إضافة إلى الصفحة الرئيسية»</b> ثم <b>«إضافة»</b>.</li></ol>';
-    } else {
-      html = '<ol style="margin:0;padding-right:20px">' +
-        '<li>اضغط زر المشاركة ' + share + ' أسفل الشاشة (أو زر <b>•••</b> ثم «مشاركة»).</li>' +
-        '<li>مرّر للأسفل واختر <b>«إضافة إلى الصفحة الرئيسية»</b>.</li>' +
-        '<li>اضغط <b>«إضافة»</b>، فتظهر أيقونة التطبيق على الشاشة.</li></ol>';
-    }
-    steps.innerHTML = html;
-    function open() { sheet.classList.remove('hidden'); }
-    function close() { sheet.classList.add('hidden'); }
-    ib.textContent = '⬇ تثبيت التطبيق';
-    ib.classList.remove('hidden');
-    ib.addEventListener('click', open);
-    document.getElementById('iosClose').addEventListener('click', close);
-    sheet.addEventListener('click', function (e) { if (e.target === sheet) close(); });
-    try { if (!localStorage.getItem('iosInstallShown')) { localStorage.setItem('iosInstallShown', '1'); setTimeout(open, 800); } } catch (e) {}
-  })();
-  </script>
+  <script src="ios.js"></script>
 </body>
 </html>

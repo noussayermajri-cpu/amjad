@@ -7,6 +7,8 @@
 
   // ---------- تخزين محلي ----------
   function get(k, d) { try { var v = LS.getItem('amjad_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  // روابط آمنة فقط (لا javascript: ولا روابط غريبة قادمة من البيانات)
+  function safeUrl(u) { u = String(u == null ? '' : u).trim(); return esc(/^(https?:|mailto:|tel:|sms:|whatsapp:)/i.test(u) ? u : '#'); }
   function set(k, v) { try { LS.setItem('amjad_' + k, JSON.stringify(v)); } catch (e) {} }
   function del(k) { try { LS.removeItem('amjad_' + k); } catch (e) {} }
 
@@ -25,7 +27,7 @@
     clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.add('hidden'); }, ms || 3000);
   }
   function fmtTime(iso) {
-    try { return new Date(iso).toLocaleString('ar-SA-u-nu-latn-ca-gregory', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+    try { return new Date(iso).toLocaleString(window.AMJAD_I18N && window.AMJAD_I18N.lang === 'en' ? 'en-GB' : 'ar-SA-u-nu-latn-ca-gregory', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); }
     catch (e) { return iso; }
   }
   function todayISO() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -164,7 +166,7 @@
     }
     var kind = get('perfKind', 'week'), R = kind === 'custom' ? null : range(kind);
     var tabs = [['week', 'هذا الأسبوع'], ['pweek', 'الأسبوع الماضي'], ['month', 'هذا الشهر'], ['pmonth', 'الشهر الماضي'], ['custom', 'فترة مخصصة']];
-    h('<div class="noprint"><button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button>' +
+    h('<div class="noprint"><button class="back" data-go="#/home">→ الرئيسية</button>' +
       '<div class="ptabs">' + tabs.map(function (x) { return '<button class="btn small ' + (x[0] === kind ? '' : 'ghost') + '" data-k="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="pcustom ' + (kind === 'custom' ? '' : 'hidden') + '"><label>من <input type="date" id="pf" value="' + iso(add(t0, -30)) + '"></label><label>إلى <input type="date" id="pt" value="' + iso(t0) + '"></label><button class="btn small" id="pgo">عرض</button></div>' +
       '<div class="vtools"><button class="btn small ghost" id="pprint">🖨️ طباعة / حفظ PDF</button></div></div><div id="pbody"></div>');
@@ -260,7 +262,7 @@
   function viewSubs() {
     var d0 = todayISO();
     var S = { date: d0, teachers: [], absent: {}, slots: null, saved: [] };
-    h('<div class="noprint"><button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button>' +
+    h('<div class="noprint"><button class="back" data-go="#/home">→ الرئيسية</button>' +
       '<h2>🔄 حصص الانتظار</h2>' +
       '<div class="card"><label>التاريخ <input type="date" id="sd" value="' + d0 + '"></label> <span id="sday" class="muted"></span>' +
       '<p class="muted" style="margin:.5em 0">حدّد المعلمين الغائبين ثم اضغط «توزيع تلقائي». الأولوية للأقل نصاباً في اليوم، وحصة واحدة لكل معلم، ورضا نبهان وياسر شبل آخر خيار.</p>' +
@@ -353,7 +355,7 @@
     var box = document.getElementById('mysubs'); if (!box || !state.token) return;
     api('subMine').then(function (j) {
       if (!j.list || !j.list.length) return;
-      box.innerHTML = '<div class="card" style="border-right:4px solid #1A9BD7"><b>🔄 حصص الانتظار المسندة لك اليوم</b><ul style="margin:.4em 0 0">' +
+      box.innerHTML = '<div class="card" style="border-inline-start:4px solid #1A9BD7"><b>🔄 حصص الانتظار المسندة لك اليوم</b><ul style="margin:.4em 0 0">' +
         j.list.map(function (r) { return '<li style="margin:.35em 0">الحصة ' + r.p + ' — فصل ' + esc(r.c) + ' (' + esc(r.s) + ') بدلاً من أ. ' + esc(r.t) +
           ' <button class="btn small" data-subabs="' + esc(JSON.stringify({ c: r.c, p: r.p, t: r.t })) + '">📝 رصد غياب ' + esc(r.c) + '</button></li>'; }).join('') + '</ul>' +
         '<div class="muted" style="font-size:13px">ارصد غياب الفصل في حصة الانتظار، فالمعلم الغائب لا يستطيع رصده.</div></div>';
@@ -364,29 +366,73 @@
   }
 
   // ---------- الرئيسية ----------
+
+  // ---------- أيقونات واضحة (SVG) ----------
+  var ICP = {
+    users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    userx: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="18" y1="8" x2="23" y2="13"/><line x1="23" y1="8" x2="18" y2="13"/>',
+    userm: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="23" y1="11" x2="17" y2="11"/>',
+    flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
+    alert: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    repeat: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+    clip: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><polyline points="9 14 11 16 15 12"/>',
+    calx: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="10" y1="14" x2="14" y2="18"/><line x1="14" y1="14" x2="10" y2="18"/>',
+    cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+    file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+    chart: '<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',
+    check: '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    award: '<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
+    inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+    brief: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+    monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+    lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+    chev: '<polyline points="15 18 9 12 15 6"/>',
+    bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+    grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>'
+  };
+  function ic(n, cls) { return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICP[n] || ICP.grid) + '</svg>'; }
+  var VIEW_IC = { abs_daily: 'cal', abs_today: 'users', abs_teach: 'check', tch_abs: 'userm', beh_dash: 'shield', beh_cases: 'inbox', beh_couns: 'compass',
+    beh_score: 'award', beh_attend: 'check', tch_file: 'brief', tch_viol: 'alert', beh_report: 'file', beh_secret: 'lock' };
+  function viewIcon(k) { return VIEW_IC[k] || (/^cls_/.test(k) ? 'monitor' : 'grid'); }
+  function tile(href, icon, title, sub, cls, id) {
+    return '<a class="tile ' + (cls || '') + '"' + (id ? ' id="' + id + '"' : '') + ' href="' + href + '"><span class="ti">' + ic(icon) + '</span>' +
+      '<span class="tx"><b>' + title + '</b><small>' + (sub || '') + '</small></span><span class="chev">' + ic('chev') + '</span></a>';
+  }
+
   function viewHome() {
     var u = state.user || {}, m = menu();
-    var html = '<div class="card userline"><div><b>' + esc(u.name || u.email) + '</b><div class="muted" dir="ltr" style="text-align:right">' + esc(u.email) + '</div></div>' +
-      '<div><span class="role">' + esc(u.roleLabel || '') + '</span> <button id="out" class="btn small ghost">خروج</button></div></div>';
+    var mgr = m.subs || /admin|director|supervisor/.test((u.roles || []).join(','));
+    var html = '<div class="card userline"><div class="who"><span class="avatar">' + esc(String(u.name || u.email || '?').trim().charAt(0)) + '</span><div><b>' + esc(u.name || u.email) + '</b>' +
+      '<div class="muted" dir="ltr">' + esc(u.email) + '</div></div></div>' +
+      '<div class="uacts"><span class="role">' + esc(u.roleLabel || '') + '</span> <button id="out" class="btn small ghost" title="خروج">' + ic('logout') + ' خروج</button></div></div>';
     html += '<div id="alerts"></div><div id="mysubs"></div><div id="kpis"></div>';
-    if (m.subs || /admin|director|supervisor/.test((u.roles || []).join(','))) html += '<div class="grid"><a class="tile report" href="#/subs">🔄 حصص الانتظار<small>توزيع آلي حسب جدول المعلمين ونصاب اليوم</small></a></div>';
-    if (m.visits || /admin|director|supervisor/.test((u.roles || []).join(','))) html += '<div class="grid"><a class="tile report" href="#/visits">🗓️ الزيارات الصفية وتقييم الأداء<small>أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب</small></a></div>';
-    if (m.subs || /admin|director|supervisor/.test((u.roles || []).join(','))) html += '<div class="grid"><a class="tile report" href="#/recmiss">📋 حصر عدم رصد الغياب<small>من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم</small></a></div>';
-    if (m.views.some(function (v) { return v.key === 'tch_viol'; })) html += '<div class="grid"><a class="tile report" href="#/viol">📄 نماذج المساءلات<small>طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة</small></a></div>';
-    if (m.reports || /admin|director|supervisor/.test((u.roles || []).join(','))) html += '<div class="grid"><a class="tile report" href="#/report">📊 تقارير الأداء (أسبوعي / شهري)<small>قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة</small></a></div>';
     if (m.forms.length) {
-      html += '<h2>الإدخال</h2><div class="grid">' + m.forms.map(function (f) {
-        return '<a class="tile form" href="#/form/' + f.key + '">' + esc(f.title) + '<small>' + formHint(f.key) + '</small></a>';
+      var FIC = { absence: 'userx', behavior: 'flag', violation: 'alert' };
+      html += '<h2 class="sec">' + ic('upload') + ' الإدخال</h2><div class="grid">' + m.forms.map(function (f) {
+        return tile('#/form/' + f.key, FIC[f.key] || 'file', esc(f.title), formHint(f.key), 'form');
       }).join('') + '</div>';
+    }
+    if (mgr) {
+      html += '<h2 class="sec">' + ic('brief') + ' أدوات الإدارة</h2><div class="grid">' +
+        tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool') +
+        tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool') +
+        tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool') +
+        (m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '') +
+        tile('#/report', 'chart', 'تقارير الأداء (أسبوعي / شهري)', 'قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة', 'tool') + '</div>';
     }
     var groups = {};
     m.views.forEach(function (v) { (groups[v.group] = groups[v.group] || []).push(v); });
     Object.keys(groups).forEach(function (g) {
-      html += '<h2>' + esc(g) + '</h2><div class="grid">' + groups[g].map(function (v) {
-        return '<a class="tile" id="t_' + v.key + '" href="#/view/' + v.key + '">' + esc(v.title) + '<small>عرض فقط</small></a>';
+      html += '<h2 class="sec">' + ic(viewIcon(groups[g][0].key)) + ' ' + esc(g) + '</h2><div class="grid">' + groups[g].map(function (v) {
+        return tile('#/view/' + v.key, viewIcon(v.key), esc(v.title), 'عرض فقط', '', 't_' + v.key);
       }).join('') + '</div>';
     });
-    if (outbox().length) html += '<h2>بانتظار الإرسال</h2><a class="tile" href="#/outbox">📤 ' + outbox().length + ' إدخال محفوظ في الجهاز</a>';
+    if (outbox().length) html += '<h2 class="sec">' + ic('upload') + ' بانتظار الإرسال</h2><div class="grid">' + tile('#/outbox', 'upload', outbox().length + ' إدخال محفوظ في الجهاز', '', 'alert') + '</div>';
     h(html);
     document.getElementById('out').onclick = function () { if (confirm('تسجيل الخروج من هذا الجهاز؟')) logout(); };
     var cached = get('home', null); if (cached) renderKpis(cached);
@@ -427,7 +473,7 @@
       } else if (sm) sm.textContent = 'لا يوجد ما يحتاج متابعة ✓';
     });
     var box = document.getElementById('alerts');
-    if (box) box.innerHTML = total ? '<div class="card alerts"><b>🔔 يحتاج متابعتك (' + total + ')</b>' + items.join('') + '</div>' : '';
+    if (box) box.innerHTML = total ? '<div class="card alerts"><b>' + ic('bell') + ' يحتاج متابعتك (' + total + ')</b>' + items.join('') + '</div>' : '';
     try { if (navigator.setAppBadge) { total ? navigator.setAppBadge(total) : navigator.clearAppBadge(); } } catch (e) {}
     try { document.title = (total ? '(' + total + ') ' : '') + document.title.replace(/^\(\d+\) /, ''); } catch (e) {}
   }
@@ -446,7 +492,7 @@
   var F = null; // { def, page, history, answers, filters }
 
   function viewForm(key) {
-    h('<button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button><div class="loading">جارٍ تحميل النموذج…</div>');
+    h('<button class="back" data-go="#/home">→ الرئيسية</button><div class="loading">جارٍ تحميل النموذج…</div>');
     var cached = get('form_' + key, null);
     var start = function (def, offline) {
       var draft = get('draft_' + key, null), pre = get('preset_' + key, null); del('preset_' + key);
@@ -473,7 +519,7 @@
       .catch(function (e) {
         if (e.auth) return logout(true);
         if (cached && e.net) { toast('بدون اتصال: تم فتح آخر نسخة محفوظة من النموذج'); start(cached, true); }
-        else h('<button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button><div class="err">' + esc(e.message) + '</div><button class="btn" onclick="location.reload()">إعادة المحاولة</button>');
+        else h('<button class="back" data-go="#/home">→ الرئيسية</button><div class="err">' + esc(e.message) + '</div><button class="btn" data-reload="1">إعادة المحاولة</button>');
       });
   }
 
@@ -813,7 +859,7 @@
       if (!list.length) { box.innerHTML = '<div class="help" style="margin-top:6px">لم يُعثر على تصنيف مناسب — اختر المشكلة من القائمة أعلاه.</div>'; return; }
       box.innerHTML = '<div class="help" style="margin-top:6px">🔎 تصنيف مقترح من الوصف — اضغط لاختياره:</div>' + list.map(function (r, i) {
         var on = F.answers[prob.id] === r.label;
-        return '<button type="button" class="pill' + (on ? ' on' : '') + '" data-sg="' + i + '" style="display:block;width:100%;text-align:right;margin:4px 0;white-space:normal;line-height:1.5">' + (on ? '✓ ' : '') + esc(r.label) + '</button>';
+        return '<button type="button" class="pill' + (on ? ' on' : '') + '" data-sg="' + i + '" style="display:block;width:100%;text-align:start;margin:4px 0;white-space:normal;line-height:1.5">' + (on ? '✓ ' : '') + esc(r.label) + '</button>';
       }).join('');
       Array.prototype.forEach.call(box.querySelectorAll('[data-sg]'), function (b) {
         b.onclick = function () {
@@ -918,7 +964,7 @@
   // ---------- صندوق الإرسال ----------
   function viewOutbox() {
     var l = outbox();
-    var html = '<button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button><h1>بانتظار الإرسال</h1>';
+    var html = '<button class="back" data-go="#/home">→ الرئيسية</button><h1>بانتظار الإرسال</h1>';
     if (!l.length) html += '<div class="okbox">✓ لا توجد إدخالات معلّقة — كل شيء وصل.</div>';
     else {
       html += '<div class="card">' + l.map(function (e) {
@@ -1045,7 +1091,7 @@
   // ---------- حصر عدم رصد الغياب: من لم يرصد، وأي الفصول لم تُرصد ----------
   function waNum(p) { p = String(p || '').replace(/\D/g, ''); if (/^05\d{8}$/.test(p)) return '966' + p.slice(1); if (/^5\d{8}$/.test(p)) return '966' + p; if (/^00/.test(p)) return p.slice(2); return p; }
   function viewRecMiss() {
-    var back = '<button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button>';
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
     var R = { date: get('rm_date_d', '') === todayISO() ? get('rm_date', todayISO()) : todayISO(), upTo: get('rm_upto', ''), tab: get('rm_tab', 't'), data: null };
     var shell = function (body) {
       var po = '<option value="">كل الحصص</option>'; for (var i = 1; i <= 7; i++) po += '<option value="' + i + '"' + (String(R.upTo) === String(i) ? ' selected' : '') + '>حتى الحصة ' + i + '</option>';
@@ -1087,14 +1133,14 @@
       if (R.tab === 't') {
         Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length || nat(a, b); }).forEach(function (t) {
           var C = j.contacts[t] || {}, ph = waNum(C.phone), txt = msgTeacher(t, by[t], j);
-          html += '<div class="card" style="border-right:5px solid #c0392b"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>أ. ' + esc(t) + '</b><span class="chip bad">' + by[t].length + ' حصة</span></div>' +
+          html += '<div class="card" style="border-inline-start:5px solid #c0392b"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>أ. ' + esc(t) + '</b><span class="chip bad">' + by[t].length + ' حصة</span></div>' +
             '<ul style="margin:6px 0">' + by[t].map(function (x) { return '<li>' + esc(lineOf(x)) + '</li>'; }).join('') + '</ul>' +
             '<div class="vbtns" style="flex-wrap:wrap;gap:6px"><a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/' + (ph || '') + '?text=' + encodeURIComponent(txt) + '">📲 واتساب' + (ph ? '' : ' (اختر جهة الاتصال)') + '</a>' +
             (C.email ? '<button class="btn small ghost" data-ml="' + esc(t) + '">📧 بريد</button>' : '<span class="muted" style="font-size:12px">لا يوجد بريد في «المعلمون»</span>') + '</div></div>';
         });
       } else {
         Object.keys(bc).sort(nat).forEach(function (c) {
-          html += '<div class="card" style="border-right:5px solid #d07a1f"><b>فصل ' + esc(c) + '</b> <span class="chip warn">' + bc[c].length + ' حصة</span><ul style="margin:6px 0">' +
+          html += '<div class="card" style="border-inline-start:5px solid #d07a1f"><b>فصل ' + esc(c) + '</b> <span class="chip warn">' + bc[c].length + ' حصة</span><ul style="margin:6px 0">' +
             bc[c].sort(function (a, b) { return a.p - b.p; }).map(function (x) { return '<li>الحصة ' + x.p + ' – ' + esc(x.s) + ' – أ. ' + esc(x.t) + (x.sub ? ' (انتظار بدل أ. ' + esc(x.sub) + ')' : '') + '</li>'; }).join('') + '</ul></div>';
         });
       }
@@ -1127,7 +1173,7 @@
 
   // ---------- خانة مستقلة: نماذج المساءلات (طباعة / PDF / بريد) ----------
   function viewViol() {
-    var back = '<button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button>';
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
     var f = get('violFilter', 'all'), SEC = null;
     h(back + '<h1>📄 نماذج المساءلات</h1><div class="loading">جارٍ التحميل…</div>');
     function stKind(st) { return /مغلق|✅/.test(st) ? 'done' : /بانتظار قرار/.test(st) ? 'dec' : 'wait'; }
@@ -1145,7 +1191,7 @@
       if (!shown.length) html += '<div class="infoline">لا توجد مساءلات هنا ✓</div>';
       shown.forEach(function (r) {
         var i = SEC.rows.indexOf(r), st = colVal(SEC, r, /^الحالة$/), k = stKind(st), dec = clean(colVal(SEC, r, /القرار ▼|③ القرار|^القرار$/));
-        html += '<div class="card vrow2" data-s="' + esc(colVal(SEC, r, /^رقم$/) + ' ' + colVal(SEC, r, /^المعلم$/)) + '" style="border-right:5px solid ' + (k === 'done' ? 'var(--green)' : k === 'dec' ? '#e67e22' : '#d4a017') + '">' +
+        html += '<div class="card vrow2" data-s="' + esc(colVal(SEC, r, /^رقم$/) + ' ' + colVal(SEC, r, /^المعلم$/)) + '" style="border-inline-start:5px solid ' + (k === 'done' ? 'var(--green)' : k === 'dec' ? '#e67e22' : '#d4a017') + '">' +
           '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>رقم ' + esc(colVal(SEC, r, /^رقم$/)) + ' · أ. ' + esc(colVal(SEC, r, /^المعلم$/)) + '</b><span class="chip ' + (k === 'done' ? 'ok' : 'warn') + '">' + esc(st) + '</span></div>' +
           '<div class="muted" style="margin:4px 0">' + esc(colVal(SEC, r, /تاريخ المخالفة/)) + ' – ' + esc(colVal(SEC, r, /^المخالفة$/)) + '</div>' +
           (dec ? '<div style="margin:2px 0 4px"><b>القرار:</b> ' + esc(dec) + '</div>' : '') +
@@ -1164,7 +1210,7 @@
       draw();
     }).catch(function (e) {
       if (e.auth) return logout(true);
-      h(back + '<div class="err">' + esc(e.net ? 'تعذر الاتصال بالإنترنت' : e.message) + '</div><button class="btn" onclick="location.reload()">إعادة المحاولة</button>');
+      h(back + '<div class="err">' + esc(e.net ? 'تعذر الاتصال بالإنترنت' : e.message) + '</div><button class="btn" data-reload="1">إعادة المحاولة</button>');
     });
   }
 
@@ -1173,7 +1219,7 @@
     var meta = (state.menu.views || []).filter(function (v) { return v.key === key; })[0];
     if (!meta) { location.hash = '#/home'; return; }
     try { var hb = (get('home', {}).badges || {})[key]; if (SEEN[key] && hb && hb.k) set('seen_' + key, hb.k); } catch (e) {}
-    var back = '<button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button>';
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
     var V = null, refreshing = false;
     function txt(c) { return c && typeof c === 'object' ? (c.t || '') : String(c == null ? '' : c); }
     function tone(t) {
@@ -1183,7 +1229,7 @@
       return '';
     }
     function cellHtml(c, head) {
-      if (c && typeof c === 'object') return '<a class="linkbtn" href="' + esc(c.l) + '" target="_blank" rel="noopener">' + esc(c.t || 'فتح') + '</a>';
+      if (c && typeof c === 'object') return '<a class="linkbtn" href="' + safeUrl(c.l) + '" target="_blank" rel="noopener">' + esc(c.t || 'فتح') + '</a>';
       var t = String(c == null ? '' : c);
       if (t && /الحالة|تنبيه|القرار|قرار/.test(head) && t.length < 60) { var k = tone(t); if (k || /^\W/.test(t)) return '<span class="chip ' + k + '">' + esc(t) + '</span>'; }
       return esc(t);
@@ -1331,7 +1377,7 @@
         body += '<p class="repnote">' + esc(t) + '</p>';
       }
       var html = back + '<div class="vtools rtools"><button class="btn small ghost" id="ref">↻ تحديث</button>' +
-        (meta.url ? '<a class="btn small ghost" target="_blank" rel="noopener" href="' + esc(meta.url) + '">فتح الملف</a>' : '') + '</div>' +
+        (meta.url ? '<a class="btn small ghost" target="_blank" rel="noopener" href="' + safeUrl(meta.url) + '">فتح الملف</a>' : '') + '</div>' +
         '<div class="reppick"><label for="pk">👤 ' + esc(p.label) + '</label><input id="pk" list="pkl" value="' + esc(p.value) + '" placeholder="اكتب اسم الطالب أو الصف…" autocomplete="off">' +
         '<datalist id="pkl">' + p.options.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('') + '</datalist><button class="btn small" id="pkgo">عرض التقرير</button></div>' +
         (p.send ? '<button class="btn wa repsend" id="repsend">📲 إرسال التقرير لولي الأمر (PDF عبر واتساب)</button>' : '') +
@@ -1361,8 +1407,8 @@
           var ov = document.createElement('div'); ov.className = 'overlay';
           ov.innerHTML = '<div class="sheetbox" role="dialog" aria-modal="true"><div class="sheethead"><b>✓ تقرير ' + esc(r.student || p.value) + ' جاهز</b><button class="x" id="rcl" aria-label="إغلاق">✕</button></div>' +
             '<div class="sheetbody"><p>تُفتح رسالة واتساب جاهزة لولي الأمر وفيها رابط ملف PDF، راجعها ثم اضغط إرسال.</p>' +
-            (r.wa ? '<a class="btn wa" href="' + esc(r.wa) + '" target="_blank" rel="noopener">📲 إرسال لولي الأمر (واتساب)</a>' : '<div class="warnbox">لا يوجد رقم لولي الأمر في الملف</div>') +
-            '<a class="btn ghost" href="' + esc(r.pdf) + '" target="_blank" rel="noopener">📄 فتح ملف PDF</a></div>' +
+            (r.wa ? '<a class="btn wa" href="' + safeUrl(r.wa) + '" target="_blank" rel="noopener">📲 إرسال لولي الأمر (واتساب)</a>' : '<div class="warnbox">لا يوجد رقم لولي الأمر في الملف</div>') +
+            '<a class="btn ghost" href="' + safeUrl(r.pdf) + '" target="_blank" rel="noopener">📄 فتح ملف PDF</a></div>' +
             '<div class="actions"><button class="btn ghost" id="rln">إغلاق</button></div></div>';
           document.body.appendChild(ov);
           var close = function () { ov.remove(); };
@@ -1392,7 +1438,7 @@
       var lead = texts.shift();
       var html = back + '<div class="vhead"><div><h1>' + esc(v.title) + '</h1>' + (lead ? '<div class="lead">' + esc(lead) + '</div>' : '') + '</div>' +
         '<div class="vtools"><button class="btn small ghost" id="ref">↻ تحديث</button>' +
-        (meta.url ? '<a class="btn small ghost" target="_blank" rel="noopener" href="' + esc(meta.url) + '">فتح الملف</a>' : '') + '</div></div>' +
+        (meta.url ? '<a class="btn small ghost" target="_blank" rel="noopener" href="' + safeUrl(meta.url) + '">فتح الملف</a>' : '') + '</div></div>' +
         (texts.length ? '<details class="hint"><summary>ℹ️ طريقة الاستخدام</summary>' + texts.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</details>' : '') +
         (v.date ? dateBar(v.date) : filterBar(v)) +
         '<div class="toolbar"><input type="search" id="q" placeholder="🔎 ابحث في هذه اللوحة باسم طالب أو معلم…"></div><div id="nores" class="warnbox hidden">لا توجد نتائج لهذا البحث في هذه اللوحة</div>' +
@@ -1487,8 +1533,8 @@
     }
     function contactBar(row) {
       var c = contactsOf(row), b = '';
-      if (c.waLink) b += '<a class="btn small wa" href="' + esc(c.waLink) + '" target="_blank" rel="noopener">📲 واتساب ولي الأمر</a>';
-      if (c.mailLink) b += '<a class="btn small ghost" href="' + esc(c.mailLink) + '" target="_blank" rel="noopener">📧 إرسال المساءلة للمعلم</a>';
+      if (c.waLink) b += '<a class="btn small wa" href="' + safeUrl(c.waLink) + '" target="_blank" rel="noopener">📲 واتساب ولي الأمر</a>';
+      if (c.mailLink) b += '<a class="btn small ghost" href="' + safeUrl(c.mailLink) + '" target="_blank" rel="noopener">📧 إرسال المساءلة للمعلم</a>';
       return b ? '<div class="contactbar"><span class="muted small">تواصل:</span>' + b + '</div>' : '';
     }
 
@@ -1496,8 +1542,8 @@
       var ov = document.createElement('div'); ov.className = 'overlay';
       ov.innerHTML = '<div class="sheetbox" role="dialog" aria-modal="true"><div class="sheethead"><b>✓ تم حفظ القرار</b><button class="x" id="fcl" aria-label="إغلاق">✕</button></div>' +
         '<div class="sheetbody">' + (msgs.wa || msgs.mail ? '<p>هل تريد إبلاغ ' + (msgs.mail ? 'المعلم' : 'ولي الأمر') + ' بالقرار الآن؟ تُفتح الرسالة جاهزة، وتراجعها ثم تضغط إرسال.</p>' : '') +
-        (msgs.wa ? '<a class="btn wa" href="' + esc(msgs.wa) + '" target="_blank" rel="noopener">📲 إرسال القرار لولي الأمر (واتساب)</a>' : '') +
-        (msgs.mail ? '<a class="btn" href="' + esc(msgs.mail) + '" target="_blank" rel="noopener">📧 إرسال القرار للمعلم (بريد)</a>' : '') +
+        (msgs.wa ? '<a class="btn wa" href="' + safeUrl(msgs.wa) + '" target="_blank" rel="noopener">📲 إرسال القرار لولي الأمر (واتساب)</a>' : '') +
+        (msgs.mail ? '<a class="btn" href="' + safeUrl(msgs.mail) + '" target="_blank" rel="noopener">📧 إرسال القرار للمعلم (بريد)</a>' : '') +
         (onDoc ? '<button class="btn ghost" id="fdoc">📄 نموذج المساءلة بعد القرار (طباعة / PDF)</button>' : '') +
         '</div><div class="actions"><button class="btn ghost" id="fln">لاحقاً</button></div></div>';
       document.body.appendChild(ov);
@@ -1582,7 +1628,7 @@
     if (document.getElementById('visCss')) return;
     var st = document.createElement('style'); st.id = 'visCss';
     st.textContent = '.vday{margin:14px 0 6px;font-weight:800;color:var(--blue-d)}.vday.today{color:var(--green-d)}' +
-      '.vcard{background:#fff;border:1px solid var(--line);border-right:5px solid var(--blue);border-radius:12px;padding:10px 12px;margin:6px 0}' +
+      '.vcard{background:#fff;border:1px solid var(--line);border-inline-start:5px solid var(--blue);border-radius:12px;padding:10px 12px;margin:6px 0}' +
       '.vcard.done{border-right-color:var(--green)}.vcard.draft{border-right-color:#e6a817}' +
       '.vrow{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.vt{font-weight:800}.vm{color:var(--muted);font-size:14px}' +
       '.vbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}' +
@@ -1595,7 +1641,7 @@
       '.vsc button.on{color:#fff}.vsc button.on small{color:#fff}.vsc .s5.on{background:#2e8b57;border-color:#2e8b57}.vsc .s4.on{background:#8DB56B;border-color:#8DB56B}' +
       '.vsc .s3.on{background:#1A9BD7;border-color:#1A9BD7}.vsc .s2.on{background:#e67e22;border-color:#e67e22}.vsc .s1.on{background:#c0392b;border-color:#c0392b}.vsc .s0.on{background:#7f8c8d;border-color:#7f8c8d}' +
       '.vscore{position:sticky;top:84px;z-index:3;background:var(--blue);color:#fff;border-radius:12px;padding:9px 12px;font-weight:800;text-align:center;margin:8px 0;box-shadow:0 2px 6px rgba(0,0,0,.12)}' +
-      '.vsum td,.vsum th{padding:7px 6px;border-bottom:1px solid #eef2f4;text-align:right;font-size:15px}.vsum{width:100%;border-collapse:collapse}' +
+      '.vsum td,.vsum th{padding:7px 6px;border-bottom:1px solid #eef2f4;text-align:start;font-size:15px}.vsum{width:100%;border-collapse:collapse}' +
       '.vbox{background:#fff;border:1.5px dashed var(--blue);border-radius:12px;padding:12px;margin:8px 0}' +
       '.wsc{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.wsc button{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:9px 2px;font:inherit;font-weight:800;font-size:14px;cursor:pointer;color:var(--ink)}' +
       '.wsc .k2.on{background:#2e8b57;border-color:#2e8b57;color:#fff}.wsc .k1.on{background:#e6a817;border-color:#e6a817;color:#fff}.wsc .k0.on{background:#c0392b;border-color:#c0392b;color:#fff}' +
@@ -1616,7 +1662,7 @@
     visCss();
     if (id) return viewVisitEval(id);
     var month = VS.month || todayISO().slice(0, 7), tab = 'agenda';
-    h('<button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button><h1>🗓️ الزيارات الصفية وتقييم الأداء</h1>' +
+    h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>🗓️ الزيارات الصفية وتقييم الأداء</h1>' +
       '<div class="card"><label class="q">الشهر</label><input type="month" id="vm" value="' + month + '">' +
       '<div class="vbtns"><button class="btn" id="vplan">⚙️ إنشاء أجندة الشهر</button><button class="btn ghost" id="vadd">➕ زيارة جديدة</button></div>' +
       '<p class="help" style="margin:8px 0 0">الأجندة تضع زيارة رسمية واحدة لكل معلم في الشهر: زيارتان كحد أقصى في اليوم، بدون الحصة الأولى والأخيرة، وبعد أسبوع على الأقل. يُبلَّغ المعلم بالبريد تلقائياً قبل الزيارة بأسبوع.</p></div>' +
@@ -1811,10 +1857,10 @@
   }
 
   function viewVisitEval(id) {
-    h('<button class="back" onclick="location.hash=\'#/visits\'">→ الأجندة</button><div class="loading">جارٍ التحميل…</div>');
+    h('<button class="back" data-go="#/visits">→ الأجندة</button><div class="loading">جارٍ التحميل…</div>');
     var go = function (j) {
       var v = j.visits.filter(function (x) { return x.id === id; })[0];
-      if (!v) { h('<button class="back" onclick="location.hash=\'#/visits\'">→ الأجندة</button><div class="err">الزيارة غير موجودة في هذا الشهر.</div>'); return; }
+      if (!v) { h('<button class="back" data-go="#/visits">→ الأجندة</button><div class="err">الزيارة غير موجودة في هذا الشهر.</div>'); return; }
       renderEval(v, j);
     };
     if (VS.data && VS.data.visits.some(function (x) { return x.id === id; })) return go(VS.data);
@@ -1828,12 +1874,12 @@
     E.scores = numScores(E.scores);
     var fin = /معتمدة|أُرسلت/.test(v.st), sent = /أُرسلت/.test(v.st);
     var save = function () { E.at = new Date().toISOString(); set(key, E); };
-    var html = '<button class="back" onclick="location.hash=\'#/visits\'">→ الأجندة</button><h1>📝 تقييم زيارة صفية</h1>' +
+    var html = '<button class="back" data-go="#/visits">→ الأجندة</button><h1>📝 تقييم زيارة صفية</h1>' +
       '<div class="card"><div class="vt">أ. ' + esc(v.t) + ' — ' + esc(v.s) + '</div><div class="vm">' + esc(v.day + ' ' + v.date) + ' · الحصة ' + v.p + ' · ' + esc(v.c) + '</div>' +
       (v.mailed ? '<div class="vm">📧 أُرسل: ' + esc(v.mailed) + '</div>' : '') +
       '<label class="q">موضوع الدرس</label><input type="text" id="etopic" value="' + esc(E.topic) + '" placeholder="عنوان الدرس الذي حضرته"></div>' +
       '<div class="vscore" id="escore"></div>' +
-      (fin ? '<div class="card" id="erep"><b>📄 التقرير جاهز</b><div class="vbtns"><a class="btn small" target="_blank" rel="noopener" href="' + esc(v.pdf) + '">فتح التقرير PDF</a>' +
+      (fin ? '<div class="card" id="erep"><b>📄 التقرير جاهز</b><div class="vbtns"><a class="btn small" target="_blank" rel="noopener" href="' + safeUrl(v.pdf) + '">فتح التقرير PDF</a>' +
         '<button class="btn small" id="email">📧 إرسال بالبريد للمعلم</button><a class="btn small wa" id="ewa" target="_blank" rel="noopener" href="#">📲 واتساب</a></div>' +
         '<p class="help" style="margin:6px 0 0">يمكنك تعديل التقييم وإعادة الاعتماد لإنشاء تقرير محدّث' + (sent ? ' (أُرسل سابقاً للمعلم)' : '') + '.</p></div>' : '');
     var lab = {}; j.scale.forEach(function (x) { lab[x[0]] = x[1]; });
@@ -1917,6 +1963,38 @@
   }
 
   // ---------- التوجيه ----------
+
+  // ---------- نقرات عامة (بدل onclick داخل الصفحة: مطلوب لقواعد الحماية الصارمة) ----------
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest && e.target.closest('[data-go]'); if (g) { e.preventDefault(); location.hash = g.getAttribute('data-go'); return; }
+    var r = e.target.closest && e.target.closest('[data-reload]'); if (r) { e.preventDefault(); location.reload(); }
+  });
+  // ---------- اختيار اللغة ----------
+  (function () {
+    var b = document.getElementById('langBtn'); if (!b) return;
+    var en = window.AMJAD_I18N && window.AMJAD_I18N.lang === 'en';
+    b.innerHTML = ic('globe') + '<span>' + (en ? 'عربي' : 'English') + '</span>';
+    b.classList.add('notr');
+    b.onclick = function () { if (window.AMJAD_I18N) window.AMJAD_I18N.set(en ? 'ar' : 'en'); };
+  })();
+  // ---------- قفل تلقائي للإدارة بعد 30 دقيقة دون استخدام ----------
+  var IDLE_MS = 30 * 60 * 1000, lastAct = Date.now(), lockedNow = false;
+  ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'].forEach(function (ev) { document.addEventListener(ev, function () { if (!lockedNow) lastAct = Date.now(); }, { passive: true, capture: true }); });
+  function isMgr() { return !!state.token && /admin|director|supervisor/.test(((state.user || {}).roles || []).join(',')); }
+  function lockNow() {
+    if (lockedNow || !isMgr() || state.sending) return;
+    lockedNow = true;
+    Array.prototype.forEach.call(document.querySelectorAll('.overlay,.docov'), function (x) { x.remove(); });
+    document.body.classList.remove('printdoc');
+    $app.innerHTML = '';                          // لا تبقى بيانات على الشاشة
+    var ov = document.createElement('div'); ov.className = 'lockov';
+    ov.innerHTML = '<div class="lockbox">' + ic('lock', 'big') + '<b>مقفل للحماية</b><div class="muted">أُقفلت الشاشة بعد 30 دقيقة دون استخدام</div><button class="btn block" id="unl">اضغط للمتابعة</button></div>';
+    document.body.appendChild(ov);
+    document.getElementById('unl').onclick = function () { ov.remove(); lockedNow = false; lastAct = Date.now(); route(); };
+  }
+  setInterval(function () { if (Date.now() - lastAct > IDLE_MS) lockNow(); }, 20000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - lastAct > IDLE_MS) lockNow(); });
+
   function route() {
     renderNetbar();
     document.body.classList.toggle('wide', /^#\/(view|report|subs)\b/.test(location.hash || ''));
