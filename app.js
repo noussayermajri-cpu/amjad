@@ -371,6 +371,7 @@
     html += '<div id="alerts"></div><div id="mysubs"></div><div id="kpis"></div>';
     if (m.subs || /admin|director|supervisor/.test((u.roles || []).join(','))) html += '<div class="grid"><a class="tile report" href="#/subs">🔄 حصص الانتظار<small>توزيع آلي حسب جدول المعلمين ونصاب اليوم</small></a></div>';
     if (m.visits || /admin|director|supervisor/.test((u.roles || []).join(','))) html += '<div class="grid"><a class="tile report" href="#/visits">🗓️ الزيارات الصفية وتقييم الأداء<small>أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب</small></a></div>';
+    if (m.subs || /admin|director|supervisor/.test((u.roles || []).join(','))) html += '<div class="grid"><a class="tile report" href="#/recmiss">📋 حصر عدم رصد الغياب<small>من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم</small></a></div>';
     if (m.views.some(function (v) { return v.key === 'tch_viol'; })) html += '<div class="grid"><a class="tile report" href="#/viol">📄 نماذج المساءلات<small>طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة</small></a></div>';
     if (m.reports || /admin|director|supervisor/.test((u.roles || []).join(','))) html += '<div class="grid"><a class="tile report" href="#/report">📊 تقارير الأداء (أسبوعي / شهري)<small>قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة</small></a></div>';
     if (m.forms.length) {
@@ -1039,6 +1040,89 @@
       if (ready) return share(ready);
       make(this).then(function (blob) { ready = blob; share(blob); }).catch(errMsg);
     };
+  }
+
+  // ---------- حصر عدم رصد الغياب: من لم يرصد، وأي الفصول لم تُرصد ----------
+  function waNum(p) { p = String(p || '').replace(/\D/g, ''); if (/^05\d{8}$/.test(p)) return '966' + p.slice(1); if (/^5\d{8}$/.test(p)) return '966' + p; if (/^00/.test(p)) return p.slice(2); return p; }
+  function viewRecMiss() {
+    var back = '<button class="back" onclick="location.hash=\'#/home\'">→ الرئيسية</button>';
+    var R = { date: get('rm_date_d', '') === todayISO() ? get('rm_date', todayISO()) : todayISO(), upTo: get('rm_upto', ''), tab: get('rm_tab', 't'), data: null };
+    var shell = function (body) {
+      var po = '<option value="">كل الحصص</option>'; for (var i = 1; i <= 7; i++) po += '<option value="' + i + '"' + (String(R.upTo) === String(i) ? ' selected' : '') + '>حتى الحصة ' + i + '</option>';
+      h(back + '<h1>📋 حصر عدم رصد الغياب</h1>' +
+        '<div class="card"><div class="toolbar" style="gap:8px;flex-wrap:wrap"><label>اليوم <input type="date" id="rmd" value="' + esc(R.date) + '"></label>' +
+        '<label><select id="rmp">' + po + '</select></label><button class="btn small ghost" id="rmr">↻ تحديث</button></div>' +
+        '<div class="muted" style="font-size:13px">يقارن جدول الحصص بإرسالات نموذج الغياب. حصص الانتظار تُحسب على المعلم المنتظر. لليوم الجاري اختر «حتى الحصة» الحالية حتى لا تظهر الحصص التي لم تبدأ.</div></div>' +
+        '<div id="rmb">' + body + '</div>');
+      document.getElementById('rmd').onchange = function () { R.date = this.value || todayISO(); set('rm_date', R.date); set('rm_date_d', todayISO()); load(); };
+      document.getElementById('rmp').onchange = function () { R.upTo = this.value; set('rm_upto', R.upTo); load(); };
+      document.getElementById('rmr').onclick = load;
+    };
+    var lineOf = function (x) { return 'الحصة ' + x.p + ' – ' + x.c + ' (' + x.s + ')' + (x.sub ? ' – انتظار بدل أ. ' + x.sub : ''); };
+    var msgTeacher = function (t, L, j) {
+      return 'السلام عليكم أ. ' + t + '،\nنأمل رصد غياب الطلاب في تطبيق المدرسة للحصص التالية (' + j.day + ' ' + j.txt + '):\n' +
+        L.map(function (x) { return '• ' + lineOf(x); }).join('\n') + '\n\nرابط التطبيق: https://noussayermajri-cpu.github.io/amjad/\nشاكرين تعاونكم.\nوكالة شؤون المعلمين';
+    };
+    var msgAll = function (by, j) {
+      return 'حصر الحصص التي لم يُرصد فيها الغياب – ' + j.day + ' ' + j.txt + (j.upTo ? ' (حتى الحصة ' + j.upTo + ')' : '') + '\n\n' +
+        Object.keys(by).map(function (t) { return 'أ. ' + t + ':\n' + by[t].map(function (x) { return '  • ' + lineOf(x); }).join('\n'); }).join('\n\n') +
+        '\n\nنأمل من الزملاء المذكورين رصد الغياب في التطبيق.\nوكالة شؤون المعلمين';
+    };
+    function draw() {
+      var j = R.data;
+      if (j.holiday) return (document.getElementById('rmb').innerHTML = '<div class="infoline">هذا اليوم إجازة أو عطلة نهاية الأسبوع.</div>');
+      var by = {}, bc = {};
+      j.miss.forEach(function (x) { (by[x.t] = by[x.t] || []).push(x); (bc[x.c] = bc[x.c] || []).push(x); });
+      var nat = function (a, b) { return String(a).localeCompare(String(b), 'ar', { numeric: true }); };
+      var pct = j.total ? Math.round(100 * j.done / j.total) : 100;
+      var html = '<div class="card" style="text-align:center"><div style="font-size:15px">' + esc(j.day + ' ' + j.txt) + (j.upTo ? ' · حتى الحصة ' + j.upTo : '') + '</div>' +
+        '<div style="font-size:26px;font-weight:800;color:' + (pct >= 90 ? 'var(--green)' : pct >= 70 ? '#d07a1f' : '#c0392b') + '">' + j.done + ' / ' + j.total + ' <small style="font-size:15px">(' + pct + '%)</small></div>' +
+        '<div class="muted">حصة مرصودة · ' + j.miss.length + ' غير مرصودة · ' + Object.keys(by).length + ' معلم</div></div>';
+      if (!j.miss.length) { document.getElementById('rmb').innerHTML = html + '<div class="infoline">✓ كل الحصص مرصودة</div>'; return; }
+      html += '<div class="vbtns" style="flex-wrap:wrap;gap:6px;margin:8px 0">' +
+        '<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(msgAll(by, j)) + '">📲 إرسال الحصر كاملاً (واتساب)</a>' +
+        '<button class="btn ghost" id="rmcp">📋 نسخ الحصر</button><button class="btn ghost" id="rmall">📧 تذكير الجميع بالبريد</button></div>' +
+        '<div class="ptabs"><button class="btn small ' + (R.tab === 't' ? '' : 'ghost') + '" data-tb="t">حسب المعلم (' + Object.keys(by).length + ')</button>' +
+        '<button class="btn small ' + (R.tab === 'c' ? '' : 'ghost') + '" data-tb="c">حسب الفصل (' + Object.keys(bc).length + ')</button></div>';
+      if (R.tab === 't') {
+        Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length || nat(a, b); }).forEach(function (t) {
+          var C = j.contacts[t] || {}, ph = waNum(C.phone), txt = msgTeacher(t, by[t], j);
+          html += '<div class="card" style="border-right:5px solid #c0392b"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>أ. ' + esc(t) + '</b><span class="chip bad">' + by[t].length + ' حصة</span></div>' +
+            '<ul style="margin:6px 0">' + by[t].map(function (x) { return '<li>' + esc(lineOf(x)) + '</li>'; }).join('') + '</ul>' +
+            '<div class="vbtns" style="flex-wrap:wrap;gap:6px"><a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/' + (ph || '') + '?text=' + encodeURIComponent(txt) + '">📲 واتساب' + (ph ? '' : ' (اختر جهة الاتصال)') + '</a>' +
+            (C.email ? '<button class="btn small ghost" data-ml="' + esc(t) + '">📧 بريد</button>' : '<span class="muted" style="font-size:12px">لا يوجد بريد في «المعلمون»</span>') + '</div></div>';
+        });
+      } else {
+        Object.keys(bc).sort(nat).forEach(function (c) {
+          html += '<div class="card" style="border-right:5px solid #d07a1f"><b>فصل ' + esc(c) + '</b> <span class="chip warn">' + bc[c].length + ' حصة</span><ul style="margin:6px 0">' +
+            bc[c].sort(function (a, b) { return a.p - b.p; }).map(function (x) { return '<li>الحصة ' + x.p + ' – ' + esc(x.s) + ' – أ. ' + esc(x.t) + (x.sub ? ' (انتظار بدل أ. ' + esc(x.sub) + ')' : '') + '</li>'; }).join('') + '</ul></div>';
+        });
+      }
+      document.getElementById('rmb').innerHTML = html;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-tb]'), function (b) { b.onclick = function () { R.tab = b.getAttribute('data-tb'); set('rm_tab', R.tab); draw(); }; });
+      document.getElementById('rmcp').onclick = function () {
+        var t = msgAll(by, j);
+        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('✓ نُسخ الحصر'); }, function () { prompt('انسخ النص:', t); });
+      };
+      var mail = function (b, t) {
+        if (!confirm(t ? 'إرسال تذكير بالبريد إلى أ. ' + t + '؟' : 'إرسال تذكير بالبريد لكل المعلمين في الحصر (' + Object.keys(by).length + ')؟')) return;
+        var lbl = b.textContent; b.disabled = true; b.textContent = '⏳ جارٍ الإرسال…';
+        api('recMissMail', { date: j.date, upTo: j.upTo || '', t: t || '' }, 90000).then(function (r) {
+          b.disabled = false; b.textContent = lbl;
+          toast('✓ أُرسل التذكير إلى ' + r.sent.length + ' معلم' + (r.noMail.length ? ' · بلا بريد: ' + r.noMail.join('، ') : ''), 6000);
+        }).catch(function (e) { b.disabled = false; b.textContent = lbl; if (e.auth) return logout(true); toast(e.net ? 'تعذر الاتصال' : e.message, 5000); });
+      };
+      document.getElementById('rmall').onclick = function () { mail(this, ''); };
+      Array.prototype.forEach.call(document.querySelectorAll('[data-ml]'), function (b) { b.onclick = function () { mail(b, b.getAttribute('data-ml')); }; });
+    }
+    function load() {
+      var b = document.getElementById('rmb'); if (b) b.innerHTML = '<div class="loading">جارٍ الحصر…</div>';
+      api('recMiss', { date: R.date, upTo: R.upTo }, 60000).then(function (j) { R.data = j; draw(); }).catch(function (e) {
+        if (e.auth) return logout(true);
+        var b2 = document.getElementById('rmb'); if (b2) b2.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال بالإنترنت' : e.message) + '</div>';
+      });
+    }
+    shell('<div class="loading">جارٍ الحصر…</div>'); load();
   }
 
   // ---------- خانة مستقلة: نماذج المساءلات (طباعة / PDF / بريد) ----------
@@ -1850,6 +1934,7 @@
     if (m[1] === 'subs') return viewSubs();
     if (m[1] === 'visits') return viewVisits(m[2]);
     if (m[1] === 'viol') return viewViol();
+    if (m[1] === 'recmiss') return viewRecMiss();
     return viewHome();
   }
   window.addEventListener('hashchange', function () { if (!state.sending) route(); });
