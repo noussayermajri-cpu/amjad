@@ -420,6 +420,7 @@
     if (mgr) {
       html += '<h2 class="sec">' + ic('brief') + ' أدوات الإدارة</h2><div class="grid">' +
         tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool') +
+        tile('#/duty', 'shield', 'المناوبة والإشراف والطابور', 'حضور المناوبين والطابور الصباحي، موجود أو غير موجود، ومساءلة عدم الالتزام', 'tool') +
         tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool') +
         tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool') +
         (m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '') +
@@ -1090,6 +1091,103 @@
 
   // ---------- حصر عدم رصد الغياب: من لم يرصد، وأي الفصول لم تُرصد ----------
   function waNum(p) { p = String(p || '').replace(/\D/g, ''); if (/^05\d{8}$/.test(p)) return '966' + p.slice(1); if (/^5\d{8}$/.test(p)) return '966' + p; if (/^00/.test(p)) return p.slice(2); return p; }
+  // ---------- المناوبة والإشراف اليومي ----------
+  function viewDuty() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    var D = { date: todayISO(), data: null };
+    var TIC = { 'الطابور الصباحي': '🧍', 'المناوبة الصباحية': '🌅', 'إشراف الفسحة': '☕', 'المناوبة المسائية': '🌇' };
+    h(back + '<h1>🛡️ المناوبة والإشراف والطابور</h1>' +
+      '<div class="card"><div class="toolbar" style="gap:8px;flex-wrap:wrap"><label>اليوم <input type="date" id="dud" value="' + D.date + '"></label>' +
+      '<button class="btn small ghost" id="dur">↻ تحديث</button> <a class="btn small ghost" id="dus" target="_blank" rel="noopener" href="#">✏️ تعديل جدول المناوبة</a></div>' +
+      '<div class="muted" style="font-size:13px">علّم على كل معلم: موجود أو غير موجود. عند «غير موجود» أو «متأخر» يمكنك إرسال مساءلة عدم الالتزام مباشرة إلى بريده.</div></div>' +
+      '<div id="dub"><div class="loading">جارٍ التحميل…</div></div>');
+    document.getElementById('dud').onchange = function () { D.date = this.value || todayISO(); load(); };
+    document.getElementById('dur').onclick = load;
+    function chip(s) {
+      if (s.status === 'موجود') return '<span class="chip ok">✓ موجود' + (s.at ? ' ' + esc(s.at) : '') + '</span>';
+      if (s.status === 'متأخر') return '<span class="chip warn">⏱ متأخر' + (s.at ? ' ' + esc(s.at) : '') + '</span>';
+      if (s.status === 'غير موجود') return '<span class="chip bad">✗ غير موجود</span>';
+      return '<span class="chip">لم يُرصد</span>';
+    }
+    function draw() {
+      var j = D.data, b = document.getElementById('dub');
+      if (j.sheetUrl) document.getElementById('dus').href = j.sheetUrl;
+      if (j.weekend || !j.groups.length) { b.innerHTML = '<div class="infoline">' + esc(j.day) + ' – لا توجد مناوبات في هذا اليوم.</div>'; return; }
+      var left = j.sum.total - j.sum.here - j.sum.absent;
+      var html = '<div class="card" style="text-align:center"><div style="font-size:15px">' + esc(j.day + ' ' + j.date.split('-').reverse().join('/')) + '</div>' +
+        '<div class="kpis" style="margin-top:8px"><div class="kpi"><b style="color:var(--green)">' + j.sum.here + '</b><span>موجود</span></div>' +
+        '<div class="kpi"><b style="color:#c0392b">' + j.sum.absent + '</b><span>غير موجود / متأخر</span></div><div class="kpi"><b>' + left + '</b><span>لم يُرصد</span></div></div></div>';
+      j.groups.forEach(function (g, gi) {
+        html += '<h2 class="sec">' + (TIC[g.type] || '•') + ' ' + esc(g.type) + (g.place && g.place !== 'جميع المراحل' ? ' – ' + esc(g.place) : '') + (g.type === 'الطابور الصباحي' ? ' <small class="muted">' + g.slots.length + ' معلم</small>' : '') +
+          (g.time ? ' <small class="muted">(' + esc(g.time) + ')</small>' : '') + '</h2>';
+        g.slots.forEach(function (s, si) {
+          var bd = s.status === 'موجود' ? 'var(--green)' : s.status ? '#c0392b' : 'var(--line)';
+          html += '<div class="card" style="border-inline-start:5px solid ' + bd + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center">' +
+            '<b>' + (g.type === 'الطابور الصباحي' ? (si + 1) : esc(s.no)) + ') أ. ' + esc(s.t) + '</b>' + chip(s) + '</div>' +
+            (g.type === 'الطابور الصباحي' ? '<div style="height:6px"></div>' : '<div class="muted" style="font-size:13px;margin:4px 0 8px">' + esc(s.task) + '</div>') +
+            (s.viol ? '<div style="font-size:13px;font-weight:700;color:#a8322a;margin-bottom:6px">📄 صدرت مساءلة رقم ' + esc(s.viol) + '</div>' : '') +
+            (s.note ? '<div style="font-size:13px;margin-bottom:6px">ملاحظة: ' + esc(s.note) + '</div>' : '') +
+            '<div class="vbtns" style="flex-wrap:wrap;gap:6px">' +
+            '<button class="btn small' + (s.status === 'موجود' ? '' : ' ghost') + '" data-m="موجود" data-g="' + gi + '" data-s="' + si + '">✓ موجود</button>' +
+            '<button class="btn small' + (s.status === 'متأخر' ? '' : ' ghost') + '" data-m="متأخر" data-g="' + gi + '" data-s="' + si + '">⏱ متأخر</button>' +
+            '<button class="btn small' + (s.status === 'غير موجود' ? '' : ' ghost') + '" data-m="غير موجود" data-g="' + gi + '" data-s="' + si + '">✗ غير موجود</button>' +
+            (s.status && (s.status !== 'موجود') && !s.viol && s.inList ? '<button class="btn small" style="background:#c0392b;border-color:#c0392b" data-v="1" data-g="' + gi + '" data-s="' + si + '">📄 إرسال مساءلة</button>' : '') +
+            (s.status && !s.viol ? '<button class="btn small ghost" data-m="" data-g="' + gi + '" data-s="' + si + '">↺ إلغاء</button>' : '') +
+            '</div>' + (!s.inList ? '<div class="muted" style="font-size:12px;margin-top:4px">ليس في قائمة المعلمين، فلا تصدر له مساءلة من التطبيق.</div>' : '') + '</div>';
+        });
+      });
+      b.innerHTML = html;
+      Array.prototype.forEach.call(b.querySelectorAll('[data-m]'), function (x) {
+        x.onclick = function () { var s = j.groups[+x.dataset.g].slots[+x.dataset.s], st = x.dataset.m; if (st === s.status && st) return; if (st === 'موجود' || st === '') mark(x, s, st, false, ''); else ask(s, st); };
+      });
+      Array.prototype.forEach.call(b.querySelectorAll('[data-v]'), function (x) {
+        x.onclick = function () { var s = j.groups[+x.dataset.g].slots[+x.dataset.s]; ask(s, s.status); };
+      });
+    }
+    function ask(s, st) {
+      var g = D.data.groups.filter(function (x) { return x.slots.indexOf(s) >= 0; })[0];
+      var what = g.type === 'إشراف الفسحة' ? 'الإشراف في الفسحة' : g.type === 'الطابور الصباحي' ? (st === 'متأخر' ? 'التأخر عن الطابور الصباحي' : 'حضور الطابور الصباحي') : g.type;
+      var ov = document.createElement('div'); ov.className = 'overlay';
+      ov.innerHTML = '<div class="sheetbox" role="dialog" aria-modal="true"><div class="sheethead"><b>' + (st === 'متأخر' ? '⏱ تأخر' : '✗ عدم حضور') + ' أ. ' + esc(s.t) + '</b><button class="x" id="dcl" aria-label="إغلاق">✕</button></div>' +
+        '<div style="padding:14px 16px;overflow:auto"><p style="margin-top:0">' + esc(what) + ' – ' + esc(s.task) + '</p>' +
+        '<label>ملاحظة (اختياري)<textarea id="dnote" rows="2" placeholder="مثال: حضر 6:40 / أبلغ بعذر">' + esc(s.note) + '</textarea></label>' +
+        (s.inList ? '<p class="muted" style="font-size:13px">«تسجيل وإرسال مساءلة» يرصد مخالفة «' + esc(g.type === 'الطابور الصباحي' ? (st === 'متأخر' ? 'التأخر عن حضور الطابور الصباحي' : 'عدم حضور الطابور الصباحي') : 'عدم الالتزام ب' + what) + '» في «رصد المخالفات» ويرسل نموذج المساءلة PDF إلى بريد المعلم' + (s.email ? '' : ' (لا يوجد بريد له في ورقة «المعلمون»، فستُسجَّل المساءلة دون إرسال)') + '.</p>' : '') +
+        '</div><div class="actions" style="display:flex;gap:8px;flex-wrap:wrap">' +
+        (s.inList && !s.viol ? '<button class="btn" id="dyes" style="background:#c0392b;border-color:#c0392b">📄 تسجيل وإرسال مساءلة</button>' : '') +
+        '<button class="btn ghost" id="dno">تسجيل فقط دون مساءلة</button></div></div>';
+      document.body.appendChild(ov);
+      var close = function () { ov.remove(); };
+      document.getElementById('dcl').onclick = close;
+      ov.onclick = function (e) { if (e.target === ov) close(); };
+      var go = function (viol) { var n = document.getElementById('dnote').value.trim(); close(); mark(null, s, st, viol, n); };
+      var y = document.getElementById('dyes'); if (y) y.onclick = function () { go(true); };
+      document.getElementById('dno').onclick = function () { go(false); };
+    }
+    function mark(btn, s, st, viol, note) {
+      if (btn) { btn.disabled = true; }
+      var bx = document.getElementById('dub');
+      toast(viol ? '⏳ جارٍ رصد المخالفة وإرسال المساءلة… (حتى 30 ثانية)' : '⏳ جارٍ الحفظ…', viol ? 30000 : 3000);
+      api('dutyMark', { id: s.id, status: st, note: note, viol: !!viol }, viol ? 120000 : 45000).then(function (r) {
+        if (viol) {
+          if (r.viol && r.to) toast('✓ صدرت المساءلة رقم ' + r.viol + ' وأُرسلت إلى ' + r.to, 7000);
+          else if (r.viol && r.already) toast('صدرت مساءلة رقم ' + r.viol + ' لهذه المناوبة من قبل', 6000);
+          else if (r.viol) toast('✓ صدرت المساءلة رقم ' + r.viol + (r.mailErr ? ' · لم تُرسل: ' + r.mailErr : ''), 8000);
+          else toast('✓ رُصدت المخالفة. ستظهر في «رصد المخالفات» خلال دقيقة، وأرسل المساءلة من «نماذج المساءلات»', 9000);
+        } else toast('✓ تم الحفظ');
+        load(true);
+      }).catch(function (e) { if (btn) btn.disabled = false; if (e.auth) return logout(true); toast(e.net ? 'تعذر الاتصال' : e.message, 7000); if (bx && !D.data) load(); });
+    }
+    function load(quiet) {
+      var b = document.getElementById('dub'); if (!b) return;
+      if (!quiet) b.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
+      api('dutyGet', { date: D.date }, 60000).then(function (j) { if (j.date !== D.date) return; D.data = j; if (document.getElementById('dub')) draw(); }).catch(function (e) {
+        if (e.auth) return logout(true);
+        var b2 = document.getElementById('dub'); if (b2) b2.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال بالإنترنت' : e.message) + '</div>';
+      });
+    }
+    load();
+  }
+
   function viewRecMiss() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
     var R = { date: get('rm_date_d', '') === todayISO() ? get('rm_date', todayISO()) : todayISO(), upTo: get('rm_upto', ''), tab: get('rm_tab', 't'), data: null };
@@ -2013,6 +2111,7 @@
     if (m[1] === 'visits') return viewVisits(m[2]);
     if (m[1] === 'viol') return viewViol();
     if (m[1] === 'recmiss') return viewRecMiss();
+    if (m[1] === 'duty') return viewDuty();
     return viewHome();
   }
   window.addEventListener('hashchange', function () { if (!state.sending) route(); });
