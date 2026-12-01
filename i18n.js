@@ -66,8 +66,8 @@
     // ===== الرئيسية والإشعارات =====
     'الإدخال': 'Data entry', 'بانتظار الإرسال': 'Waiting to send', 'إدخال محفوظ في الجهاز': 'entry saved on this device',
     'إدخال محفوظ': 'saved entry', 'الغائبون والمتأخرون والمستأذنون': 'Absent, late and excused students',
-    'مشكلة سلوكية أو سلوك متميز': 'Behavior problem or outstanding behavior', 'مساءلة إدارية': 'Administrative inquiry',
-    'المناوبة والإشراف والطابور': 'Duty, supervision & assembly', 'حضور المناوبين والطابور الصباحي، موجود أو غير موجود، ومساءلة عدم الالتزام': 'Duty and morning-assembly attendance, present or absent, and a non-compliance notice', 'الطابور الصباحي': 'Morning assembly',
+    'مشكلة سلوكية أو سلوك متميز': 'Behavior problem or outstanding behavior', 'مساءلة إدارية': 'Administrative inquiry', 'مساءلة إدارية تُرسل مباشرة لبريد المعلم': 'Administrative notice, emailed directly to the teacher',
+    'الحضور والمناوبة والطابور': 'Attendance, duty & assembly', 'غياب وتأخر المعلمين، المناوبة والإشراف والطابور، ومساءلة مباشرة بالبريد': 'Teacher absence and lateness, duty, supervision and assembly, with notices emailed directly', 'حضور الدوام': 'Work attendance', 'مدة التأخر': 'Lateness', 'الطابور الصباحي': 'Morning assembly',
     'تعديل جدول المناوبة': 'Edit duty roster', 'المناوبة الصباحية': 'Morning duty', 'المناوبة المسائية': 'Afternoon duty', 'إشراف الفسحة': 'Break supervision',
     'موجود': 'Present', 'غير موجود': 'Absent', 'متأخر': 'Late', 'لم يُرصد': 'Not recorded', 'إرسال مساءلة': 'Send notice', 'تسجيل وإرسال مساءلة': 'Record & send notice',
     'تسجيل فقط دون مساءلة': 'Record only, no notice', 'غير موجود / متأخر': 'Absent / late', 'لا توجد مناوبات في هذا اليوم.': 'No duties on this day.',

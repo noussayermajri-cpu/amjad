@@ -420,7 +420,7 @@
     if (mgr) {
       html += '<h2 class="sec">' + ic('brief') + ' أدوات الإدارة</h2><div class="grid">' +
         tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool') +
-        tile('#/duty', 'shield', 'المناوبة والإشراف والطابور', 'حضور المناوبين والطابور الصباحي، موجود أو غير موجود، ومساءلة عدم الالتزام', 'tool') +
+        tile('#/duty', 'shield', 'الحضور والمناوبة والطابور', 'غياب وتأخر المعلمين، المناوبة والإشراف والطابور، ومساءلة مباشرة بالبريد', 'tool') +
         tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool') +
         tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool') +
         (m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '') +
@@ -478,7 +478,7 @@
     try { if (navigator.setAppBadge) { total ? navigator.setAppBadge(total) : navigator.clearAppBadge(); } } catch (e) {}
     try { document.title = (total ? '(' + total + ') ' : '') + document.title.replace(/^\(\d+\) /, ''); } catch (e) {}
   }
-  function formHint(k) { return { absence: 'الغائبون والمتأخرون والمستأذنون', behavior: 'مشكلة سلوكية أو سلوك متميز', violation: 'مساءلة إدارية' }[k] || ''; }
+  function formHint(k) { return { absence: 'الغائبون والمتأخرون والمستأذنون', behavior: 'مشكلة سلوكية أو سلوك متميز', violation: 'مساءلة إدارية تُرسل مباشرة لبريد المعلم' }[k] || ''; }
   function renderKpis(home) {
     renderBadges(home);
     var el = document.getElementById('kpis'); if (!el || !home) return;
@@ -921,11 +921,11 @@
     queue(entry);               // يُحفظ في الجهاز قبل الإرسال؛ لا يضيع حتى لو أُغلق التطبيق
     del('draft_' + F.key);
     inFlight[entry.clientId] = 1;
-    api('submit', { formKey: entry.formKey, answers: entry.answers, visitedPages: entry.visitedPages, clientId: entry.clientId }, 60000)
+    api('submit', { formKey: entry.formKey, answers: entry.answers, visitedPages: entry.visitedPages, clientId: entry.clientId }, entry.formKey === 'violation' ? 120000 : 60000)
       .then(function (j) {
         delete inFlight[entry.clientId];
         dequeue(entry.clientId); state.sending = false;
-        viewDone(true, j.savedAt);
+        viewDone(true, j.savedAt, j);
       })
       .catch(function (e) {
         delete inFlight[entry.clientId];
@@ -946,10 +946,14 @@
     return parts.join('، ');
   }
 
-  function viewDone(ok, savedAt) {
+  function viewDone(ok, savedAt, j) {
     var key = F.key;
     if (ok) {
-      h('<div class="okbox"><div class="big">✓</div><h1 style="color:var(--ok)">تم الحفظ بنجاح</h1><p>تم تسجيل الإدخال في ملف المدرسة.<br><b>' + esc(fmtTime(savedAt)) + '</b></p></div>' +
+      var vm = '';
+      if (j && key === 'violation') vm = j.viol && j.to ? '<p style="color:var(--ok);font-weight:700">📧 أُرسلت المساءلة رقم ' + esc(j.viol) + ' إلى بريد المعلم (' + esc(j.to) + ')</p>'
+        : j.viol ? '<p style="color:#a8322a;font-weight:700">صدرت المساءلة رقم ' + esc(j.viol) + ' ولم تُرسل: ' + esc(j.mailErr || '') + '</p>'
+        : j.duplicate ? '' : '<p class="muted">ستظهر المساءلة في «رصد المخالفات» خلال دقيقة، ويمكنك إرسالها من «نماذج المساءلات».</p>';
+      h('<div class="okbox"><div class="big">✓</div><h1 style="color:var(--ok)">تم الحفظ بنجاح</h1><p>تم تسجيل الإدخال في ملف المدرسة.<br><b>' + esc(fmtTime(savedAt)) + '</b></p>' + vm + '</div>' +
         '<div class="actions"><a class="btn" href="#/form/' + key + '" id="again">إدخال جديد</a><a class="btn ghost" href="#/home">الرئيسية</a></div>');
       document.getElementById('again').onclick = function (e) { e.preventDefault(); viewForm(key); };
     } else {
@@ -1095,8 +1099,8 @@
   function viewDuty() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
     var D = { date: todayISO(), data: null };
-    var TIC = { 'الطابور الصباحي': '🧍', 'المناوبة الصباحية': '🌅', 'إشراف الفسحة': '☕', 'المناوبة المسائية': '🌇' };
-    h(back + '<h1>🛡️ المناوبة والإشراف والطابور</h1>' +
+    var TIC = { 'حضور الدوام': '🕕', 'الطابور الصباحي': '🧍', 'المناوبة الصباحية': '🌅', 'إشراف الفسحة': '☕', 'المناوبة المسائية': '🌇' };
+    h(back + '<h1>🛡️ الحضور والمناوبة والطابور</h1>' +
       '<div class="card"><div class="toolbar" style="gap:8px;flex-wrap:wrap"><label>اليوم <input type="date" id="dud" value="' + D.date + '"></label>' +
       '<button class="btn small ghost" id="dur">↻ تحديث</button> <a class="btn small ghost" id="dus" target="_blank" rel="noopener" href="#">✏️ تعديل جدول المناوبة</a></div>' +
       '<div class="muted" style="font-size:13px">علّم على كل معلم: موجود أو غير موجود. عند «غير موجود» أو «متأخر» يمكنك إرسال مساءلة عدم الالتزام مباشرة إلى بريده.</div></div>' +
@@ -1118,13 +1122,13 @@
         '<div class="kpis" style="margin-top:8px"><div class="kpi"><b style="color:var(--green)">' + j.sum.here + '</b><span>موجود</span></div>' +
         '<div class="kpi"><b style="color:#c0392b">' + j.sum.absent + '</b><span>غير موجود / متأخر</span></div><div class="kpi"><b>' + left + '</b><span>لم يُرصد</span></div></div></div>';
       j.groups.forEach(function (g, gi) {
-        html += '<h2 class="sec">' + (TIC[g.type] || '•') + ' ' + esc(g.type) + (g.place && g.place !== 'جميع المراحل' ? ' – ' + esc(g.place) : '') + (g.type === 'الطابور الصباحي' ? ' <small class="muted">' + g.slots.length + ' معلم</small>' : '') +
+        html += '<h2 class="sec">' + (TIC[g.type] || '•') + ' ' + esc(g.type) + (g.place && g.place !== 'جميع المراحل' ? ' – ' + esc(g.place) : '') + (g.type === 'الطابور الصباحي' || g.type === 'حضور الدوام' ? ' <small class="muted">' + g.slots.length + ' معلم</small>' : '') +
           (g.time ? ' <small class="muted">(' + esc(g.time) + ')</small>' : '') + '</h2>';
         g.slots.forEach(function (s, si) {
           var bd = s.status === 'موجود' ? 'var(--green)' : s.status ? '#c0392b' : 'var(--line)';
           html += '<div class="card" style="border-inline-start:5px solid ' + bd + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center">' +
-            '<b>' + (g.type === 'الطابور الصباحي' ? (si + 1) : esc(s.no)) + ') أ. ' + esc(s.t) + '</b>' + chip(s) + '</div>' +
-            (g.type === 'الطابور الصباحي' ? '<div style="height:6px"></div>' : '<div class="muted" style="font-size:13px;margin:4px 0 8px">' + esc(s.task) + '</div>') +
+            '<b>' + (g.place === 'جميع المعلمين' || g.type === 'الطابور الصباحي' ? (si + 1) : esc(s.no)) + ') أ. ' + esc(s.t) + '</b>' + chip(s) + '</div>' +
+            (g.type === 'الطابور الصباحي' || g.type === 'حضور الدوام' ? '<div style="height:6px"></div>' : '<div class="muted" style="font-size:13px;margin:4px 0 8px">' + esc(s.task) + '</div>') +
             (s.viol ? '<div style="font-size:13px;font-weight:700;color:#a8322a;margin-bottom:6px">📄 صدرت مساءلة رقم ' + esc(s.viol) + '</div>' : '') +
             (s.note ? '<div style="font-size:13px;margin-bottom:6px">ملاحظة: ' + esc(s.note) + '</div>' : '') +
             '<div class="vbtns" style="flex-wrap:wrap;gap:6px">' +
@@ -1146,12 +1150,13 @@
     }
     function ask(s, st) {
       var g = D.data.groups.filter(function (x) { return x.slots.indexOf(s) >= 0; })[0];
-      var what = g.type === 'إشراف الفسحة' ? 'الإشراف في الفسحة' : g.type === 'الطابور الصباحي' ? (st === 'متأخر' ? 'التأخر عن الطابور الصباحي' : 'حضور الطابور الصباحي') : g.type;
+      var what = g.type === 'حضور الدوام' ? (st === 'متأخر' ? 'التأخر عن الدوام' : 'الغياب عن الدوام') : g.type === 'إشراف الفسحة' ? 'الإشراف في الفسحة' : g.type === 'الطابور الصباحي' ? (st === 'متأخر' ? 'التأخر عن الطابور الصباحي' : 'حضور الطابور الصباحي') : g.type;
       var ov = document.createElement('div'); ov.className = 'overlay';
       ov.innerHTML = '<div class="sheetbox" role="dialog" aria-modal="true"><div class="sheethead"><b>' + (st === 'متأخر' ? '⏱ تأخر' : '✗ عدم حضور') + ' أ. ' + esc(s.t) + '</b><button class="x" id="dcl" aria-label="إغلاق">✕</button></div>' +
         '<div style="padding:14px 16px;overflow:auto"><p style="margin-top:0">' + esc(what) + ' – ' + esc(s.task) + '</p>' +
+        (g.type === 'حضور الدوام' && st === 'متأخر' ? '<label>مدة التأخر <select id="dlate"><option value="1">حتى 15 دقيقة (بند 1/1)</option><option value="3">من 15 إلى 30 دقيقة (بند 3/1)</option><option value="5">من 30 إلى 60 دقيقة (بند 5/1)</option><option value="7">أكثر من ساعة (بند 7/1)</option></select></label>' : '') +
         '<label>ملاحظة (اختياري)<textarea id="dnote" rows="2" placeholder="مثال: حضر 6:40 / أبلغ بعذر">' + esc(s.note) + '</textarea></label>' +
-        (s.inList ? '<p class="muted" style="font-size:13px">«تسجيل وإرسال مساءلة» يرصد مخالفة «' + esc(g.type === 'الطابور الصباحي' ? (st === 'متأخر' ? 'التأخر عن حضور الطابور الصباحي' : 'عدم حضور الطابور الصباحي') : 'عدم الالتزام ب' + what) + '» في «رصد المخالفات» ويرسل نموذج المساءلة PDF إلى بريد المعلم' + (s.email ? '' : ' (لا يوجد بريد له في ورقة «المعلمون»، فستُسجَّل المساءلة دون إرسال)') + '.</p>' : '') +
+        (s.inList ? '<p class="muted" style="font-size:13px">«تسجيل وإرسال مساءلة» يرصد مخالفة «' + esc(g.type === 'حضور الدوام' ? (st === 'متأخر' ? 'التأخر عن مواعيد الحضور للعمل' : 'الغياب دون إذن كتابي أو عذر مقبول (11/1)') : g.type === 'الطابور الصباحي' ? (st === 'متأخر' ? 'التأخر عن حضور الطابور الصباحي' : 'عدم حضور الطابور الصباحي') : 'عدم الالتزام ب' + what) + '» في «رصد المخالفات» ويرسل نموذج المساءلة PDF إلى بريد المعلم' + (s.email ? '' : ' (لا يوجد بريد له في ورقة «المعلمون»، فستُسجَّل المساءلة دون إرسال)') + '.</p>' : '') +
         '</div><div class="actions" style="display:flex;gap:8px;flex-wrap:wrap">' +
         (s.inList && !s.viol ? '<button class="btn" id="dyes" style="background:#c0392b;border-color:#c0392b">📄 تسجيل وإرسال مساءلة</button>' : '') +
         '<button class="btn ghost" id="dno">تسجيل فقط دون مساءلة</button></div></div>';
@@ -1159,15 +1164,15 @@
       var close = function () { ov.remove(); };
       document.getElementById('dcl').onclick = close;
       ov.onclick = function (e) { if (e.target === ov) close(); };
-      var go = function (viol) { var n = document.getElementById('dnote').value.trim(); close(); mark(null, s, st, viol, n); };
+      var go = function (viol) { var n = document.getElementById('dnote').value.trim(), lt = document.getElementById('dlate'), lv = lt ? lt.value : ''; if (lt) n = lt.options[lt.selectedIndex].text.replace(/ \(.*$/, '') + (n ? ' – ' + n : ''); close(); mark(null, s, st, viol, n, lv); };
       var y = document.getElementById('dyes'); if (y) y.onclick = function () { go(true); };
       document.getElementById('dno').onclick = function () { go(false); };
     }
-    function mark(btn, s, st, viol, note) {
+    function mark(btn, s, st, viol, note, late) {
       if (btn) { btn.disabled = true; }
       var bx = document.getElementById('dub');
       toast(viol ? '⏳ جارٍ رصد المخالفة وإرسال المساءلة… (حتى 30 ثانية)' : '⏳ جارٍ الحفظ…', viol ? 30000 : 3000);
-      api('dutyMark', { id: s.id, status: st, note: note, viol: !!viol }, viol ? 120000 : 45000).then(function (r) {
+      api('dutyMark', { id: s.id, status: st, note: note, viol: !!viol, late: late || '' }, viol ? 120000 : 45000).then(function (r) {
         if (viol) {
           if (r.viol && r.to) toast('✓ صدرت المساءلة رقم ' + r.viol + ' وأُرسلت إلى ' + r.to, 7000);
           else if (r.viol && r.already) toast('صدرت مساءلة رقم ' + r.viol + ' لهذه المناوبة من قبل', 6000);
