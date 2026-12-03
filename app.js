@@ -1274,8 +1274,8 @@
   // روابط متابعة أولياء الأمور + تذكير كلاسيرا الشهري
   function viewParents() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
-    var CL = 'السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب: {n} – الصف {c}\nنذكّركم بمتابعة ابنكم على منصة كلاسيرا (الواجبات والاختبارات والفصول الافتراضية) عبر الرابط: https://me.classera.com\nسجّلوا الدخول بحساب ولي الأمر، وإن لم يكن لديكم حساب أو نسيتم كلمة المرور فتواصلوا مع المدرسة.\n\nوكالة شؤون الطلاب – مدارس الأمجاد العالمية (قسم البنين)';
-    var PL = 'السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب: {n} – الصف {c}\nهذا رابط خاص بكم لمتابعة غياب ابنكم وتأخره وسلوكه في مدارس الأمجاد العالمية (للاطلاع فقط):\n{u}\nنأمل عدم مشاركة الرابط مع غيركم.\n\nوكالة شؤون الطلاب – مدارس الأمجاد العالمية (قسم البنين)';
+    var CL = 'السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب: {n} – الصف {c}\nنذكّركم بمتابعة ابنكم على منصة كلاسيرا (الواجبات والاختبارات والفصول الافتراضية) عبر الرابط: https://me.classera.com\nسجّلوا الدخول بحساب ولي الأمر، وإن لم يكن لديكم حساب أو نسيتم كلمة المرور فتواصلوا مع المدرسة.\n\nوكالة شؤون الطلاب – مدارس الأمجاد العالمية (قسم البنين)\n\n━━━━━━━━━━\nDear Parent of: {n} – Class {c}\nWe kindly remind you to follow up on your son on the Classera platform (homework, tests and virtual classes) via: https://me.classera.com\nPlease log in with the parent account. If you do not have an account or forgot your password, please contact the school.\n\nStudent Affairs – Al-Amjad International Schools (Boys Section)';
+    var PL = 'السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب: {n} – الصف {c}\nهذا رابط خاص بكم لمتابعة غياب ابنكم وتأخره وسلوكه في مدارس الأمجاد العالمية (للاطلاع فقط):\n{u}\nنأمل عدم مشاركة الرابط مع غيركم.\n\nوكالة شؤون الطلاب – مدارس الأمجاد العالمية (قسم البنين)\n\n━━━━━━━━━━\nDear Parent of: {n} – Class {c}\nThis is your private link to follow your son\'s absence, lateness and behavior at Al-Amjad International Schools (view only):\n{u}\nPlease do not share this link with others.\n\nStudent Affairs – Al-Amjad International Schools (Boys Section)';
     h(back + '<h1>👨‍👩‍👦 روابط أولياء الأمور وتذكير كلاسيرا</h1>' +
       '<div class="card muted" style="font-size:13px">«رابط المتابعة»: صفحة خاصة لكل طالب يرى فيها ولي الأمر غيابه وتأخره ودرجة سلوكه (للاطلاع فقط)، ويمكن إلغاء الرابط في أي وقت. «تذكير كلاسيرا»: رسالة شهرية تحث ولي الأمر على الدخول إلى كلاسيرا، ويُتتبّع ما أُرسل منها هذا الشهر.</div>' +
       '<div class="toolbar"><input type="search" id="pq" placeholder="🔎 ابحث باسم الطالب أو الصف…"></div><div id="ppb"><div class="loading">جارٍ التحميل…</div></div>');
@@ -1284,7 +1284,7 @@
       var nm = function (k) { return k.replace(/^\S+\s*-\s*/, ''); }, cl = function (k) { return k.split(' - ')[0]; };
       b.innerHTML = '<div class="tcount"><span class="tc">' + j.list.length + '</span> طالب</div><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>الطالب</th><th>الصف</th><th>رابط المتابعة</th><th>تذكير كلاسيرا (هذا الشهر)</th></tr></thead><tbody>' +
         j.list.map(function (x, i) {
-          var msg = CL.replace('{n}', nm(x.key)).replace('{c}', cl(x.key));
+          var msg = CL.split('{n}').join(nm(x.key)).split('{c}').join(cl(x.key));
           return '<tr class="data"><td>' + esc(nm(x.key)) + '</td><td>' + esc(cl(x.key)) + '</td><td data-i="' + i + '">' + plCell(x, i) + '</td><td>' +
             x.phones.map(function (p) { return '<a class="linkbtn" target="_blank" rel="noopener" href="https://wa.me/' + p + '?text=' + encodeURIComponent(msg) + '">📲 إرسال</a>'; }).join(' ') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
@@ -1298,7 +1298,7 @@
             var x = j.list[+bt.dataset.send]; if (!x.phones.length) { toast('لا يوجد رقم لولي الأمر'); return; }
             var w = window.open('', '_blank'); bt.disabled = true;
             api('parentLink', { key: x.key }).then(function (r) {
-              x.link = r.link; var t = PL.replace('{n}', nm(x.key)).replace('{c}', cl(x.key)).replace('{u}', r.link);
+              x.link = r.link; var t = PL.split('{n}').join(nm(x.key)).split('{c}').join(cl(x.key)).split('{u}').join(r.link);
               var u = 'https://wa.me/' + x.phones[0] + '?text=' + encodeURIComponent(t);
               if (w) w.location = u; else window.open(u, '_blank');
               api('parentLink', { key: x.key, op: 'sent' }).catch(function () {}); x.sent = 'الآن';
@@ -2018,6 +2018,11 @@
         if (/استدعاء/.test(dec)) t += '\nنأمل التكرم بالحضور إلى المدرسة في أقرب وقت لمقابلة وكيل شؤون الطلاب.';
         else if (/إحالة/.test(dec)) t += '\nسيتواصل معكم الموجه الطلابي لمتابعة الحالة.';
         t += '\nشاكرين تعاونكم\n' + sign;
+        t += '\n\n━━━━━━━━━━\nDear Parent of: ' + st + (cl ? ' (' + cl + ')' : '') + '\nWe would like to inform you that the following action has been taken regarding your son: «' + clean(dec) + '»';
+        if (note) t += '\nNote: ' + note;
+        if (/استدعاء/.test(dec)) t += '\nWe kindly request you to visit the school as soon as possible to meet the Student Affairs Vice Principal.';
+        else if (/إحالة/.test(dec)) t += '\nThe student counselor will contact you to follow up on the case.';
+        t += '\nThank you for your cooperation.\nStudent Affairs – Al-Amjad International Schools (Boys Section)';
         out.wa = 'https://wa.me/' + c.wa + '?text=' + encodeURIComponent(t);
       }
       if (c.mailTo && key === 'tch_viol') {
