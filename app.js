@@ -1345,6 +1345,20 @@
     if (!x.outAt) return '';
     return '<div style="font-size:13px">🚪 خرج فعلياً ' + esc(x.outAt) + (x.kind === 'مع عودة' ? (x.inAt ? ' · ↩️ عاد ' + esc(x.inAt) + (x.late ? ' <span class="chip bad">تأخر عن العودة ' + x.late + ' د</span>' : ' <span class="chip ok">في الموعد</span>') : ' · <span class="chip warn">لم يعد بعد</span>') : '') + '</div>';
   }
+  function lvPdfBtn(x, small) { return '<button class="btn ' + (small ? 'small ' : '') + 'ghost" data-pdf="' + esc(x.no) + '">🖨️ PDF للطباعة</button>'; }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-pdf]') : null; if (!b) return;
+    e.preventDefault(); if (b.disabled) return;
+    var w = window.open('', '_blank'), lbl = b.textContent; b.disabled = true; b.textContent = '⏳ جارٍ إنشاء PDF…';
+    api('lvPdf', { no: b.getAttribute('data-pdf') }, 120000).then(function (r) {
+      b.disabled = false; b.textContent = lbl;
+      var bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+      if (w) w.location.href = url;
+      else { var a = document.createElement('a'); a.href = url; a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); }
+      if (r.url) toast('✓ حُفظت نسخة في مجلد «نماذج استئذان المعلمين»', 5000);
+    }).catch(function (err) { if (w) w.close(); b.disabled = false; b.textContent = lbl; if (err.auth) return logout(true); toast(err.message, 6000); });
+  });
   function loadMyLeave() {
     var box = document.getElementById('myleave'); if (!box || !state.token || !/teacher/.test(((state.user || {}).roles || []).join(','))) return;
     api('lvMine').then(function (j) {
@@ -1381,7 +1395,7 @@
         return '<div class="card" style="border-inline-start:5px solid ' + (x.st === 'معتمد' ? 'var(--green)' : x.st === 'مرفوض' ? '#c0392b' : '#d07a1f') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">' +
           '<b>' + esc(x.no) + ' · ' + esc(x.day + ' ' + x.date) + ' · ' + esc(lvTimes(x)) + '</b><span class="chip ' + (CH[x.st] || '') + '">' + esc(x.st) + '</span></div>' +
           '<div style="font-size:14px">' + esc(x.reason) + '</div>' + (x.note ? '<div class="muted" style="font-size:13px">ملاحظة الإدارة: ' + esc(x.note) + '</div>' : '') + lvActual(x) +
-          '<div class="vbtns" style="margin-top:6px;gap:6px;flex-wrap:wrap">' + lvPunchBtns(x) + (x.st === 'بانتظار الاعتماد' ? '<button class="btn small ghost" data-cn="' + esc(x.no) + '">إلغاء الطلب</button>' : '') + '</div></div>';
+          '<div class="vbtns" style="margin-top:6px;gap:6px;flex-wrap:wrap">' + lvPunchBtns(x) + lvPdfBtn(x, true) + (x.st === 'بانتظار الاعتماد' ? '<button class="btn small ghost" data-cn="' + esc(x.no) + '">إلغاء الطلب</button>' : '') + '</div></div>';
       }).join('') : '<div class="infoline">لا توجد طلبات سابقة</div>');
       Array.prototype.forEach.call(document.querySelectorAll('[data-cn]'), function (b) {
         b.onclick = function () { if (!confirm('إلغاء طلب الاستئذان ' + b.dataset.cn + '؟')) return; b.disabled = true;
@@ -1439,7 +1453,7 @@
         '<div>السبب: ' + esc(x.reason) + '</div>' +
         '<div style="margin-top:4px"><b>الحصص وقت الخروج:</b><br>' + nl(x.periods) + '</div><div><b>المناوبة وقت الخروج:</b> ' + nl(x.duty) + '</div>' +
         '<input type="text" id="lvn_' + esc(x.no) + '" placeholder="ملاحظة للمعلم (اختياري)" style="width:100%;margin-top:6px">' +
-        '<div class="vbtns" style="gap:6px;margin-top:6px"><button class="btn small" data-ok="' + esc(x.no) + '">✓ اعتماد</button><button class="btn small ghost" data-no="' + esc(x.no) + '">✗ عدم اعتماد</button></div></div>';
+        '<div class="vbtns" style="gap:6px;margin-top:6px"><button class="btn small" data-ok="' + esc(x.no) + '">✓ اعتماد</button><button class="btn small ghost" data-no="' + esc(x.no) + '">✗ عدم اعتماد</button>' + lvPdfBtn(x, true) + '</div></div>';
     }
     var L = {};
     function load() {
@@ -1448,11 +1462,11 @@
         var html = '';
         if (j.today.length) html += '<h2 class="sec">استئذانات اليوم المعتمدة (' + j.today.length + ')</h2>' + j.today.map(function (x) {
           var st = !x.outAt ? '<span class="chip">لم يخرج بعد</span>' : x.kind === 'بدون عودة' ? '<span class="chip">غادر ' + esc(x.outAt) + ' بدون عودة</span>' : !x.inAt ? '<span class="chip warn">خارج المدرسة منذ ' + esc(x.outAt) + ' · موعد عودته ' + esc(x.to) + '</span>' : '<span class="chip ' + (x.late ? 'bad' : 'ok') + '">خرج ' + esc(x.outAt) + ' · عاد ' + esc(x.inAt) + (x.late ? ' (تأخر ' + x.late + ' د)' : '') + '</span>';
-          return '<div class="card" style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>أ. ' + esc(x.t) + ' <small class="muted">' + esc(lvTimes(x)) + '</small></b>' + st + '</div>';
+          return '<div class="card" style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>أ. ' + esc(x.t) + ' <small class="muted">' + esc(lvTimes(x)) + '</small></b><span>' + st + ' ' + lvPdfBtn(x, true) + '</span></div>';
         }).join('');
         html += '<h2 class="sec">بانتظار الاعتماد (' + j.wait.length + ')</h2>' + (j.wait.length ? j.wait.map(card).join('') : '<div class="infoline">لا توجد طلبات منتظرة ✓</div>');
-        html += '<h2 class="sec">آخر 60 يوماً</h2>' + (j.recent.length ? '<div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>الرقم</th><th>المعلم</th><th>اليوم</th><th>الوقت</th><th>السبب</th><th>الحالة</th><th>الخروج / العودة الفعلية</th></tr></thead><tbody>' +
-          j.recent.map(function (x) { return '<tr><td>' + esc(x.no) + '</td><td>' + esc(x.t) + '</td><td>' + esc(x.day + ' ' + x.date) + '</td><td>' + esc(lvTimes(x)) + '</td><td>' + esc(x.reason) + '</td><td><span class="chip ' + (x.st === 'معتمد' ? 'ok' : x.st === 'مرفوض' ? 'bad' : '') + '">' + esc(x.st) + '</span></td><td>' + (x.outAt ? esc(x.outAt) + (x.kind === 'مع عودة' ? ' / ' + (x.inAt ? esc(x.inAt) + (x.late ? ' <span class="chip bad">+' + x.late + ' د</span>' : '') : '<span class="chip warn">لم يعد</span>') : ' / بدون عودة') : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="infoline">لا يوجد</div>');
+        html += '<h2 class="sec">آخر 60 يوماً</h2>' + (j.recent.length ? '<div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>الرقم</th><th>المعلم</th><th>اليوم</th><th>الوقت</th><th>السبب</th><th>الحالة</th><th>الخروج / العودة الفعلية</th><th>النموذج</th></tr></thead><tbody>' +
+          j.recent.map(function (x) { return '<tr><td>' + esc(x.no) + '</td><td>' + esc(x.t) + '</td><td>' + esc(x.day + ' ' + x.date) + '</td><td>' + esc(lvTimes(x)) + '</td><td>' + esc(x.reason) + '</td><td><span class="chip ' + (x.st === 'معتمد' ? 'ok' : x.st === 'مرفوض' ? 'bad' : '') + '">' + esc(x.st) + '</span></td><td>' + (x.outAt ? esc(x.outAt) + (x.kind === 'مع عودة' ? ' / ' + (x.inAt ? esc(x.inAt) + (x.late ? ' <span class="chip bad">+' + x.late + ' د</span>' : '') : '<span class="chip warn">لم يعد</span>') : ' / بدون عودة') : '—') + '</td><td>' + lvPdfBtn(x, true) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="infoline">لا يوجد</div>');
         b.innerHTML = html;
         Array.prototype.forEach.call(b.querySelectorAll('[data-ok],[data-no]'), function (bt) {
           bt.onclick = function () {
