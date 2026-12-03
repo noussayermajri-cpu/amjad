@@ -169,16 +169,25 @@
     h('<div class="noprint"><button class="back" data-go="#/home">→ الرئيسية</button>' +
       '<div class="ptabs">' + tabs.map(function (x) { return '<button class="btn small ' + (x[0] === kind ? '' : 'ghost') + '" data-k="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="pcustom ' + (kind === 'custom' ? '' : 'hidden') + '"><label>من <input type="date" id="pf" value="' + iso(add(t0, -30)) + '"></label><label>إلى <input type="date" id="pt" value="' + iso(t0) + '"></label><button class="btn small" id="pgo">عرض</button></div>' +
-      '<div class="vtools"><button class="btn small ghost" id="pprint">🖨️ طباعة / حفظ PDF</button></div></div><div id="pbody"></div>');
+      '<div class="vtools"><button class="btn small ghost" id="pprint">🖨️ طباعة / حفظ PDF</button> <button class="btn small" id="petec">📁 حفظ PDF في مجلد هيئة التقويم</button></div></div><div id="pbody"></div>');
     Array.prototype.forEach.call($app.querySelectorAll('.ptabs [data-k]'), function (b) {
       b.onclick = function () { set('perfKind', b.getAttribute('data-k')); viewReport(); };
     });
     document.getElementById('pprint').onclick = function () { window.print(); };
+    var CUR = R;
+    document.getElementById('petec').onclick = function () {
+      if (!CUR) { toast('اعرض التقرير أولاً'); return; }
+      var b = this; b.disabled = true; b.textContent = '⏳ جارٍ إنشاء PDF…';
+      api('etecPdf', { from: CUR.from, to: CUR.to, pfrom: CUR.pfrom, pto: CUR.pto, title: CUR.title, sub: CUR.sub, pname: CUR.pname }, 240000).then(function (r) {
+        b.disabled = false; b.textContent = '📁 حفظ PDF في مجلد هيئة التقويم';
+        toast('✓ حُفظ «' + r.name + '» في مجلد هيئة التقويم', 7000); window.open(r.url, '_blank', 'noopener');
+      }).catch(function (e) { b.disabled = false; b.textContent = '📁 حفظ PDF في مجلد هيئة التقويم'; if (e.auth) return logout(true); toast(e.message, 7000); });
+    };
     var go = document.getElementById('pgo');
     if (go) go.onclick = function () {
       var f = document.getElementById('pf').value, t = document.getElementById('pt').value;
       if (!f || !t || f > t) { toast('اختر تاريخ بداية ونهاية صحيحين'); return; }
-      load(custom(f, t));
+      CUR = custom(f, t); load(CUR);
     };
     if (R) load(R); else document.getElementById('pbody').innerHTML = '<div class="infoline">اختر تاريخ البداية والنهاية ثم اضغط «عرض».</div>';
 
@@ -253,6 +262,12 @@
         (b.top.length ? '<div class="repsub">الطلاب الأكثر مشكلات في الفترة</div>' + tbl(['الطالب', 'الصف', 'عدد المشكلات'], b.top.map(function (x) { return [name(x.s), cls(x.s), x.n]; })) : '');
       html += '<div class="repbar">سابعاً: متابعة المعلمين</div><div class="pks">' + kpi('مخالفات مرصودة', c.viol.n, pv.n, false) + kpi('اتُّخذ فيها قرار', c.viol.decided, pv.decided, true) + '</div>' +
         (c.viol.list.length ? tbl(['المعلم', 'عدد المخالفات'], c.viol.list.map(function (x) { return [esc(x.t), x.n]; })) : '');
+      var s = c.staff, ps = p.staff || {};
+      if (s) html += '<div class="repbar">ثامناً: الانضباط الوظيفي والمناوبة والزيارات</div><div class="pks">' +
+        kpi('انضباط المعلمين في الحضور للدوام', s.attRate, ps.attRate, true, true) + kpi('تأخر عن الدوام', s.attLate, ps.attLate, false) + kpi('غياب عن الدوام', s.attAbs, ps.attAbs, false) +
+        kpi('الالتزام بالمناوبة والإشراف والطابور', s.dutyRate, ps.dutyRate, true, true) + kpi('زيارات صفية منفذة', s.visits, ps.visits, true) + kpi('متوسط تقييم الزيارات', s.visAvg, ps.visAvg, true, true) + '</div>' +
+        tbl(['المهمة', 'ملتزم', 'متأخر', 'غير موجود', 'نسبة الالتزام'], s.types.filter(function (x) { return x.here + x.late + x.absent; }).map(function (x) { return [esc(x.type), x.here, x.late, x.absent, '<b>' + num(x.rate, true) + '</b>']; })) +
+        (s.people.length ? '<div class="repsub">المعلمون غير الملتزمين في الفترة</div>' + tbl(['المعلم', 'تأخر', 'عدم حضور'], s.people.map(function (x) { return [esc(x.t), x.late, x.absent]; })) : '');
       html += '<div class="repsub" style="margin-top:14px">أُعدّ التقرير آلياً من سجلات الغياب والسلوك ومتابعة المعلمين بتاريخ ' + fmt(iso(new Date())) + ' – الأسهم الخضراء تحسّن والحمراء تراجع مقارنة بـ' + esc(R.pname) + '.</div></div>';
       document.getElementById('pbody').innerHTML = html;
     }
@@ -425,7 +440,9 @@
         tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool') +
         tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool') +
         (m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '') +
-        tile('#/report', 'chart', 'تقارير الأداء (أسبوعي / شهري)', 'قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة', 'tool') + '</div>';
+        tile('#/report', 'chart', 'تقارير الأداء (أسبوعي / شهري)', 'قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة', 'tool') +
+        tile('#/abswarn', 'alert', 'إنذارات الغياب المتكرر', 'طلاب بلغ غيابهم 3 أو 5 أو 10 أيام بدون عذر، وإنذار ولي الأمر بضغطة', 'tool', 't_abswarn') +
+        tile('#/parents', 'users', 'روابط أولياء الأمور وتذكير كلاسيرا', 'رابط متابعة خاص لكل طالب، ورسالة تذكير شهرية بالدخول على كلاسيرا', 'tool') + '</div>';
     }
     var groups = {};
     m.views.forEach(function (v) { (groups[v.group] = groups[v.group] || []).push(v); });
@@ -471,7 +488,7 @@
       if (n > 0) {
         t.insertAdjacentHTML('afterbegin', '<span class="badge" aria-label="' + n + ' ' + esc(b[k].label) + '">' + (n > 99 ? '99+' : n) + '</span>');
         if (sm) sm.textContent = n + ' ' + b[k].label;
-        items.push('<a href="#/view/' + k + '"><span class="badge in">' + n + '</span> ' + esc(b[k].label) + '</a>');
+        items.push('<a href="' + (b[k].href || '#/view/' + k) + '"><span class="badge in">' + n + '</span> ' + esc(b[k].label) + '</a>');
       } else if (sm) sm.textContent = 'لا يوجد ما يحتاج متابعة ✓';
     });
     var box = document.getElementById('alerts');
@@ -1220,6 +1237,82 @@
       var m = document.getElementById('ackm'); if (m) m.onclick = function () { send('missing', m); };
       var a = document.getElementById('acka'); a.onclick = function () { send('all', a); };
     }).catch(function () { box.innerHTML = ''; });
+  }
+
+  // إنذارات الغياب المتكرر (3 / 5 / 10 أيام بدون عذر) – تُجهَّز وتُرسل بعد اعتماد الوكيل
+  function viewAbsWarn() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>⚠️ إنذارات الغياب المتكرر</h1><div class="card muted" style="font-size:13px">من «رصيد المواظبة»: كل طالب بلغ غيابه بدون عذر 3 أو 5 أو 10 أيام، مع الإجراء المستحق وفق قواعد السلوك والمواظبة. اضغط زر ولي الأمر لفتح رسالة الإنذار في واتساب، ويُسجَّل الإرسال في ورقة «إنذارات الغياب».</div><div id="awb"><div class="loading">جارٍ التحميل…</div></div>');
+    function load() {
+      api('absWarn', {}, 90000).then(function (j) {
+        var b = document.getElementById('awb'); if (!b) return;
+        if (!j.list.length) { b.innerHTML = '<div class="infoline">لا يوجد طالب بلغ 3 أيام غياب بدون عذر ✓</div>'; return; }
+        var TC = { 3: 'warn', 5: 'bad', 10: 'bad' }, pend = j.list.filter(function (x) { return !x.sent; }).length;
+        b.innerHTML = '<div class="card"><b>' + pend + ' إنذار بانتظار الإرسال</b> من ' + j.list.length + '</div>' + j.list.map(function (x, i) {
+          return '<div class="card" style="border-inline-start:5px solid ' + (x.sent ? 'var(--green)' : '#c0392b') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">' +
+            '<b>' + esc(x.name) + ' <small class="muted">' + esc(x.cls) + '</small></b><span class="chip ' + TC[x.tier] + '">' + x.days + ' أيام بدون عذر · مستوى ' + x.tier + '</span></div>' +
+            '<details style="margin:4px 0"><summary class="muted" style="font-size:13px">الإجراء المستحق</summary><div style="font-size:13px">' + esc(x.action) + '</div></details>' +
+            (x.sent ? '<div class="chip ok">✓ أُرسل الإنذار ' + esc(x.sent) + '</div> ' : '') +
+            '<div class="vbtns" style="flex-wrap:wrap;gap:6px;margin-top:6px">' + (x.wa.length ? x.wa.map(function (u, k) { return '<a class="btn small' + (x.sent ? ' ghost' : '') + '" target="_blank" rel="noopener" href="' + safeUrl(u) + '" data-i="' + i + '" data-p="' + k + '">📲 ولي الأمر ' + (k + 1) + '</a>'; }).join('') : '<span class="muted">لا يوجد رقم لولي الأمر في ورقة «الأرقام»</span>') + '</div></div>';
+        }).join('');
+        Array.prototype.forEach.call(b.querySelectorAll('a[data-i]'), function (a) {
+          a.addEventListener('click', function () {
+            var x = j.list[+a.dataset.i]; if (x.sent) return;
+            var ph = (a.href.match(/wa\.me\/(\d+)/) || [])[1] || '';
+            api('absWarnMark', { key: x.key, tier: x.tier, days: x.days, phone: ph }).then(function () { x.sent = 'الآن'; setTimeout(load, 1500); }).catch(function (e) { toast(e.message, 6000); });
+          });
+        });
+      }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('awb'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
+    }
+    load();
+  }
+
+  // روابط متابعة أولياء الأمور + تذكير كلاسيرا الشهري
+  function viewParents() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    var CL = 'السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب: {n} – الصف {c}\nنذكّركم بمتابعة ابنكم على منصة كلاسيرا (الواجبات والاختبارات والفصول الافتراضية) عبر الرابط: https://me.classera.com\nسجّلوا الدخول بحساب ولي الأمر، وإن لم يكن لديكم حساب أو نسيتم كلمة المرور فتواصلوا مع المدرسة.\n\nوكالة شؤون الطلاب – مدارس الأمجاد العالمية (قسم البنين)';
+    var PL = 'السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب: {n} – الصف {c}\nهذا رابط خاص بكم لمتابعة غياب ابنكم وتأخره وسلوكه في مدارس الأمجاد العالمية (للاطلاع فقط):\n{u}\nنأمل عدم مشاركة الرابط مع غيركم.\n\nوكالة شؤون الطلاب – مدارس الأمجاد العالمية (قسم البنين)';
+    h(back + '<h1>👨‍👩‍👦 روابط أولياء الأمور وتذكير كلاسيرا</h1>' +
+      '<div class="card muted" style="font-size:13px">«رابط المتابعة»: صفحة خاصة لكل طالب يرى فيها ولي الأمر غيابه وتأخره ودرجة سلوكه (للاطلاع فقط)، ويمكن إلغاء الرابط في أي وقت. «تذكير كلاسيرا»: رسالة شهرية تحث ولي الأمر على الدخول إلى كلاسيرا، ويُتتبّع ما أُرسل منها هذا الشهر.</div>' +
+      '<div class="toolbar"><input type="search" id="pq" placeholder="🔎 ابحث باسم الطالب أو الصف…"></div><div id="ppb"><div class="loading">جارٍ التحميل…</div></div>');
+    api('parentList', {}, 90000).then(function (j) {
+      var b = document.getElementById('ppb'); if (!b) return;
+      var nm = function (k) { return k.replace(/^\S+\s*-\s*/, ''); }, cl = function (k) { return k.split(' - ')[0]; };
+      b.innerHTML = '<div class="tcount"><span class="tc">' + j.list.length + '</span> طالب</div><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>الطالب</th><th>الصف</th><th>رابط المتابعة</th><th>تذكير كلاسيرا (هذا الشهر)</th></tr></thead><tbody>' +
+        j.list.map(function (x, i) {
+          var msg = CL.replace('{n}', nm(x.key)).replace('{c}', cl(x.key));
+          return '<tr class="data"><td>' + esc(nm(x.key)) + '</td><td>' + esc(cl(x.key)) + '</td><td data-i="' + i + '">' + plCell(x, i) + '</td><td>' +
+            x.phones.map(function (p) { return '<a class="linkbtn" target="_blank" rel="noopener" href="https://wa.me/' + p + '?text=' + encodeURIComponent(msg) + '">📲 إرسال</a>'; }).join(' ') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+      function plCell(x, i) {
+        return x.link ? '<button class="btn small" data-send="' + i + '">📲 إرسال الرابط</button> <button class="btn small ghost" data-rev="' + i + '">إلغاء</button>' + (x.sent ? ' <small class="muted">أُرسل ' + esc(x.sent) + '</small>' : '')
+          : '<button class="btn small ghost" data-send="' + i + '">🔗 إنشاء وإرسال</button>';
+      }
+      function bind() {
+        Array.prototype.forEach.call(b.querySelectorAll('[data-send]'), function (bt) {
+          bt.onclick = function () {
+            var x = j.list[+bt.dataset.send]; if (!x.phones.length) { toast('لا يوجد رقم لولي الأمر'); return; }
+            var w = window.open('', '_blank'); bt.disabled = true;
+            api('parentLink', { key: x.key }).then(function (r) {
+              x.link = r.link; var t = PL.replace('{n}', nm(x.key)).replace('{c}', cl(x.key)).replace('{u}', r.link);
+              var u = 'https://wa.me/' + x.phones[0] + '?text=' + encodeURIComponent(t);
+              if (w) w.location = u; else window.open(u, '_blank');
+              api('parentLink', { key: x.key, op: 'sent' }).catch(function () {}); x.sent = 'الآن';
+              var td = b.querySelector('td[data-i="' + bt.dataset.send + '"]'); td.innerHTML = plCell(x, +bt.dataset.send); bind();
+            }).catch(function (e) { if (w) w.close(); bt.disabled = false; toast(e.message, 6000); });
+          };
+        });
+        Array.prototype.forEach.call(b.querySelectorAll('[data-rev]'), function (bt) {
+          bt.onclick = function () {
+            var x = j.list[+bt.dataset.rev]; if (!confirm('إلغاء رابط المتابعة لـ ' + nm(x.key) + '؟ لن يعمل الرابط القديم بعد ذلك.')) return;
+            api('parentLink', { key: x.key, op: 'revoke' }).then(function () { x.link = ''; x.sent = ''; var td = b.querySelector('td[data-i="' + bt.dataset.rev + '"]'); td.innerHTML = plCell(x, +bt.dataset.rev); bind(); toast('✓ أُلغي الرابط'); }).catch(function (e) { toast(e.message, 6000); });
+          };
+        });
+      }
+      bind();
+      waTrack(b.querySelectorAll('td:last-child a[href*="wa.me/"]'), b.querySelector('.tcount'), j.month + '-01');
+      document.getElementById('pq').oninput = function () { var q = this.value.trim(); Array.prototype.forEach.call(b.querySelectorAll('tr.data'), function (tr) { tr.style.display = !q || tr.textContent.indexOf(q) >= 0 ? '' : 'none'; }); };
+    }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('ppb'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
   }
 
   // ملف المعلم الشامل
@@ -2250,6 +2343,8 @@
     if (m[1] === 'recmiss') return viewRecMiss();
     if (m[1] === 'duty') return viewDuty();
     if (m[1] === 'teacher') return viewTeacher();
+    if (m[1] === 'abswarn') return viewAbsWarn();
+    if (m[1] === 'parents') return viewParents();
     return viewHome();
   }
   window.addEventListener('hashchange', function () { if (!state.sending) route(); });
