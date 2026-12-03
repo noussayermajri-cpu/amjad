@@ -421,6 +421,7 @@
       html += '<h2 class="sec">' + ic('brief') + ' أدوات الإدارة</h2><div class="grid">' +
         tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool') +
         tile('#/duty', 'shield', 'الحضور والمناوبة والطابور', 'غياب وتأخر المعلمين، المناوبة والإشراف والطابور، ومساءلة مباشرة بالبريد', 'tool') +
+        tile('#/teacher', 'users', 'ملف المعلم الشامل', 'حضوره ومناوباته ومساءلاته وزياراته وكلاسيرا في صفحة واحدة', 'tool') +
         tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool') +
         tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool') +
         (m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '') +
@@ -1105,7 +1106,8 @@
       '<div class="card"><div class="toolbar" style="gap:8px;flex-wrap:wrap"><label>اليوم <input type="date" id="dud" value="' + D.date + '"></label>' +
       '<button class="btn small ghost" id="dur">↻ تحديث</button> <a class="btn small ghost" id="dus" target="_blank" rel="noopener" href="#">✏️ تعديل جدول المناوبة</a></div>' +
       '<div class="muted" style="font-size:13px">علّم على كل معلم: موجود أو غير موجود. عند «غير موجود» أو «متأخر» يمكنك إرسال مساءلة عدم الالتزام مباشرة إلى بريده.</div></div>' +
-      '<div id="dub"><div class="loading">جارٍ التحميل…</div></div>');
+      '<div id="duack"></div><div id="dub"><div class="loading">جارٍ التحميل…</div></div>');
+    ackCard();
     document.getElementById('dud').onchange = function () { D.date = this.value || todayISO(); load(); };
     document.getElementById('dur').onclick = load;
     function chip(s) {
@@ -1193,6 +1195,68 @@
       });
     }
     load();
+  }
+
+  // إقرار المعلمين بالاطلاع على جدول المناوبة (رابط «اطّلعت» في البريد)
+  function ackCard() {
+    var box = document.getElementById('duack'); if (!box) return;
+    api('dutyAckList', {}, 60000).then(function (j) {
+      if (!document.getElementById('duack')) return;
+      var tot = j.yes.length + j.no.length;
+      box.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">' +
+        '<b>📑 الإقرار بالاطلاع على جدول المناوبة: ' + j.yes.length + ' من ' + tot + '</b>' +
+        '<span style="display:flex;gap:6px;flex-wrap:wrap">' + (j.no.length ? '<button class="btn small" id="ackm">📧 إرسال الجدول لمن لم يُقر (' + j.no.length + ')</button>' : '') +
+        '<button class="btn small ghost" id="acka">📧 إرسال للجميع</button></span></div>' +
+        (j.no.length ? '<details style="margin-top:6px"><summary class="muted">لم يُقر بعد</summary><div style="font-size:14px;margin-top:4px">' + j.no.map(function (x) { return esc(x.t) + (x.noMail ? ' <small class="muted">(لا يوجد بريد)</small>' : ''); }).join('، ') + '</div></details>' : '') +
+        (j.yes.length ? '<details style="margin-top:4px"><summary class="muted">أقرّوا</summary><div style="font-size:14px;margin-top:4px">' + j.yes.map(function (x) { return esc(x.t) + ' <small class="muted">' + esc(x.at) + '</small>'; }).join('، ') + '</div></details>' : '') +
+        '<div class="muted" style="font-size:12px;margin-top:6px">يصل كل معلم بريد فيه مهامه في الجدول وزر «✓ اطّلعت»، ويُسجَّل اطلاعه في ورقة «إقرارات الاطلاع».</div></div>';
+      var send = function (only, b) {
+        if (!confirm(only === 'missing' ? 'إرسال جدول المناوبة بالبريد لمن لم يُقر بعد؟' : 'إرسال جدول المناوبة بالبريد لجميع المعلمين؟')) return;
+        b.disabled = true; b.textContent = '⏳ جارٍ الإرسال…';
+        api('dutyRosterSend', { only: only }, 240000).then(function (r) {
+          toast('✓ أُرسل الجدول إلى ' + r.sent.length + ' معلم' + (r.noMail.length ? ' · بلا بريد: ' + r.noMail.join('، ') : ''), 8000); ackCard();
+        }).catch(function (e) { b.disabled = false; toast(e.message, 7000); });
+      };
+      var m = document.getElementById('ackm'); if (m) m.onclick = function () { send('missing', m); };
+      var a = document.getElementById('acka'); a.onclick = function () { send('all', a); };
+    }).catch(function () { box.innerHTML = ''; });
+  }
+
+  // ملف المعلم الشامل
+  function viewTeacher() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>👤 ملف المعلم الشامل</h1><div class="card"><label>المعلم <select id="tsel"><option value="">… اختر المعلم</option></select></label></div><div id="tpb"></div>');
+    var sel = document.getElementById('tsel');
+    api('tchList', {}, 60000).then(function (j) {
+      sel.innerHTML = '<option value="">… اختر المعلم</option>' + j.list.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
+      var last = get('tch_last', ''); if (last && j.list.indexOf(last) >= 0) { sel.value = last; load(); }
+    }).catch(function (e) { if (e.auth) return logout(true); toast(e.message, 6000); });
+    sel.onchange = function () { set('tch_last', sel.value); load(); };
+    function tbl(heads, rows) {
+      if (!rows.length) return '<div class="infoline">لا يوجد ✓</div>';
+      return '<div class="tablewrap pro"><table class="sheet pro"><thead><tr>' + heads.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td data-label="' + esc(heads[i]) + '">' + (c && c.html ? c.html : esc(c == null ? '' : c)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+    }
+    function load() {
+      var b = document.getElementById('tpb'); if (!sel.value) { b.innerHTML = ''; return; }
+      b.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
+      api('tchProfile', { t: sel.value }, 90000).then(function (j) {
+        if (sel.value !== j.t) return;
+        var dsum = function (x) { return (x || []).reduce(function (s, y) { return s + y.absent + y.late; }, 0); };
+        var att = (j.duty || []).filter(function (x) { return x.type === 'حضور الدوام'; })[0] || { here: 0, late: 0, absent: 0 };
+        var html = '<div class="card"><b style="font-size:18px">أ. ' + esc(j.t) + '</b><div class="muted">' + esc(j.subject) + ' · <span dir="ltr">' + esc(j.email) + '</span></div>' +
+          '<div class="kpis" style="margin-top:8px"><div class="kpi"><b>' + att.absent + '</b><span>غياب عن الدوام</span></div><div class="kpi"><b>' + att.late + '</b><span>تأخر عن الدوام</span></div>' +
+          '<div class="kpi"><b>' + j.viol.length + '</b><span>مساءلة</span></div><div class="kpi"><b>' + j.visits.filter(function (v) { return v.st !== 'مجدولة'; }).length + '</b><span>زيارة منفذة</span></div></div>' +
+          '<div style="margin-top:6px;font-size:14px">📑 الإقرار بجدول المناوبة: ' + (j.ack ? '<span class="chip ok">✓ ' + esc(j.ack) + '</span>' : '<span class="chip warn">لم يُقر بعد</span>') + '</div></div>';
+        html += '<h2 class="sec">🛡️ الالتزام بالحضور والمناوبة</h2>' + tbl(['النوع', 'موجود', 'متأخر', 'غير موجود'], (j.duty || []).map(function (x) { return [x.type, x.here, x.late, x.absent]; }));
+        if (j.issues.length) html += '<h3 class="sub">حالات عدم الالتزام</h3>' + tbl(['التاريخ', 'النوع', 'الحالة', 'المساءلة', 'ملاحظة'], j.issues.map(function (x) { return [x.day + ' ' + x.date, x.type + (x.place && !/جميع/.test(x.place) ? ' – ' + x.place : ''), x.status, x.viol || '—', x.note]; }));
+        html += '<h3 class="sub">مهامه في جدول المناوبة</h3>' + tbl(['اليوم', 'المهمة', 'الوقت', 'الموقع'], j.week.map(function (x) { return [x.day, x.type + (x.place && x.place !== 'جميع المراحل' ? ' – ' + x.place : ''), x.time, x.task]; }));
+        html += '<h2 class="sec">📋 المساءلات</h2>' + tbl(['الرقم', 'التاريخ', 'المخالفة', 'التكرار', 'الحالة', 'القرار'], j.viol.map(function (x) { return [x.no, x.date, x.item, x.rep, x.status, x.dec]; }));
+        html += '<h2 class="sec">🏫 الزيارات الصفية</h2>' + tbl(['التاريخ', 'الحصة', 'الفصل / المادة', 'النوع', 'الحالة', 'النتيجة'], j.visits.map(function (x) { return [x.date, x.p, x.c + ' / ' + x.s, x.type, x.st, x.pct !== '' && x.pct != null ? x.pct + '% ' + (x.grade || '') : '']; }));
+        if (j.classera) html += '<h2 class="sec">💻 كلاسيرا</h2><div class="kpis big">' + j.classera.map(function (x) { return '<div class="kpi"><b>' + esc(x.v) + '</b><span>' + esc(x.k) + '</span></div>'; }).join('') + '</div>';
+        b.innerHTML = html;
+      }).catch(function (e) { if (e.auth) return logout(true); b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
+    }
   }
 
   function viewRecMiss() {
@@ -2185,6 +2249,7 @@
     if (m[1] === 'viol') return viewViol();
     if (m[1] === 'recmiss') return viewRecMiss();
     if (m[1] === 'duty') return viewDuty();
+    if (m[1] === 'teacher') return viewTeacher();
     return viewHome();
   }
   window.addEventListener('hashchange', function () { if (!state.sending) route(); });
