@@ -1392,12 +1392,16 @@
     function waInto(v, sec) {
       if (!(v._det >= 0)) return false;
       var tb = $app.querySelector('table.sheet[data-si="' + v._det + '"]'); if (!tb) return false;
-      var nm = function (x) { return String(x || '').replace(/\s+/g, ' ').trim(); };
-      var hs = sec.header.map(function (x) { return txt(x.t); }), si = hs.indexOf('الطالب'), wi = -1;
-      hs.forEach(function (t, i) { if (wi < 0 && /^واتساب/.test(t)) wi = i; });
-      if (si < 0 || wi < 0) return false;
+      // في قائمة «اليوم» يأتي الاسم بصيغة «10A - اسم الطالب»
+      var nm = function (x) { return String(x || '').replace(/^\s*\d+[A-Za-z]?\s*[-–]\s*/, '').replace(/\s+/g, ' ').trim(); };
+      var hs = sec.header.map(function (x) { return txt(x.t); }), si = hs.indexOf('الطالب'), ws = [];
+      hs.forEach(function (t, i) { if (/^واتساب/.test(t)) ws.push(i); });
+      if (si < 0 || !ws.length) return false;
       var map = {};
-      sec.rows.forEach(function (r) { var c = r.cells[wi]; if (c && typeof c === 'object') map[nm(txt(r.cells[si]))] = c; });
+      sec.rows.forEach(function (r) {
+        var b = ws.map(function (i) { return r.cells[i]; }).filter(function (c) { return c && typeof c === 'object'; });
+        if (b.length) map[nm(txt(r.cells[si]))] = b;
+      });
       var trs = Array.prototype.slice.call(tb.querySelectorAll('tbody tr.data'));
       var hit = trs.filter(function (tr) { var td = tr.children[v._detStu]; return td && map[nm(td.textContent)]; });
       if (!hit.length) return false;
@@ -1405,7 +1409,7 @@
       tb.querySelectorAll('tbody tr').forEach(function (tr) {
         var td = document.createElement('td'); td.setAttribute('data-label', 'إشعار ولي الأمر');
         var c = tr.classList.contains('data') && tr.children[v._detStu] ? map[nm(tr.children[v._detStu].textContent)] : null;
-        if (c) td.innerHTML = cellHtml(c, ''); else td.className = 'empty';
+        if (c) td.innerHTML = c.map(function (x) { return cellHtml(x, ''); }).join(' '); else td.className = 'empty';
         tr.appendChild(td);
       });
       return true;
