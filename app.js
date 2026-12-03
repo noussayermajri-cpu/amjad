@@ -1377,6 +1377,7 @@
         var d = j.view.date && j.view.date.value ? j.view.date.value.replace(/-/g, '/') : '';
         var head = '<h2 class="sub">📲 إشعار أولياء أمور الغائبين والمتأخرين' + (d ? ' – ' + esc(d) : '') + '</h2>';
         if (!sec || !sec.rows.length) { box.innerHTML = head + '<div class="infoline">لا يوجد غائبون أو متأخرون مرصودون في هذا اليوم ✓</div>'; return; }
+        if (waInto(v, sec)) { box.innerHTML = ''; return; } // الزر صار داخل جدول التفصيل نفسه
         var keep = []; sec.header.forEach(function (h, i) { var t = txt(h.t); if (t !== 'نص الرسالة' && t !== 'الجوال') keep.push(i); });
         var small = { type: 'table', header: keep.map(function (i) { return sec.header[i]; }),
           rows: sec.rows.map(function (r) { return { r: r.r, key: r.key, cells: keep.map(function (i) { return r.cells[i]; }) }; }) };
@@ -1386,6 +1387,28 @@
         if (e.auth) return logout(true);
         var b = document.getElementById('absbox'); if (b) b.innerHTML = '<h2 class="sub">📲 إشعار أولياء أمور الغائبين والمتأخرين</h2><div class="err">تعذر تحميل القائمة، اضغط «تحديث».</div>';
       });
+    }
+    // يضع زر «📲 إرسال» لكل طالب داخل جدول «تفصيل الغائبين والمتأخرين» بدل قائمة منفصلة أسفل الصفحة
+    function waInto(v, sec) {
+      if (!(v._det >= 0)) return false;
+      var tb = $app.querySelector('table.sheet[data-si="' + v._det + '"]'); if (!tb) return false;
+      var nm = function (x) { return String(x || '').replace(/\s+/g, ' ').trim(); };
+      var hs = sec.header.map(function (x) { return txt(x.t); }), si = hs.indexOf('الطالب'), wi = -1;
+      hs.forEach(function (t, i) { if (wi < 0 && /^واتساب/.test(t)) wi = i; });
+      if (si < 0 || wi < 0) return false;
+      var map = {};
+      sec.rows.forEach(function (r) { var c = r.cells[wi]; if (c && typeof c === 'object') map[nm(txt(r.cells[si]))] = c; });
+      var trs = Array.prototype.slice.call(tb.querySelectorAll('tbody tr.data'));
+      var hit = trs.filter(function (tr) { var td = tr.children[v._detStu]; return td && map[nm(td.textContent)]; });
+      if (!hit.length) return false;
+      var th = document.createElement('th'); th.textContent = '📲 إشعار ولي الأمر'; tb.querySelector('thead tr').appendChild(th);
+      tb.querySelectorAll('tbody tr').forEach(function (tr) {
+        var td = document.createElement('td'); td.setAttribute('data-label', 'إشعار ولي الأمر');
+        var c = tr.classList.contains('data') && tr.children[v._detStu] ? map[nm(tr.children[v._detStu].textContent)] : null;
+        if (c) td.innerHTML = cellHtml(c, ''); else td.className = 'empty';
+        tr.appendChild(td);
+      });
+      return true;
     }
     // تصفية الصفوف: البحث + اليوم المختار
     function applyFilter() {
@@ -1429,7 +1452,7 @@
     function tableHtml(sec, si) {
       var heads = sec.header.map(function (h) { return txt(h.t); });
       var di = dateCol(sec);
-      var html = '<div class="tcount"><span class="tc">' + sec.rows.length + '</span> سجل</div><div class="tablewrap pro"><table class="sheet pro"><thead><tr>' + (sec.edit ? '<th>إجراء</th>' : '') +
+      var html = '<div class="tcount"><span class="tc">' + sec.rows.length + '</span> سجل</div><div class="tablewrap pro"><table class="sheet pro" data-si="' + si + '"><thead><tr>' + (sec.edit ? '<th>إجراء</th>' : '') +
         heads.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>';
       if (!sec.rows.length) html += '<tr><td colspan="' + (heads.length + 1) + '" class="emptyrow">لا توجد سجلات حالياً ✓</td></tr>';
       sec.rows.forEach(function (r, ri) {
@@ -1529,6 +1552,12 @@
       if (v.pick) return drawReport(v);
       V = v;
       v.sections.forEach(waFix);
+      v._det = -1; // جدول «تفصيل الغائبين والمتأخرين» في التقرير اليومي: يُضاف إليه زر الإرسال لكل طالب
+      if (key === 'abs_daily') v.sections.forEach(function (sec, si) {
+        if (v._det >= 0 || sec.type !== 'table') return;
+        var hs = sec.header.map(function (x) { return txt(x.t); }), k = hs.indexOf('الطالب');
+        if (k >= 0 && hs.some(function (t) { return /الحالة/.test(t); })) { v._det = si; v._detStu = k + (sec.edit ? 1 : 0); }
+      });
       var texts = [], body = '';
       v.sections.forEach(function (sec, si) {
         if (sec.type === 'text') { if (body) body += '<h2 class="sub">' + esc(sec.text) + '</h2>'; else texts.push(sec.text); return; }

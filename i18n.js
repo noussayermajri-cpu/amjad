@@ -106,7 +106,7 @@
     'وسيُرسل تلقائياً عند عودة الإنترنت، أو اضغط': 'and will be sent automatically when the internet is back, or tap',
     'تم تسجيل الإدخال في ملف المدرسة.': "The entry was recorded in the school's file.", 'كل شيء وصل.': 'Everything was delivered.',
     'لا توجد إدخالات معلّقة': 'No pending entries', 'حذف هذا الإدخال نهائياً؟': 'Delete this entry permanently?', 'لم يصل بعد': 'Not delivered yet',
-    'مكرر في نفس الحصة': 'Duplicate in the same period', 'إشعار أولياء أمور الغائبين والمتأخرين': 'Notify parents of absent and late students',
+    'مكرر في نفس الحصة': 'Duplicate in the same period', 'إشعار أولياء أمور الغائبين والمتأخرين': 'Notify parents of absent and late students', 'إشعار ولي الأمر': 'Notify parent',
     // ===== لوحات المتابعة وأسماؤها =====
     'الغياب': 'Attendance', 'السلوك والمواظبة': 'Behavior & attendance', 'متابعة المعلمين': 'Teacher follow-up', 'تقارير الطلاب': 'Student reports',
     'التقرير اليومي': 'Daily report', 'المعلمون اليوم': 'Teachers today', 'لوحة المتابعة': 'Follow-up board', 'الحالات الواردة': 'Incoming cases',
