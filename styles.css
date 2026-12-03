@@ -244,3 +244,7 @@ html[dir=ltr] .rep,html[dir=ltr] .mdoc{direction:rtl;text-align:right}
 .rep{direction:rtl}
 html[dir=ltr] .back{direction:ltr}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.wabar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.linkbtn.wasent{opacity:.5}
+.linkbtn.wasent::after{content:' ✓'}

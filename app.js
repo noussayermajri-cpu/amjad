@@ -1377,11 +1377,12 @@
         var d = j.view.date && j.view.date.value ? j.view.date.value.replace(/-/g, '/') : '';
         var head = '<h2 class="sub">📲 إشعار أولياء أمور الغائبين والمتأخرين' + (d ? ' – ' + esc(d) : '') + '</h2>';
         if (!sec || !sec.rows.length) { box.innerHTML = head + '<div class="infoline">لا يوجد غائبون أو متأخرون مرصودون في هذا اليوم ✓</div>'; return; }
-        if (waInto(v, sec)) { box.innerHTML = ''; return; } // الزر صار داخل جدول التفصيل نفسه
+        if (waInto(v, sec, d)) { box.innerHTML = ''; return; } // الزر صار داخل جدول التفصيل نفسه
         var keep = []; sec.header.forEach(function (h, i) { var t = txt(h.t); if (t !== 'نص الرسالة' && t !== 'الجوال') keep.push(i); });
         var small = { type: 'table', header: keep.map(function (i) { return sec.header[i]; }),
           rows: sec.rows.map(function (r) { return { r: r.r, key: r.key, cells: keep.map(function (i) { return r.cells[i]; }) }; }) };
         box.innerHTML = head + (key === 'beh_dash' ? '<div class="muted small">لتغيير اليوم افتح لوحة «اليوم» أو «التقرير اليومي» وغيّر التاريخ منها.</div>' : '') + tableHtml(small, 'abs');
+        waTrack(box.querySelectorAll('a[href*="wa.me/"]'), box.querySelector('.tcount'), d);
         applyFilter();
       }).catch(function (e) {
         if (e.auth) return logout(true);
@@ -1389,7 +1390,37 @@
       });
     }
     // يضع زر «📲 إرسال» لكل طالب داخل جدول «تفصيل الغائبين والمتأخرين» بدل قائمة منفصلة أسفل الصفحة
-    function waInto(v, sec) {
+    // تتبّع ما أُرسل لأولياء الأمور (مشترك بين الوكيل والمدير والمشرف) + زر «إرسال التالي» يفتح الرسائل واحدة تلو الأخرى
+    function waId(href) { var x = 5381; for (var i = 0; i < href.length; i++) x = ((x * 33) ^ href.charCodeAt(i)) >>> 0; return x.toString(36); }
+    function waTrack(links, before, d) {
+      links = Array.prototype.slice.call(links || []); if (!links.length || !before || !before.parentNode) return;
+      var iso = String(d || '').replace(/\//g, '-'), sent = {};
+      var bar = document.createElement('div'); bar.className = 'wabar';
+      bar.innerHTML = '<button class="btn small" type="button"></button> <span class="muted small"></span>';
+      before.parentNode.insertBefore(bar, before);
+      var btn = bar.querySelector('button'), info = bar.querySelector('span');
+      function paint() {
+        var n = 0;
+        links.forEach(function (a) { var t = sent[waId(a.href)]; if (t) n++; a.classList.toggle('wasent', !!t); a.title = t ? 'أُرسل ' + t : ''; });
+        info.textContent = 'أُرسل ' + n + ' من ' + links.length;
+        btn.disabled = n >= links.length;
+        btn.textContent = n >= links.length ? '✓ أُرسلت كل الرسائل' : '▶️ إرسال التالي (' + (n + 1) + ' من ' + links.length + ')';
+      }
+      function mark(a) {
+        var id = waId(a.href); if (sent[id]) return;
+        sent[id] = new Date().toTimeString().slice(0, 5); paint();
+        if (iso) api('waMark', { date: iso, id: id }).catch(function () {});
+      }
+      links.forEach(function (a) { a.addEventListener('click', function () { mark(a); }); });
+      btn.onclick = function () {
+        var a = links.filter(function (x) { return !sent[waId(x.href)]; })[0]; if (!a) return;
+        window.open(a.href, '_blank', 'noopener'); mark(a);
+        var tr = a.closest('tr'); if (tr) tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      };
+      paint();
+      if (iso) api('waSent', { date: iso }).then(function (r) { Object.keys(r.sent || {}).forEach(function (k) { sent[k] = r.sent[k]; }); paint(); }).catch(function () {});
+    }
+    function waInto(v, sec, d) {
       if (!(v._det >= 0)) return false;
       var tb = $app.querySelector('table.sheet[data-si="' + v._det + '"]'); if (!tb) return false;
       // في قائمة «اليوم» يأتي الاسم بصيغة «10A - اسم الطالب»
@@ -1412,6 +1443,7 @@
         if (c) td.innerHTML = c.map(function (x) { return cellHtml(x, ''); }).join(' '); else td.className = 'empty';
         tr.appendChild(td);
       });
+      var wrap = tb.closest('.tablewrap'); waTrack(tb.querySelectorAll('a[href*="wa.me/"]'), wrap && wrap.previousElementSibling, d);
       return true;
     }
     // تصفية الصفوف: البحث + اليوم المختار
