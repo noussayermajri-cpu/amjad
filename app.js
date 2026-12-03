@@ -265,9 +265,10 @@
       var s = c.staff, ps = p.staff || {};
       if (s) html += '<div class="repbar">ثامناً: الانضباط الوظيفي والمناوبة والزيارات</div><div class="pks">' +
         kpi('انضباط المعلمين في الحضور للدوام', s.attRate, ps.attRate, true, true) + kpi('تأخر عن الدوام', s.attLate, ps.attLate, false) + kpi('غياب عن الدوام', s.attAbs, ps.attAbs, false) +
-        kpi('الالتزام بالمناوبة والإشراف والطابور', s.dutyRate, ps.dutyRate, true, true) + kpi('زيارات صفية منفذة', s.visits, ps.visits, true) + kpi('متوسط تقييم الزيارات', s.visAvg, ps.visAvg, true, true) + '</div>' +
+        kpi('الالتزام بالمناوبة والإشراف والطابور', s.dutyRate, ps.dutyRate, true, true) + kpi('زيارات صفية منفذة', s.visits, ps.visits, true) + kpi('متوسط تقييم الزيارات', s.visAvg, ps.visAvg, true, true) + kpi('استئذانات معتمدة', s.lvN, ps.lvN, false) + kpi('ساعات الاستئذان', s.lvHrs, ps.lvHrs, false) + '</div>' +
         tbl(['المهمة', 'ملتزم', 'متأخر', 'غير موجود', 'نسبة الالتزام'], s.types.filter(function (x) { return x.here + x.late + x.absent; }).map(function (x) { return [esc(x.type), x.here, x.late, x.absent, '<b>' + num(x.rate, true) + '</b>']; })) +
-        (s.people.length ? '<div class="repsub">المعلمون غير الملتزمين في الفترة</div>' + tbl(['المعلم', 'تأخر', 'عدم حضور'], s.people.map(function (x) { return [esc(x.t), x.late, x.absent]; })) : '');
+        (s.people.length ? '<div class="repsub">المعلمون غير الملتزمين في الفترة</div>' + tbl(['المعلم', 'تأخر', 'عدم حضور'], s.people.map(function (x) { return [esc(x.t), x.late, x.absent]; })) : '') +
+        ((s.lvPeople || []).length ? '<div class="repsub">استئذانات المعلمين المعتمدة في الفترة</div>' + tbl(['المعلم', 'عدد الاستئذانات', 'المدة (ساعة)', 'تأخر عن العودة'], s.lvPeople.map(function (x) { return [esc(x.t), x.n, Math.round(x.mins / 6) / 10, x.late || 0]; })) : '');
       html += '<div class="repsub" style="margin-top:14px">أُعدّ التقرير آلياً من سجلات الغياب والسلوك ومتابعة المعلمين بتاريخ ' + fmt(iso(new Date())) + ' – الأسهم الخضراء تحسّن والحمراء تراجع مقارنة بـ' + esc(R.pname) + '.</div></div>';
       document.getElementById('pbody').innerHTML = html;
     }
@@ -275,7 +276,7 @@
 
   // ---------- حصص الانتظار ----------
   function viewSubs() {
-    var d0 = todayISO();
+    var d0 = get('sub_preset', '') || todayISO(); set('sub_preset', '');
     var S = { date: d0, teachers: [], absent: {}, slots: null, saved: [] };
     h('<div class="noprint"><button class="back" data-go="#/home">→ الرئيسية</button>' +
       '<h2>🔄 حصص الانتظار</h2>' +
@@ -425,15 +426,17 @@
     var html = '<div class="card userline"><div class="who"><span class="avatar">' + esc(String(u.name || u.email || '?').trim().charAt(0)) + '</span><div><b>' + esc(u.name || u.email) + '</b>' +
       '<div class="muted" dir="ltr">' + esc(u.email) + '</div></div></div>' +
       '<div class="uacts"><span class="role">' + esc(u.roleLabel || '') + '</span> <button id="out" class="btn small ghost" title="خروج">' + ic('logout') + ' خروج</button></div></div>';
-    html += '<div id="alerts"></div><div id="mysubs"></div><div id="kpis"></div>';
+    html += '<div id="alerts"></div><div id="myleave"></div><div id="mysubs"></div><div id="kpis"></div>';
     if (m.forms.length) {
       var FIC = { absence: 'userx', behavior: 'flag', violation: 'alert' };
       html += '<h2 class="sec">' + ic('upload') + ' الإدخال</h2><div class="grid">' + m.forms.map(function (f) {
         return tile('#/form/' + f.key, FIC[f.key] || 'file', esc(f.title), formHint(f.key), 'form');
       }).join('') + '</div>';
     }
+    if (/teacher/.test((u.roles || []).join(','))) html += '<h2 class="sec">' + ic('cal') + ' طلباتي</h2><div class="grid">' + tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form') + '</div>';
     if (mgr) {
       html += '<h2 class="sec">' + ic('brief') + ' أدوات الإدارة</h2><div class="grid">' +
+        tile('#/leave', 'cal', 'استئذان المعلمين', 'اعتماد طلبات الاستئذان مع الحصص والمناوبة وقت الخروج والحد الشهري', 'tool', 't_leave') +
         tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool') +
         tile('#/duty', 'shield', 'الحضور والمناوبة والطابور', 'غياب وتأخر المعلمين، المناوبة والإشراف والطابور، ومساءلة مباشرة بالبريد', 'tool') +
         tile('#/teacher', 'users', 'ملف المعلم الشامل', 'حضوره ومناوباته ومساءلاته وزياراته وكلاسيرا في صفحة واحدة', 'tool') +
@@ -457,6 +460,7 @@
     var cached = get('home', null); if (cached) renderKpis(cached);
     refreshHome();
     loadMySubs();
+    loadMyLeave();
   }
   var homeSeq = 0;
   var SEEN = { abs_daily: 1 }; // خانات يختفي إشعارها بمجرد فتحها
@@ -1315,6 +1319,158 @@
     }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('ppb'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
   }
 
+  // طلب استئذان (المعلم): خروج بدون عودة أو خروج مع عودة، ثم تسجيل الخروج والدخول الفعلي
+  function lvPunchBtns(x) {
+    if (x.st !== 'معتمد' || x.date !== todayISO()) return '';
+    if (!x.outAt) return '<button class="btn" data-pn="out" data-no="' + esc(x.no) + '">🚪 تسجيل خروجي الآن</button>';
+    if (x.kind === 'مع عودة' && !x.inAt) return '<span class="chip warn">خرجت ' + esc(x.outAt) + '</span> <button class="btn" data-pn="in" data-no="' + esc(x.no) + '">↩️ تسجيل دخولي الآن</button>';
+    return '';
+  }
+  function lvBindPunch(root, after) {
+    Array.prototype.forEach.call(root.querySelectorAll('[data-pn]'), function (b) {
+      b.onclick = function () {
+        var out = b.dataset.pn === 'out';
+        if (!confirm(out ? 'تسجيل خروجك من المدرسة الآن؟' : 'تسجيل عودتك إلى المدرسة الآن؟')) return;
+        b.disabled = true;
+        api('lvPunch', { no: b.dataset.no, dir: b.dataset.pn }).then(function (r) {
+          toast(out ? '✓ سُجّل خروجك الساعة ' + r.at : '✓ سُجّل دخولك الساعة ' + r.at + (r.late ? ' (بعد الموعد بـ ' + r.late + ' دقيقة)' : ''), 6000); after();
+        }).catch(function (e) { b.disabled = false; if (e.auth) return logout(true); toast(e.message, 6000); });
+      };
+    });
+  }
+  function lvTimes(x) {
+    return x.kind === 'بدون عودة' ? 'خروج بدون عودة ' + x.from : 'من ' + x.from + ' إلى ' + x.to;
+  }
+  function lvActual(x) {
+    if (!x.outAt) return '';
+    return '<div style="font-size:13px">🚪 خرج فعلياً ' + esc(x.outAt) + (x.kind === 'مع عودة' ? (x.inAt ? ' · ↩️ عاد ' + esc(x.inAt) + (x.late ? ' <span class="chip bad">تأخر عن العودة ' + x.late + ' د</span>' : ' <span class="chip ok">في الموعد</span>') : ' · <span class="chip warn">لم يعد بعد</span>') : '') + '</div>';
+  }
+  function loadMyLeave() {
+    var box = document.getElementById('myleave'); if (!box || !state.token || !/teacher/.test(((state.user || {}).roles || []).join(','))) return;
+    api('lvMine').then(function (j) {
+      var td = j.list.filter(function (x) { return lvPunchBtns(x); });
+      if (!td.length) { box.innerHTML = ''; return; }
+      box.innerHTML = td.map(function (x) {
+        return '<div class="card" style="border-inline-start:4px solid #1A9BD7"><b>🚪 استئذانك اليوم معتمد</b> — ' + esc(lvTimes(x)) + '<div class="vbtns" style="margin-top:6px;gap:6px;flex-wrap:wrap">' + lvPunchBtns(x) + '</div></div>';
+      }).join('');
+      lvBindPunch(box, loadMyLeave);
+    }).catch(function () {});
+  }
+  function viewMyLeave() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    var L = { bell: [], limit: 3, month: 0 };
+    h(back + '<h1>🚪 طلب استئذان</h1>' +
+      '<div class="card"><div class="ptabs" style="margin-bottom:8px"><button class="btn small" data-k="ret">↩️ خروج مع عودة</button> <button class="btn small ghost" data-k="noreturn">🚪 خروج بدون عودة</button></div>' +
+      '<div class="toolbar" style="gap:8px;flex-wrap:wrap"><label>اليوم <input type="date" id="lvd" value="' + todayISO() + '" min="' + todayISO() + '"></label>' +
+      '<label>وقت الخروج <input type="time" id="lvf"></label><label id="lvtw">وقت العودة <input type="time" id="lvt"></label></div>' +
+      '<label style="display:block;margin-top:8px">سبب الاستئذان <textarea id="lvr" rows="2" maxlength="400" style="width:100%" placeholder="مثال: مراجعة مستشفى"></textarea></label>' +
+      '<div id="lvp" style="margin-top:8px"></div><div class="vtools"><button class="btn" id="lvs">📨 إرسال الطلب للوكيل</button></div>' +
+      '<div class="muted" style="font-size:13px">بعد اعتماد الوكيل: اضغط «تسجيل خروجي» لحظة خروجك من المدرسة، وفي الخروج مع عودة اضغط «تسجيل دخولي» لحظة رجوعك.</div></div>' +
+      '<h2 class="sec">طلباتي</h2><div id="lvl"><div class="loading">جارٍ التحميل…</div></div>');
+    var $ = function (id) { return document.getElementById(id); }, kind = 'ret';
+    var CH = { 'معتمد': 'ok', 'بانتظار الاعتماد': 'warn', 'مرفوض': 'bad' };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (b) {
+      b.onclick = function () {
+        kind = b.dataset.k;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (o) { o.classList.toggle('ghost', o !== b); });
+        $('lvtw').style.display = kind === 'noreturn' ? 'none' : ''; later();
+      };
+    });
+    function list(j) {
+      $('lvl').innerHTML = (j.list.length ? j.list.map(function (x) {
+        return '<div class="card" style="border-inline-start:5px solid ' + (x.st === 'معتمد' ? 'var(--green)' : x.st === 'مرفوض' ? '#c0392b' : '#d07a1f') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">' +
+          '<b>' + esc(x.no) + ' · ' + esc(x.day + ' ' + x.date) + ' · ' + esc(lvTimes(x)) + '</b><span class="chip ' + (CH[x.st] || '') + '">' + esc(x.st) + '</span></div>' +
+          '<div style="font-size:14px">' + esc(x.reason) + '</div>' + (x.note ? '<div class="muted" style="font-size:13px">ملاحظة الإدارة: ' + esc(x.note) + '</div>' : '') + lvActual(x) +
+          '<div class="vbtns" style="margin-top:6px;gap:6px;flex-wrap:wrap">' + lvPunchBtns(x) + (x.st === 'بانتظار الاعتماد' ? '<button class="btn small ghost" data-cn="' + esc(x.no) + '">إلغاء الطلب</button>' : '') + '</div></div>';
+      }).join('') : '<div class="infoline">لا توجد طلبات سابقة</div>');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-cn]'), function (b) {
+        b.onclick = function () { if (!confirm('إلغاء طلب الاستئذان ' + b.dataset.cn + '؟')) return; b.disabled = true;
+          api('lvCancel', { no: b.dataset.cn }).then(function () { toast('✓ أُلغي الطلب'); load(); }).catch(function (e) { b.disabled = false; toast(e.message, 6000); }); };
+      });
+      lvBindPunch($('lvl'), load);
+    }
+    function preview() {
+      var d = $('lvd').value, f = $('lvf').value, t = kind === 'noreturn' ? '' : $('lvt').value, p = $('lvp');
+      if (!d || !f || (kind !== 'noreturn' && !t)) { p.innerHTML = '<div class="muted" style="font-size:13px">هذا الشهر: ' + L.month + ' من ' + L.limit + ' استئذانات. حدّد الوقت لتظهر الحصص والمناوبة التي تقع وقت خروجك.</div>'; return; }
+      p.innerHTML = '<div class="loading">جارٍ الفحص…</div>';
+      var k0 = kind;
+      api('lvMine', { date: d, from: f, to: t, kind: kind }).then(function (j) {
+        if ($('lvd').value !== d || $('lvf').value !== f || kind !== k0) return;
+        if (j.previewErr) { p.innerHTML = '<div class="err">' + esc(j.previewErr) + '</div>'; return; }
+        var v = j.preview, n = v.month + 1, over = n > j.limit;
+        p.innerHTML = '<div class="card" style="background:#f6faf2">' +
+          '<b>الحصص وقت خروجك:</b> ' + (v.periods.length ? '<ul style="margin:4px 0">' + v.periods.map(function (x) { return '<li>الحصة ' + x.p + ' (' + esc(x.time) + ') – ' + esc(x.c) + ' – ' + esc(x.s) + '</li>'; }).join('') + '</ul>' : 'لا توجد ✓') +
+          '<div><b>المناوبة وقت خروجك:</b> ' + (v.duty.length ? v.duty.map(function (x) { return '<span class="chip warn">' + esc(x.type + ' ' + x.time) + '</span>'; }).join(' ') : 'لا توجد ✓') + '</div>' +
+          '<div style="margin-top:4px">' + (over ? '<span class="chip bad">⚠️ سيكون هذا الاستئذان رقم ' + n + ' هذا الشهر، والحد ' + j.limit + '</span>' : '<span class="chip ok">استئذان رقم ' + n + ' من ' + j.limit + ' هذا الشهر</span>') + '</div>' +
+          (v.periods.length ? '<div class="muted" style="font-size:13px;margin-top:4px">نأمل تجهيز عمل للطلاب لمعلم الانتظار.</div>' : '') + '</div>';
+      }).catch(function (e) { p.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+    }
+    var tmr; function later() { clearTimeout(tmr); tmr = setTimeout(preview, 500); }
+    ['lvd', 'lvf', 'lvt'].forEach(function (id) { $(id).addEventListener('change', later); });
+    $('lvs').onclick = function () {
+      var b = this, d = $('lvd').value, f = $('lvf').value, t = kind === 'noreturn' ? '' : $('lvt').value, r = $('lvr').value.trim();
+      if (!d || !f) { toast('حدّد اليوم ووقت الخروج'); return; }
+      if (kind !== 'noreturn' && !t) { toast('حدّد وقت العودة'); return; }
+      if (r.length < 3) { toast('اكتب سبب الاستئذان'); $('lvr').focus(); return; }
+      b.disabled = true; b.textContent = '⏳ جارٍ الإرسال…';
+      api('lvSubmit', { date: d, from: f, to: t, kind: kind, reason: r }, 60000).then(function (j) {
+        b.disabled = false; b.textContent = '📨 إرسال الطلب للوكيل';
+        toast('✓ أُرسل الطلب ' + j.no + ' للوكيل، وسيصلك القرار بالبريد', 7000);
+        $('lvr').value = ''; $('lvf').value = ''; $('lvt').value = ''; load();
+      }).catch(function (e) { b.disabled = false; b.textContent = '📨 إرسال الطلب للوكيل'; if (e.auth) return logout(true); toast(e.message, 7000); });
+    };
+    function load() {
+      api('lvMine', {}, 60000).then(function (j) { L = j; list(j); preview(); })
+        .catch(function (e) { if (e.auth) return logout(true); $('lvl').innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
+    }
+    load();
+  }
+
+  // اعتماد طلبات الاستئذان (الإدارة)
+  function viewLeave() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>🚪 استئذان المعلمين</h1><div class="card muted" style="font-size:13px">يطلب المعلم الاستئذان من التطبيق، فيظهر هنا مع الحصص والمناوبة التي تقع وقت خروجه وعدد استئذاناته هذا الشهر. يصل المعلمَ قرارك بالبريد. الحد الشهري وتوقيت الحصص يُعدَّلان من ورقتي «الإعدادات» و«توقيت الحصص» في ملف متابعة المعلمين.</div><div id="lvb"><div class="loading">جارٍ التحميل…</div></div>');
+    var b = document.getElementById('lvb');
+    function card(x) {
+      var nl = function (s) { return esc(s).replace(/\n/g, '<br>'); };
+      return '<div class="card" style="border-inline-start:5px solid ' + (x.over ? '#c0392b' : '#d07a1f') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">' +
+        '<b>أ. ' + esc(x.t) + ' <small class="muted">' + esc(x.no) + '</small></b><span class="chip ' + (x.over ? 'bad' : 'ok') + '">' + (x.over ? '⚠️ ' : '') + 'هذا الشهر ' + x.monthNow + ' من ' + L.limit + '</span></div>' +
+        '<div style="font-size:15px;margin:4px 0"><b>' + esc(x.day + ' ' + x.date) + '</b> · ' + esc(lvTimes(x)) + ' <small class="muted">(' + x.mins + ' دقيقة)</small></div>' +
+        '<div>السبب: ' + esc(x.reason) + '</div>' +
+        '<div style="margin-top:4px"><b>الحصص وقت الخروج:</b><br>' + nl(x.periods) + '</div><div><b>المناوبة وقت الخروج:</b> ' + nl(x.duty) + '</div>' +
+        '<input type="text" id="lvn_' + esc(x.no) + '" placeholder="ملاحظة للمعلم (اختياري)" style="width:100%;margin-top:6px">' +
+        '<div class="vbtns" style="gap:6px;margin-top:6px"><button class="btn small" data-ok="' + esc(x.no) + '">✓ اعتماد</button><button class="btn small ghost" data-no="' + esc(x.no) + '">✗ عدم اعتماد</button></div></div>';
+    }
+    var L = {};
+    function load() {
+      api('lvList', {}, 60000).then(function (j) {
+        L = j;
+        var html = '';
+        if (j.today.length) html += '<h2 class="sec">استئذانات اليوم المعتمدة (' + j.today.length + ')</h2>' + j.today.map(function (x) {
+          var st = !x.outAt ? '<span class="chip">لم يخرج بعد</span>' : x.kind === 'بدون عودة' ? '<span class="chip">غادر ' + esc(x.outAt) + ' بدون عودة</span>' : !x.inAt ? '<span class="chip warn">خارج المدرسة منذ ' + esc(x.outAt) + ' · موعد عودته ' + esc(x.to) + '</span>' : '<span class="chip ' + (x.late ? 'bad' : 'ok') + '">خرج ' + esc(x.outAt) + ' · عاد ' + esc(x.inAt) + (x.late ? ' (تأخر ' + x.late + ' د)' : '') + '</span>';
+          return '<div class="card" style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>أ. ' + esc(x.t) + ' <small class="muted">' + esc(lvTimes(x)) + '</small></b>' + st + '</div>';
+        }).join('');
+        html += '<h2 class="sec">بانتظار الاعتماد (' + j.wait.length + ')</h2>' + (j.wait.length ? j.wait.map(card).join('') : '<div class="infoline">لا توجد طلبات منتظرة ✓</div>');
+        html += '<h2 class="sec">آخر 60 يوماً</h2>' + (j.recent.length ? '<div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>الرقم</th><th>المعلم</th><th>اليوم</th><th>الوقت</th><th>السبب</th><th>الحالة</th><th>الخروج / العودة الفعلية</th></tr></thead><tbody>' +
+          j.recent.map(function (x) { return '<tr><td>' + esc(x.no) + '</td><td>' + esc(x.t) + '</td><td>' + esc(x.day + ' ' + x.date) + '</td><td>' + esc(lvTimes(x)) + '</td><td>' + esc(x.reason) + '</td><td><span class="chip ' + (x.st === 'معتمد' ? 'ok' : x.st === 'مرفوض' ? 'bad' : '') + '">' + esc(x.st) + '</span></td><td>' + (x.outAt ? esc(x.outAt) + (x.kind === 'مع عودة' ? ' / ' + (x.inAt ? esc(x.inAt) + (x.late ? ' <span class="chip bad">+' + x.late + ' د</span>' : '') : '<span class="chip warn">لم يعد</span>') : ' / بدون عودة') : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="infoline">لا يوجد</div>');
+        b.innerHTML = html;
+        Array.prototype.forEach.call(b.querySelectorAll('[data-ok],[data-no]'), function (bt) {
+          bt.onclick = function () {
+            var ok = !!bt.dataset.ok, no = bt.dataset.ok || bt.dataset.no, x = j.wait.filter(function (y) { return y.no === no; })[0];
+            if (!confirm((ok ? 'اعتماد' : 'عدم اعتماد') + ' طلب أ. ' + x.t + '؟ سيصله القرار بالبريد.')) return;
+            bt.disabled = true;
+            api('lvDecide', { no: no, dec: ok ? 'approve' : 'reject', note: (document.getElementById('lvn_' + no) || {}).value || '' }, 60000).then(function (r) {
+              toast('✓ ' + r.st + (r.mailed ? ' – أُبلغ المعلم بالبريد' : ' – لا يوجد بريد للمعلم'), 6000);
+              if (ok && x.periods && !/^لا/.test(x.periods) && confirm('للمعلم حصص وقت خروجه. فتح «حصص الانتظار» ليوم ' + x.date + '؟')) { set('sub_preset', x.date); location.hash = '#/subs'; return; }
+              load(); refreshHome();
+            }).catch(function (e) { bt.disabled = false; toast(e.message, 6000); });
+          };
+        });
+      }).catch(function (e) { if (e.auth) return logout(true); b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
+    }
+    load();
+  }
+
   // ملف المعلم الشامل
   function viewTeacher() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
@@ -1346,6 +1502,8 @@
         html += '<h3 class="sub">مهامه في جدول المناوبة</h3>' + tbl(['اليوم', 'المهمة', 'الوقت', 'الموقع'], j.week.map(function (x) { return [x.day, x.type + (x.place && x.place !== 'جميع المراحل' ? ' – ' + x.place : ''), x.time, x.task]; }));
         html += '<h2 class="sec">📋 المساءلات</h2>' + tbl(['الرقم', 'التاريخ', 'المخالفة', 'التكرار', 'الحالة', 'القرار'], j.viol.map(function (x) { return [x.no, x.date, x.item, x.rep, x.status, x.dec]; }));
         html += '<h2 class="sec">🏫 الزيارات الصفية</h2>' + tbl(['التاريخ', 'الحصة', 'الفصل / المادة', 'النوع', 'الحالة', 'النتيجة'], j.visits.map(function (x) { return [x.date, x.p, x.c + ' / ' + x.s, x.type, x.st, x.pct !== '' && x.pct != null ? x.pct + '% ' + (x.grade || '') : '']; }));
+        if (j.leave) { var lvm = todayISO().slice(0, 7), lvn = j.leave.filter(function (x) { return String(x.date).slice(0, 7) === lvm && (x.st === 'معتمد' || x.st === 'بانتظار الاعتماد'); }).length;
+          html += '<h2 class="sec">🚪 الاستئذانات <small class="muted">(هذا الشهر ' + lvn + ' من ' + (j.leaveLimit || 3) + ')</small></h2>' + tbl(['الرقم', 'اليوم', 'الوقت', 'السبب', 'الحالة', 'الخروج / العودة الفعلية'], j.leave.map(function (x) { return [x.no, x.day + ' ' + x.date, lvTimes(x), x.reason, x.st, x.outAt ? x.outAt + (x.kind === 'مع عودة' ? ' / ' + (x.inAt || 'لم يعد') + (x.late ? ' (تأخر ' + x.late + ' د)' : '') : '') : '']; })); }
         if (j.classera) html += '<h2 class="sec">💻 كلاسيرا</h2><div class="kpis big">' + j.classera.map(function (x) { return '<div class="kpi"><b>' + esc(x.v) + '</b><span>' + esc(x.k) + '</span></div>'; }).join('') + '</div>';
         b.innerHTML = html;
       }).catch(function (e) { if (e.auth) return logout(true); b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
@@ -2345,6 +2503,8 @@
     if (m[1] === 'teacher') return viewTeacher();
     if (m[1] === 'abswarn') return viewAbsWarn();
     if (m[1] === 'parents') return viewParents();
+    if (m[1] === 'myleave') return viewMyLeave();
+    if (m[1] === 'leave') return viewLeave();
     return viewHome();
   }
   window.addEventListener('hashchange', function () { if (!state.sending) route(); });
