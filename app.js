@@ -1570,14 +1570,15 @@
         body = body.replace(/<div class="infoline">[^<]*التاريخ[^<]*<\/div>/g, '');
       }
       var lead = texts.shift();
+      var ab = ABS_IN[key] && hasView('abs_today') ? '<div id="absbox"></div>' : '';
       var html = back + '<div class="vhead"><div><h1>' + esc(v.title) + '</h1>' + (lead ? '<div class="lead">' + esc(lead) + '</div>' : '') + '</div>' +
         '<div class="vtools"><button class="btn small ghost" id="ref">↻ تحديث</button>' +
         (meta.url ? '<a class="btn small ghost" target="_blank" rel="noopener" href="' + safeUrl(meta.url) + '">فتح الملف</a>' : '') + '</div></div>' +
         (texts.length ? '<details class="hint"><summary>ℹ️ طريقة الاستخدام</summary>' + texts.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</details>' : '') +
         (v.date ? dateBar(v.date) : filterBar(v)) +
         '<div class="toolbar"><input type="search" id="q" placeholder="🔎 ابحث في هذه اللوحة باسم طالب أو معلم…"></div><div id="nores" class="warnbox hidden">لا توجد نتائج لهذا البحث في هذه اللوحة</div>' +
-        '<div class="muted small">آخر تحديث: ' + esc(fmtTime(v.updatedAt)) + '</div>' + body +
-        (ABS_IN[key] && hasView('abs_today') ? '<div id="absbox"></div>' : '');
+        '<div class="muted small">آخر تحديث: ' + esc(fmtTime(v.updatedAt)) + '</div>' +
+        (key === 'beh_dash' ? ab : '') + body + (key !== 'beh_dash' ? ab : ''); // في «لوحة المتابعة» قائمة الإرسال أعلى اللوحة
       h(html);
       absBox(v);
       var q = document.getElementById('q');
