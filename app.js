@@ -950,7 +950,8 @@
     var key = F.key;
     if (ok) {
       var vm = '';
-      if (j && key === 'violation') vm = j.viol && j.to ? '<p style="color:var(--ok);font-weight:700">📧 أُرسلت المساءلة رقم ' + esc(j.viol) + ' إلى بريد المعلم (' + esc(j.to) + ')</p>'
+      if (j && key === 'violation') vm = j.viol && j.queued ? '<p style="color:var(--ok);font-weight:700">🕐 صدرت المساءلة رقم ' + esc(j.viol) + '، وستُرسل لبريد المعلم آخر اليوم الدراسي الساعة 1:15 ظهراً</p>'
+        : j.viol && j.to ? '<p style="color:var(--ok);font-weight:700">📧 أُرسلت المساءلة رقم ' + esc(j.viol) + ' إلى بريد المعلم (' + esc(j.to) + ')</p>'
         : j.viol ? '<p style="color:#a8322a;font-weight:700">صدرت المساءلة رقم ' + esc(j.viol) + ' ولم تُرسل: ' + esc(j.mailErr || '') + '</p>'
         : j.duplicate ? '' : '<p class="muted">ستظهر المساءلة في «رصد المخالفات» خلال دقيقة، ويمكنك إرسالها من «نماذج المساءلات».</p>';
       h('<div class="okbox"><div class="big">✓</div><h1 style="color:var(--ok)">تم الحفظ بنجاح</h1><p>تم تسجيل الإدخال في ملف المدرسة.<br><b>' + esc(fmtTime(savedAt)) + '</b></p>' + vm + '</div>' +
@@ -1174,7 +1175,8 @@
       toast(viol ? '⏳ جارٍ رصد المخالفة وإرسال المساءلة… (حتى 30 ثانية)' : '⏳ جارٍ الحفظ…', viol ? 30000 : 3000);
       api('dutyMark', { id: s.id, status: st, note: note, viol: !!viol, late: late || '' }, viol ? 120000 : 45000).then(function (r) {
         if (viol) {
-          if (r.viol && r.to) toast('✓ صدرت المساءلة رقم ' + r.viol + ' وأُرسلت إلى ' + r.to, 7000);
+          if (r.viol && r.queued) toast('✓ صدرت المساءلة رقم ' + r.viol + ' · تُرسل للمعلم الساعة 1:15 ظهراً', 7000);
+          else if (r.viol && r.to) toast('✓ صدرت المساءلة رقم ' + r.viol + ' وأُرسلت إلى ' + r.to, 7000);
           else if (r.viol && r.already) toast('صدرت مساءلة رقم ' + r.viol + ' لهذه المناوبة من قبل', 6000);
           else if (r.viol) toast('✓ صدرت المساءلة رقم ' + r.viol + (r.mailErr ? ' · لم تُرسل: ' + r.mailErr : ''), 8000);
           else toast('✓ رُصدت المخالفة. ستظهر في «رصد المخالفات» خلال دقيقة، وأرسل المساءلة من «نماذج المساءلات»', 9000);
