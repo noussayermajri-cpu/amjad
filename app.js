@@ -415,6 +415,43 @@
   var VIEW_IC = { abs_daily: 'cal', abs_today: 'users', abs_teach: 'check', tch_abs: 'userm', beh_dash: 'shield', beh_cases: 'inbox', beh_couns: 'compass',
     beh_score: 'award', beh_attend: 'check', tch_file: 'brief', tch_viol: 'alert', beh_report: 'file', beh_secret: 'lock' };
   function viewIcon(k) { return VIEW_IC[k] || (/^cls_/.test(k) ? 'monitor' : 'grid'); }
+  // ---------- إرسال واتساب أولياء الأمور من رقم الأعمال ----------
+  var WA_BIZ = '0542417233';
+  function waMode() { return get('wa_mode', 'auto'); }
+  function waDev() { var u = navigator.userAgent || ''; return /Android/i.test(u) ? 'android' : /iPhone|iPad|iPod/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'ios' : 'pc'; }
+  function waTeacherView() { return /^#\/(recmiss|visits|duty|viol|teacher|leave|myleave)/.test(location.hash || ''); }
+  function waUrl(href) {
+    var m = String(href || '').match(/^https:\/\/wa\.me\/(\d*)\/?(?:\?text=(.*))?$/);
+    if (!m || waTeacherView()) return { url: href };
+    var p = m[1], t = m[2] || '', mode = waMode(), dev = waDev();
+    if (mode === 'default') return { url: href };
+    if (dev === 'android') return { url: 'intent://send/?phone=' + p + '&text=' + t + '#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=' + encodeURIComponent(href) + ';end', self: true };
+    if (dev === 'pc') return mode === 'desktop' ? { url: 'whatsapp://send?phone=' + p + '&text=' + t, self: true } : { url: 'https://web.whatsapp.com/send?phone=' + p + '&text=' + t, win: 'amjad_wa' };
+    return { url: href };
+  }
+  function waGo(href, w) {
+    var r = waUrl(href);
+    if (r.self) { if (w) w.close(); location.href = r.url; return; }
+    if (w) { w.location.href = r.url; return; }
+    window.open(r.url, r.win || '_blank');
+  }
+  // كل روابط wa.me في صفحات أولياء الأمور تُفتح في واتساب الأعمال (الإرسال يبقى بضغطة الوكيل)
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href*="wa.me/"]') : null;
+    if (!a || waTeacherView() || waMode() === 'default' || waDev() === 'ios') return;
+    e.preventDefault(); waGo(a.href);
+  });
+  function waSetCard() {
+    var dev = waDev(), m = waMode();
+    var hint = dev === 'android' ? 'على هذا الجوال تُفتح الرسائل في تطبيق «واتساب الأعمال» المسجّل برقم ' + WA_BIZ + '.'
+      : dev === 'ios' ? 'على الآيفون تُفتح الرسائل في تطبيق واتساب الموجود. إذا كان واتساب العادي مثبتاً بجانب واتساب الأعمال فقد يُفتح العادي، فيُفضّل الإرسال من جوال أندرويد أو من الكمبيوتر.'
+      : 'على هذا الكمبيوتر تُفتح الرسائل في ' + (m === 'desktop' ? 'تطبيق واتساب للكمبيوتر' : 'واتساب ويب') + '. اربط رقم الأعمال ' + WA_BIZ + ' به مرة واحدة من «الأجهزة المرتبطة» في تطبيق واتساب الأعمال.';
+    return '<div class="card" style="font-size:13px"><b>📲 الإرسال لأولياء الأمور من رقم الأعمال ' + WA_BIZ + '</b><div class="muted" style="margin:4px 0">' + hint + '</div>' +
+      '<label>طريقة الفتح على هذا الجهاز <select id="wamode">' +
+      [['auto', dev === 'pc' ? 'واتساب ويب (مستحسن)' : 'تلقائي – واتساب الأعمال'], ['desktop', 'تطبيق واتساب للكمبيوتر'], ['default', 'الطريقة العادية (wa.me)']]
+        .filter(function (o) { return o[0] !== 'desktop' || dev === 'pc'; })
+        .map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === m ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>';
+  }
   function tile(href, icon, title, sub, cls, id) {
     return '<a class="tile ' + (cls || '') + '"' + (id ? ' id="' + id + '"' : '') + ' href="' + href + '"><span class="ti">' + ic(icon) + '</span>' +
       '<span class="tx"><b>' + title + '</b><small>' + (sub || '') + '</small></span><span class="chev">' + ic('chev') + '</span></a>';
@@ -454,9 +491,11 @@
         return tile('#/view/' + v.key, viewIcon(v.key), esc(v.title), 'عرض فقط', '', 't_' + v.key);
       }).join('') + '</div>';
     });
+    if (mgr) html += waSetCard();
     if (outbox().length) html += '<h2 class="sec">' + ic('upload') + ' بانتظار الإرسال</h2><div class="grid">' + tile('#/outbox', 'upload', outbox().length + ' إدخال محفوظ في الجهاز', '', 'alert') + '</div>';
     h(html);
     document.getElementById('out').onclick = function () { if (confirm('تسجيل الخروج من هذا الجهاز؟')) logout(); };
+    var wm = document.getElementById('wamode'); if (wm) wm.onchange = function () { set('wa_mode', wm.value); viewHome(); toast('✓ حُفظت طريقة فتح واتساب على هذا الجهاز'); };
     var cached = get('home', null); if (cached) renderKpis(cached);
     refreshHome();
     loadMySubs();
@@ -1300,7 +1339,7 @@
             api('parentLink', { key: x.key }).then(function (r) {
               x.link = r.link; var t = PL.split('{n}').join(nm(x.key)).split('{c}').join(cl(x.key)).split('{u}').join(r.link);
               var u = 'https://wa.me/' + x.phones[0] + '?text=' + encodeURIComponent(t);
-              if (w) w.location = u; else window.open(u, '_blank');
+              waGo(u, w);
               api('parentLink', { key: x.key, op: 'sent' }).catch(function () {}); x.sent = 'الآن';
               var td = b.querySelector('td[data-i="' + bt.dataset.send + '"]'); td.innerHTML = plCell(x, +bt.dataset.send); bind();
             }).catch(function (e) { if (w) w.close(); bt.disabled = false; toast(e.message, 6000); });
@@ -1743,7 +1782,7 @@
       links.forEach(function (a) { a.addEventListener('click', function () { mark(a); }); });
       btn.onclick = function () {
         var a = links.filter(function (x) { return !sent[waId(x.href)]; })[0]; if (!a) return;
-        window.open(a.href, '_blank', 'noopener'); mark(a);
+        waGo(a.href); mark(a);
         var tr = a.closest('tr'); if (tr) tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
       };
       paint();
