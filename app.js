@@ -1368,6 +1368,14 @@
     '<p><b>نصف أسبوعي:</b> 🧭 <b>الاثنين</b> (الفسحة الأولى + 20 دقيقة) نقاش في مجال الأسبوع (إيماني، اجتماعي، صحي، عقلي، تقني، مالي، نفسي) في مكان تحدده المجموعة. ' +
     '🎯 <b>الأربعاء</b> حصة النشاط بعد الفسحة الأولى لكل الصفوف.</p>' +
     '<p><b>أسبوعياً:</b> 🏆 لكل مجموعة فعالية من 17 فعالية تتغير كل أسبوع وتستمر طوال الأسبوع. يرفع قائد المجموعة تقريراً أسبوعياً بالشواهد بإشراف المعلم، ويكرَّم أفضل خمس مجموعات.</p></details>';
+  function tmkEvtCard(j, e, g, open) {
+    var x = (j.guides || {})[e]; if (!x) return '';
+    var li = function (a) { return '<ul style="margin:4px 0;padding-inline-start:18px">' + a.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>'; };
+    return '<details class="card" style="font-size:13px;border-inline-start:4px solid #1A9BD7"' + (open ? ' open' : '') + '><summary><b>🏆 دليل فعالية «' + esc(e) + '»</b>' + (g ? ' <small class="muted">مجموعة ' + esc(g) + '</small>' : '') + '</summary>' +
+      '<p><b>الفكرة:</b> ' + esc(x.idea) + '</p><p><b>طرق التنفيذ:</b> ' + esc(x.via) + '</p><p><b>المكان:</b> ' + esc(x.where) + '</p>' +
+      '<b>آلية التنفيذ:</b>' + li(x.how) + '<b>عناصر التقييم الخاصة:</b>' + li(x.crit) +
+      '<p class="muted"><b>معايير التقييم المشتركة:</b> ' + (j.common || []).map(esc).join(' • ') + '</p></details>';
+  }
   function tmkD(iso) { return String(iso || '').split('-').reverse().slice(0, 2).join('/'); }
   function tmkMyTasks(x, wk) {
     var it = [];
@@ -1419,6 +1427,7 @@
       if (j.groups.length) {
         html += '<div class="card"><b>🏆 الفعالية الأسبوعية:</b> ' + wk.evt.map(function (e) { return esc(e.e) + (j.groups.length > 1 ? ' (' + esc(e.g) + ')' : ''); }).join('، ') +
           '<br><b>🧭 مجال برنامج الاثنين:</b> ' + esc(wk.dom || '—') + (wk.topic ? ' – ' + esc(wk.topic) : '') + '</div>';
+        html += wk.evt.map(function (e) { return tmkEvtCard(j, e.e, j.groups.length > 1 ? e.g : '', true); }).join('');
         html += '<h2 class="sec">مهامي هذا الأسبوع</h2><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>اليوم</th><th>مهامي</th></tr></thead><tbody>' +
           wk.days.map(function (x) {
             var it = tmkMyTasks(x, wk), mine = x.mineBr || x.mineKl, now = x.date === todayISO();
@@ -1436,6 +1445,7 @@
           '</tbody></table></div><h2 class="sec">الفعاليات الأسبوعية للمجموعات</h2><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>المجموعة</th><th>المعلم المشرف</th><th>الفعالية</th></tr></thead><tbody>' +
           wk.allEvt.map(function (e) { return '<tr class="data"><td data-label="المجموعة">' + esc(e.g) + '</td><td data-label="المعلم المشرف">' + (e.t ? esc(e.t) : '<span class="chip warn">غير محدد</span>') + '</td><td data-label="الفعالية">' + esc(e.e) + '</td></tr>'; }).join('') + '</tbody></table></div>';
       }
+      if (j.guides) html += '<h2 class="sec">📗 دليل الفعاليات الأسبوعية (17 فعالية)</h2>' + Object.keys(j.guides).map(function (e) { return tmkEvtCard(j, e, '', false); }).join('');
       b.innerHTML = html;
       var go = function (nw, nt) { viewTamkeen(nw, nt === undefined ? (j.mgr ? t : '') : nt); };
       var p = document.getElementById('tmp'), n = document.getElementById('tmn'), s = document.getElementById('tmt');
