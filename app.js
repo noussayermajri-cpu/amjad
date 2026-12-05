@@ -463,16 +463,17 @@
     var html = '<div class="card userline"><div class="who"><span class="avatar">' + esc(String(u.name || u.email || '?').trim().charAt(0)) + '</span><div><b>' + esc(u.name || u.email) + '</b>' +
       '<div class="muted" dir="ltr">' + esc(u.email) + '</div></div></div>' +
       '<div class="uacts"><span class="role">' + esc(u.roleLabel || '') + '</span> <button id="out" class="btn small ghost" title="خروج">' + ic('logout') + ' خروج</button></div></div>';
-    html += '<div id="alerts"></div><div id="myleave"></div><div id="mysubs"></div><div id="kpis"></div>';
+    html += '<div id="alerts"></div><div id="myleave"></div><div id="mytmk"></div><div id="mysubs"></div><div id="kpis"></div>';
     if (m.forms.length) {
       var FIC = { absence: 'userx', behavior: 'flag', violation: 'alert' };
       html += '<h2 class="sec">' + ic('upload') + ' الإدخال</h2><div class="grid">' + m.forms.map(function (f) {
         return tile('#/form/' + f.key, FIC[f.key] || 'file', esc(f.title), formHint(f.key), 'form');
       }).join('') + '</div>';
     }
-    if (/teacher/.test((u.roles || []).join(','))) html += '<h2 class="sec">' + ic('cal') + ' طلباتي</h2><div class="grid">' + tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form') + '</div>';
+    if (/teacher/.test((u.roles || []).join(','))) html += '<h2 class="sec">' + ic('cal') + ' طلباتي</h2><div class="grid">' + tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form') + tile('#/tamkeen', 'award', 'تمكين', 'روزنامتي: الإذاعة وكلمة بعد الصلاة وبرنامج الاثنين وفعالية الأسبوع', 'form') + '</div>';
     if (mgr) {
       html += '<h2 class="sec">' + ic('brief') + ' أدوات الإدارة</h2><div class="grid">' +
+        tile('#/tamkeen', 'award', 'برنامج تمكين', 'روزنامة المجموعات والمعلمين المشرفين وفعاليات كل أسبوع', 'tool') +
         tile('#/leave', 'cal', 'استئذان المعلمين', 'اعتماد طلبات الاستئذان مع الحصص والمناوبة وقت الخروج والحد الشهري', 'tool', 't_leave') +
         tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool') +
         tile('#/duty', 'shield', 'الحضور والمناوبة والطابور', 'غياب وتأخر المعلمين، المناوبة والإشراف والطابور، ومساءلة مباشرة بالبريد', 'tool') +
@@ -500,6 +501,7 @@
     refreshHome();
     loadMySubs();
     loadMyLeave();
+    loadMyTmk();
   }
   var homeSeq = 0;
   var SEEN = { abs_daily: 1 }; // خانات يختفي إشعارها بمجرد فتحها
@@ -1356,6 +1358,91 @@
       waTrack(b.querySelectorAll('td:last-child a[href*="wa.me/"]'), b.querySelector('.tcount'), j.month + '-01');
       document.getElementById('pq').oninput = function () { var q = this.value.trim(); Array.prototype.forEach.call(b.querySelectorAll('tr.data'), function (tr) { tr.style.display = !q || tr.textContent.indexOf(q) >= 0 ? '' : 'none'; }); };
     }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('ppb'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
+  }
+
+  // ---------- برنامج تمكين (التمكن القيمي والمهاري) ----------
+  var TMK_GUIDE = '<details class="card" style="font-size:13px"><summary><b>📘 كيف يعمل برنامج تمكين؟</b></summary>' +
+    '<p><b>المجموعات:</b> 17 مجموعة بأسماء القيم (الأمانة، الصدق، الوفاء…)، لكل مجموعة معلم مشرف وقائد ومساعد من الطلاب، من 8 إلى 12 طالباً.</p>' +
+    '<p><b>يومياً:</b> 🎙️ <b>الإذاعة الصباحية</b> في الاصطفاف: قرآن كريم، قصة، أخبار المدرسة، أناشيد أو قصائد، فقرة ثقافية عن موضوع الأسبوع، وسؤال تفاعلي للجمهور. ' +
+    '🕌 <b>كلمة بعد صلاة الظهر</b> في المصلى: مجال ديني وقيمي، فقرة ثقافية، مجال مدرسي، وسؤال تفاعلي.<br>تُقيَّم بـ: الإعداد الجيد، تنظيم المحتوى وتنوعه، مشاركة أغلب الأعضاء، الابتكار والجاذبية، كفاية الوقت، التفاعل، جودة الإلقاء.</p>' +
+    '<p><b>نصف أسبوعي:</b> 🧭 <b>الاثنين</b> (الفسحة الأولى + 20 دقيقة) نقاش في مجال الأسبوع (إيماني، اجتماعي، صحي، عقلي، تقني، مالي، نفسي) في مكان تحدده المجموعة. ' +
+    '🎯 <b>الأربعاء</b> حصة النشاط بعد الفسحة الأولى لكل الصفوف.</p>' +
+    '<p><b>أسبوعياً:</b> 🏆 لكل مجموعة فعالية من 17 فعالية تتغير كل أسبوع وتستمر طوال الأسبوع. يرفع قائد المجموعة تقريراً أسبوعياً بالشواهد بإشراف المعلم، ويكرَّم أفضل خمس مجموعات.</p></details>';
+  function tmkD(iso) { return String(iso || '').split('-').reverse().slice(0, 2).join('/'); }
+  function tmkMyTasks(x, wk) {
+    var it = [];
+    if (x.br === 'إجازة') return ['إجازة'];
+    if (x.mineBr) it.push('🎙️ إذاعة مجموعة «' + x.br + '»');
+    if (x.mineKl) it.push('🕌 كلمة بعد الصلاة – «' + x.kl + '»');
+    if (x.day === 'الاثنين') it.push('🧭 برنامج الاثنين – المجال ' + (wk.dom || '') + (wk.topic ? ': ' + wk.topic : ''));
+    if (x.day === 'الأربعاء') it.push('🎯 حصة النشاط مع المجموعة');
+    return it;
+  }
+  function loadMyTmk() {
+    var box = document.getElementById('mytmk'); if (!box || !state.token) return;
+    api('tmkMine').then(function (j) {
+      if (!j.groups || !j.groups.length || !j.week) { box.innerHTML = ''; return; }
+      var t = todayISO(), tm = (function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(new Date(Date.now() + 864e5)), wk = j.week, hit = [];
+      wk.days.forEach(function (x) {
+        if (x.date !== t && x.date !== tm) return;
+        var it = tmkMyTasks(x, wk).filter(function (s) { return /إذاعة|كلمة|الاثنين/.test(s); });
+        if (it.length) hit.push('<b>' + (x.date === t ? 'اليوم' : 'غداً') + ' (' + x.day + '):</b> ' + it.map(esc).join(' · '));
+      });
+      box.innerHTML = '<div class="card" style="border-inline-start:4px solid #8DB56B"><b>⭐ تمكين – الأسبوع ' + wk.w + ' من ' + j.total + '</b> <small class="muted">مجموعة ' + esc(j.groups.map(function (g) { return g.g; }).join(' و')) + '</small>' +
+        (hit.length ? '<div style="margin-top:4px">' + hit.join('<br>') + '</div>' : '') +
+        '<div class="muted" style="font-size:13px;margin-top:4px">🏆 فعالية الأسبوع: ' + esc(wk.evt.map(function (e) { return e.e; }).join('، ')) + '</div>' +
+        '<a class="btn small" href="#/tamkeen" style="margin-top:6px">روزنامتي في تمكين</a></div>';
+    }).catch(function () {});
+  }
+  function viewTamkeen(w, t) {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>⭐ برنامج تمكين</h1>' + TMK_GUIDE + '<div id="tmb"><div class="loading">جارٍ التحميل…</div></div>');
+    var b = document.getElementById('tmb');
+    api('tmkMine', { w: w || '', t: t || '' }, 60000).then(function (j) {
+      var wk = j.week, html = '';
+      if (j.mgr) {
+        html += '<div class="card"><label>عرض روزنامة معلم: <select id="tmt"><option value="">— اختر معلماً —</option>' +
+          j.teachers.map(function (n) { return '<option' + (n === j.t ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' +
+          (j.missing.length ? '<div class="warnbox" style="margin-top:6px">⚠️ ' + j.missing.length + ' مجموعة بلا معلم مشرف: ' + esc(j.missing.join('، ')) + '</div>' : '<div class="chip ok" style="margin-top:6px">✓ كل المجموعات لها معلم مشرف</div>') +
+          ' <a class="btn small ghost" target="_blank" rel="noopener" href="' + safeUrl(j.sheet) + '">✏️ توزيع المعلمين على المجموعات</a></div>';
+      }
+      if (!j.groups.length) html += '<div class="infoline">' + (j.mgr && !t ? 'اختر معلماً لعرض روزنامته، وتحتها جدول الأسبوع لكل المجموعات.' : 'لم تُسند لك مجموعة في برنامج تمكين بعد. راجع الوكيل.') + '</div>';
+      else html += '<div class="card"><b>' + (j.mgr && t ? 'أ. ' + esc(j.t) + ' – ' : '') + 'مجموعتي: ' + j.groups.map(function (g) { return '«' + esc(g.g) + '»'; }).join(' و') + '</b>' +
+        j.groups.map(function (g) { return '<div class="muted" style="font-size:13px">قائد المجموعة: ' + esc(g.lead || '—') + ' · المساعد: ' + esc(g.asst || '—') + (g.n ? ' · عدد الطلاب: ' + esc(g.n) : '') + '</div>'; }).join('') + '</div>';
+      // شريط الأسابيع
+      var idx = j.weeks.indexOf(j.w), pct = j.cur ? Math.round(100 * (j.total - j.left) / j.total) : 100;
+      html += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
+        '<button class="btn small ghost" id="tmp"' + (idx <= 0 ? ' disabled' : '') + '>→ السابق</button><b>الأسبوع ' + wk.w + ' <small class="muted">(' + tmkD(wk.from) + ' – ' + tmkD(wk.to) + ')</small></b>' +
+        '<button class="btn small ghost" id="tmn"' + (idx >= j.weeks.length - 1 ? ' disabled' : '') + '>التالي ←</button></div>' +
+        '<div style="background:#eef3ea;border-radius:6px;height:8px;margin:8px 0 4px"><div style="background:#8DB56B;height:8px;border-radius:6px;width:' + pct + '%"></div></div>' +
+        '<div class="muted" style="font-size:13px">' + (j.cur ? 'الأسبوع الحالي ' + j.cur + ' · متبقٍّ ' + j.left + ' أسابيع من ' + j.total + ' في الفصل الأول' : 'انتهت روزنامة الفصل الأول') + '</div></div>';
+      if (j.groups.length) {
+        html += '<div class="card"><b>🏆 الفعالية الأسبوعية:</b> ' + wk.evt.map(function (e) { return esc(e.e) + (j.groups.length > 1 ? ' (' + esc(e.g) + ')' : ''); }).join('، ') +
+          '<br><b>🧭 مجال برنامج الاثنين:</b> ' + esc(wk.dom || '—') + (wk.topic ? ' – ' + esc(wk.topic) : '') + '</div>';
+        html += '<h2 class="sec">مهامي هذا الأسبوع</h2><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>اليوم</th><th>مهامي</th></tr></thead><tbody>' +
+          wk.days.map(function (x) {
+            var it = tmkMyTasks(x, wk), mine = x.mineBr || x.mineKl, now = x.date === todayISO();
+            return '<tr class="data"' + (mine ? ' style="background:#f1f7ec"' : '') + '><td><b>' + esc(x.day) + '</b> ' + tmkD(x.date) + (now ? ' <span class="chip ok">اليوم</span>' : '') + '</td><td>' + (it.length ? it.map(esc).join('<br>') : '<span class="muted">—</span>') + '</td></tr>';
+          }).join('') + '</tbody></table></div>';
+        html += '<h2 class="sec">روزنامتي للفصل الأول</h2><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>الأسبوع</th><th>🎙️ الإذاعة</th><th>🕌 كلمة بعد الصلاة</th><th>🏆 الفعالية</th><th>🧭 مجال الاثنين</th></tr></thead><tbody>' +
+          j.cal.map(function (c) {
+            var d = function (a) { return a.length ? a.map(function (s) { var p = s.split(' '); return esc(p[0]) + ' ' + tmkD(p[1]); }).join('<br>') : '<span class="muted">—</span>'; };
+            return '<tr class="data"' + (c.w === j.cur ? ' style="background:#eaf6fc"' : '') + '><td><b>' + c.w + '</b><br><small class="muted">' + tmkD(c.from) + '</small></td><td>' + d(c.br) + '</td><td>' + d(c.kl) + '</td><td>' + esc(c.evt.join('، ')) + '</td><td>' + esc(c.dom) + '</td></tr>';
+          }).join('') + '</tbody></table></div>';
+      }
+      if (j.mgr) {
+        html += '<h2 class="sec">جدول الأسبوع ' + wk.w + ' لكل المجموعات</h2><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>اليوم</th><th>🎙️ الإذاعة</th><th>🕌 كلمة بعد الصلاة</th></tr></thead><tbody>' +
+          wk.days.map(function (x) { return '<tr class="data"><td><b>' + esc(x.day) + '</b> ' + tmkD(x.date) + '</td><td>' + esc(x.br) + (x.brT ? '<br><small class="muted">أ. ' + esc(x.brT) + '</small>' : '') + '</td><td>' + esc(x.kl) + (x.klT ? '<br><small class="muted">أ. ' + esc(x.klT) + '</small>' : '') + '</td></tr>'; }).join('') +
+          '</tbody></table></div><h2 class="sec">الفعاليات الأسبوعية للمجموعات</h2><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>المجموعة</th><th>المعلم المشرف</th><th>الفعالية</th></tr></thead><tbody>' +
+          wk.allEvt.map(function (e) { return '<tr class="data"><td>' + esc(e.g) + '</td><td>' + (e.t ? esc(e.t) : '<span class="chip warn">غير محدد</span>') + '</td><td>' + esc(e.e) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      }
+      b.innerHTML = html;
+      var go = function (nw, nt) { viewTamkeen(nw, nt === undefined ? (j.mgr ? t : '') : nt); };
+      var p = document.getElementById('tmp'), n = document.getElementById('tmn'), s = document.getElementById('tmt');
+      if (p) p.onclick = function () { go(j.weeks[idx - 1]); };
+      if (n) n.onclick = function () { go(j.weeks[idx + 1]); };
+      if (s) s.onchange = function () { go(j.w, s.value); };
+    }).catch(function (e) { if (e.auth) return logout(true); b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
   }
 
   // طلب استئذان (المعلم): خروج بدون عودة أو خروج مع عودة، ثم تسجيل الخروج والدخول الفعلي
@@ -2563,6 +2650,7 @@
     if (m[1] === 'parents') return viewParents();
     if (m[1] === 'myleave') return viewMyLeave();
     if (m[1] === 'leave') return viewLeave();
+    if (m[1] === 'tamkeen') return viewTamkeen();
     return viewHome();
   }
   window.addEventListener('hashchange', function () { if (!state.sending) route(); });
