@@ -463,7 +463,7 @@
     var u = state.user || {}, m = menu();
     var mgr = m.subs || /admin|director|supervisor/.test((u.roles || []).join(','));
     var now = new Date(), hr = now.getHours(), dg = '', dh = '';
-    try { dg = now.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' }); dh = now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) {}
+    var DD = dualDate(); dg = DD.g; dh = DD.h;
     var isT = /teacher/.test((u.roles || []).join(','));
     var html = '<div class="hero"><div class="row"><span class="avatar">' + esc(String(u.name || u.email || '?').trim().charAt(0)) + '</span><div style="min-width:0">' +
       '<div class="hi">' + (hr < 12 ? 'صباح الخير' : 'مساء الخير') + ' 👋</div><div class="nm">' + esc(u.name || u.email) + '</div></div>' +
@@ -1675,6 +1675,15 @@
     }).catch(function () {});
   }
   // ---------- مهامي اليوم (مرآة المعلم) ----------
+  // التاريخ بالهجري والميلادي معاً
+  function dualDate(iso, wd) {
+    var d = iso ? new Date(iso + 'T12:00:00') : new Date(), g = '', hj = '';
+    try {
+      g = d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', wd === false ? { day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + 'م';
+      hj = d.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (e) { g = iso || ''; }
+    return { g: g, h: hj, both: g + (hj ? ' – ' + hj : '') };
+  }
   var MY_TMK = { br: ['🎙️', 'قبل الحصة الأولى – أثناء الاصطفاف'], kl: ['🕌', 'بعد صلاة الظهر – في المصلى'], mon: ['💬', 'الفسحة الأولى'], wed: ['🎯', 'الحصة التي تلي الفسحة الأولى'], evt: ['🏆', 'طوال الأسبوع'] };
   function myIso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function mySchoolDay(iso, step) {
@@ -1693,7 +1702,7 @@
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
     h(back + '<h1>📋 مهامي اليوم</h1><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
       '<button class="btn small ghost" id="myp"' + (date <= first ? ' disabled' : '') + '>→ السابق</button>' +
-      '<b>' + (isToday ? 'اليوم' : date === mySchoolDay(today, 1) && first === today ? 'غداً' : '') + ' ' + dn + ' ' + tmkD(date) + '</b>' +
+      '<div style="text-align:center"><b>' + (isToday ? 'اليوم ' : date === mySchoolDay(today, 1) && first === today ? 'غداً ' : '') + esc(dualDate(date).g) + '</b><br><small class="muted">' + esc(dualDate(date).h) + '</small></div>' +
       '<button class="btn small ghost" id="myn">التالي ←</button></div></div><div id="myb"><div class="loading">جارٍ تجهيز مهامك…</div></div>');
     document.getElementById('myp').onclick = function () { myTasksDate = mySchoolDay(date, -1); viewMyTasks(); };
     document.getElementById('myn').onclick = function () { myTasksDate = mySchoolDay(date, 1); viewMyTasks(); };
@@ -1830,7 +1839,7 @@
       var taskMsg = function (x) { return 'السلام عليكم، نذكّركم بـ ' + x.type + ': ' + x.title + ' – ' + tmkD(x.date) + (x.time ? ' الساعة ' + x.time : '') + (x.place ? ' في ' + x.place : '') + '. بعد التنفيذ اضغط «تم» في «مهامي اليوم» بالتطبيق: https://noussayermajri-cpu.github.io/amjad/#/mytasks'; };
       var doneList = function (a) { return a.map(function (d) { return '<li>' + esc(d.t) + ' <small class="muted">' + esc(d.at) + '</small>' + (d.link ? ' – <a target="_blank" rel="noopener" href="' + safeUrl(d.link) + '">فتح</a>' : '') + (d.note ? ' – ' + esc(d.note) : '') + '</li>'; }).join(''); };
       var html = '<h2 class="sec">🗓️ الخطة الأسبوعية</h2><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
-        '<button class="btn small ghost" id="wpp">→ السابق</button><b>موعد التسليم ' + tmkD(wp.date) + ' – ' + esc(wp.time) + '</b><button class="btn small ghost" id="wpn">التالي ←</button></div>' +
+        '<button class="btn small ghost" id="wpp">→ السابق</button><div style="text-align:center"><b>موعد التسليم ' + esc(dualDate(wp.date).g) + ' – ' + esc(wp.time) + '</b><br><small class="muted">' + esc(dualDate(wp.date).h) + '</small></div><button class="btn small ghost" id="wpn">التالي ←</button></div>' +
         '<div style="margin:8px 0"><span class="chip ok">✓ سلّم ' + wp.done.length + ' من ' + tot + '</span> ' + (wp.miss.length ? '<span class="chip ' + (wp.past ? 'bad' : 'warn') + '">لم يسلّم ' + wp.miss.length + '</span>' : '') + '</div>' +
         (wp.miss.length ? '<div><b>لم يسلّم:</b> (اضغط الاسم لإرسال تذكير واتساب)</div>' + waLinks(wp.miss, 'السلام عليكم، نذكّركم بتسليم الخطة الأسبوعية (الموعد ' + tmkD(wp.date) + ' ' + wp.time + ') ورفع رابطها في «مهامي اليوم» بالتطبيق: https://noussayermajri-cpu.github.io/amjad/#/mytasks') + '<button class="btn small" data-nudge="' + esc(wp.id) + '" style="margin-top:6px">📧 تذكير بالبريد لمن لم يسلّم</button>' : '') +
         (wp.done.length ? '<details style="margin-top:6px"><summary>من سلّم (' + wp.done.length + ')</summary><ul>' + doneList(wp.done) + '</ul></details>' : '') + '</div>';
@@ -1867,7 +1876,7 @@
           var late = d.teachers.filter(function (x) { return x.miss.length; }), ok = d.teachers.filter(function (x) { return !x.miss.length; });
           var dph = d.phones || PH;
           box.innerHTML = '<b>📂 حسب ملفات Drive – Week ' + d.week + (d.range ? ' <small class="muted">(' + esc(d.range) + ')</small>' : '') + '</b>' +
-            '<div class="muted" style="font-size:13px">موعد التسليم الثلاثاء ' + tmkD(d.deadline) + ' – 12:30 · آخر فحص ' + esc(String(d.at).slice(11)) + ' <a target="_blank" rel="noopener" href="' + safeUrl(d.folder) + '">فتح المجلد</a></div>' +
+            '<div class="muted" style="font-size:13px">موعد التسليم ' + esc(dualDate(d.deadline).both) + ' – 12:30 · آخر فحص ' + esc(String(d.at).slice(11)) + ' <a target="_blank" rel="noopener" href="' + safeUrl(d.folder) + '">فتح المجلد</a></div>' +
             '<div style="margin:8px 0"><span class="chip ok">✓ أكمل ' + ok.length + '</span> <span class="chip ' + (late.length ? 'bad' : 'ok') + '">لم يُكمل ' + late.length + '</span> <button class="btn small ghost" id="wpdr">↻ فحص الآن</button></div>' +
             late.map(function (x) {
               var ph = dph[x.t], msg = 'الأستاذ ' + x.t + '، السلام عليكم. نذكّركم بإكمال الخطة الأسبوعية (Week ' + d.week + ') في مجلد Weekly Plan قبل الثلاثاء 12:30. الناقص: ' + x.miss.join('، ');
