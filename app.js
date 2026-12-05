@@ -1409,7 +1409,7 @@
     }).catch(function () {});
   }
   var tmkLast = null, tmkCurTask = null;
-  var TMK_ST = { done: ['ok', '✓ منفذ'], notdone: ['bad', '✗ لم ينفذ'], missed: ['bad', '⚠️ لم يُسجَّل'], today: ['warn', 'اليوم'], soon: ['', 'قادم'] };
+  var TMK_ST = { done: ['ok', '✓ منفذ'], notdone: ['bad', '✗ لم ينفذ'], missed: ['bad', '⚠️ لم يُسجَّل'], today: ['warn', 'اليوم'], soon: ['', 'قادم'], pre: ['', 'قبل بدء المتابعة'] };
   function tmkChip(s) { var c = TMK_ST[s] || ['', s]; return '<span class="chip ' + c[0] + '">' + c[1] + '</span>'; }
   function tmkTaskList(j) {
     var miss = j.tasks.filter(function (x) { return x.s === 'missed'; }).length;
