@@ -470,9 +470,11 @@
         return tile('#/form/' + f.key, FIC[f.key] || 'file', esc(f.title), formHint(f.key), 'form');
       }).join('') + '</div>';
     }
+    if (/teacher/.test((u.roles || []).join(','))) html += '<h2 class="sec">' + ic('clip') + ' مهامي اليوم</h2><div class="grid">' + tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار وتمكين والتكليفات والخطة الأسبوعية', 'form') + '</div>';
     if (/teacher/.test((u.roles || []).join(','))) html += '<h2 class="sec">' + ic('cal') + ' طلباتي</h2><div class="grid">' + tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form') + tile('#/tamkeen', 'award', 'تمكين', 'روزنامتي: الإذاعة وكلمة بعد الصلاة وبرنامج الاثنين وفعالية الأسبوع', 'form') + '</div>';
     if (mgr) {
       html += '<h2 class="sec">' + ic('brief') + ' أدوات الإدارة</h2><div class="grid">' +
+        tile('#/asg', 'clip', 'مهام المعلمين والخطة الأسبوعية', 'تكليف المعلمين باجتماعات ولجان وتسليمات، ومتابعة من سلّم الخطة الأسبوعية', 'tool') +
         tile('#/tamkeen', 'award', 'برنامج تمكين', 'روزنامة المجموعات والمعلمين المشرفين وفعاليات كل أسبوع', 'tool') +
         tile('#/leave', 'cal', 'استئذان المعلمين', 'اعتماد طلبات الاستئذان مع الحصص والمناوبة وقت الخروج والحد الشهري', 'tool', 't_leave') +
         tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool') +
@@ -1620,6 +1622,216 @@
       }).join('');
       lvBindPunch(box, loadMyLeave);
     }).catch(function () {});
+  }
+  // ---------- مهامي اليوم (مرآة المعلم) ----------
+  var MY_TMK = { br: ['🎙️', 'قبل الحصة الأولى – أثناء الاصطفاف'], kl: ['🕌', 'بعد صلاة الظهر – في المصلى'], mon: ['💬', 'الفسحة الأولى'], wed: ['🎯', 'الحصة التي تلي الفسحة الأولى'], evt: ['🏆', 'طوال الأسبوع'] };
+  function myIso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function mySchoolDay(iso, step) {
+    var d = new Date(iso + 'T12:00:00');
+    if (step) d.setDate(d.getDate() + step);
+    while (d.getDay() === 5 || d.getDay() === 6) d.setDate(d.getDate() + (step < 0 ? -1 : 1));
+    return myIso(d);
+  }
+  var myTasksDate = null;
+  function viewMyTasks() {
+    var today = todayISO(), first = mySchoolDay(today, 0);
+    if (!myTasksDate || myTasksDate < first) myTasksDate = first;
+    var date = myTasksDate, isToday = date === today;
+    var DN = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    var dn = DN[new Date(date + 'T12:00:00').getDay()];
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>📋 مهامي اليوم</h1><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
+      '<button class="btn small ghost" id="myp"' + (date <= first ? ' disabled' : '') + '>→ السابق</button>' +
+      '<b>' + (isToday ? 'اليوم' : date === mySchoolDay(today, 1) && first === today ? 'غداً' : '') + ' ' + dn + ' ' + tmkD(date) + '</b>' +
+      '<button class="btn small ghost" id="myn">التالي ←</button></div></div><div id="myb"><div class="loading">جارٍ تجهيز مهامك…</div></div>');
+    document.getElementById('myp').onclick = function () { myTasksDate = mySchoolDay(date, -1); viewMyTasks(); };
+    document.getElementById('myn').onclick = function () { myTasksDate = mySchoolDay(date, 1); viewMyTasks(); };
+    var b = document.getElementById('myb');
+    var pLv = api('lvMine', { date: date, from: '05:00', to: '23:00', kind: 'ret' }).catch(function (e) { return { err: e.message }; });
+    var pSub = isToday ? api('subMine').catch(function () { return { list: [] }; }) : Promise.resolve({ list: [] });
+    var pTmk = api('tmkMine', { w: '', t: '' }, 60000).then(function (j) {
+      var wk = j.week || {};
+      if (j.weeks && wk.to && date > wk.to) {
+        var i = j.weeks.indexOf(j.w);
+        if (i >= 0 && i < j.weeks.length - 1) return api('tmkMine', { w: j.weeks[i + 1], t: '' }, 60000);
+      }
+      return j;
+    }).catch(function () { return null; });
+    var pAsg = api('asgMine', { date: date }).catch(function () { return null; });
+    Promise.all([pLv, pSub, pTmk, pAsg]).then(function (R) {
+      if (myTasksDate !== date) return;
+      var L = R[0] || {}, S = R[1] || {}, T = R[2], items = [], bell = {};
+      (L.bell || []).forEach(function (x) { bell[x.p] = x; });
+      var mins = function (s) { var m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : 9999; };
+      var brk = bell['الفسحة'] || {}, p1 = bell['1'] || {};
+      if (L.previewErr) {
+        b.innerHTML = '<div class="infoline">' + esc(L.previewErr) + '</div>'; return;
+      }
+      if (L.err) b.dataset.err = L.err;
+      var pv = L.preview || { periods: [], duty: [] };
+      // المناوبة والإشراف والطابور
+      pv.duty.forEach(function (x) {
+        var icn = { 'الطابور الصباحي': '🧍', 'المناوبة الصباحية': '🌅', 'إشراف الفسحة': '☕', 'المناوبة المسائية': '🌇', 'حضور الدوام': '🕕' }[x.type] || '🛡️';
+        items.push({ t: mins(x.time), time: x.time, icon: icn, kind: 'مناوبة وإشراف', cls: 'warn', title: x.type,
+          sub: [x.place && x.place !== 'جميع المراحل' ? x.place : '', x.task || ''].filter(Boolean).join(' – ') });
+      });
+      // حصص الانتظار (اليوم)
+      var subs = S.list || [];
+      subs.forEach(function (r) {
+        var bt = bell[String(r.p)] || {};
+        items.push({ t: mins(bt.a), time: bt.a ? bt.a + '–' + bt.b : 'الحصة ' + r.p, icon: '🔄', kind: 'حصة انتظار', cls: 'bad', title: 'انتظار الحصة ' + r.p + ' – فصل ' + r.c,
+          sub: esc(r.s) + ' بدلاً من أ. ' + esc(r.t), raw: true,
+          act: '<button class="btn small" data-subabs="' + esc(JSON.stringify({ c: r.c, p: r.p, t: r.t })) + '">📝 رصد غياب ' + esc(r.c) + '</button>' });
+      });
+      // الحصص
+      pv.periods.forEach(function (x) {
+        items.push({ t: mins(x.time), time: x.time, icon: '📘', kind: 'حصة', cls: '', title: 'الحصة ' + x.p + ' – ' + x.c, sub: x.s });
+      });
+      // تمكين
+      var tmk = T && T.tasks ? T.tasks.filter(function (x) { return x.date === date && x.k !== 'evt'; }) : [];
+      tmk.forEach(function (x) {
+        var M = MY_TMK[x.k] || ['⭐', ''];
+        var t = x.k === 'br' ? mins(p1.a) - 1 : x.k === 'mon' ? mins(brk.a) : x.k === 'wed' ? mins(brk.b) + 1 : x.k === 'kl' ? 12 * 60 + 30 : 9998;
+        items.push({ t: t, time: M[1], icon: M[0], kind: 'تمكين', cls: 'ok', title: x.title, sub: x.topic || '',
+          act: (x.s !== 'soon' ? '<button class="btn small' + (x.rec ? ' ghost' : '') + '" data-mytmk="' + esc(x.id) + '">' + (x.rec ? '✏️ تعديل التسجيل' : '📝 تسجيل التنفيذ') + '</button> ' : '') + tmkChip(x.s) });
+      });
+      var A = R[3], ASGI = { 'اجتماع': '👥', 'لجنة': '🗂️', 'تسليم': '📤', 'مناسبة أو نشاط': '🎉', 'أخرى': '📌', 'الخطة الأسبوعية': '🗓️' };
+      var asgAct = function (x) {
+        return (x.done ? '<span class="chip ok">✓ تم' + (x.done.link ? '' : '') + '</span> <button class="btn small ghost" data-asg="' + esc(x.id) + '">✏️ تعديل</button>'
+          : '<button class="btn small" data-asg="' + esc(x.id) + '">' + (x.wp || x.type === 'تسليم' ? '📤 تسجيل التسليم' : '✓ تم') + '</button>');
+      };
+      var asgAll = A ? (A.list || []).concat(A.late || []) : [];
+      if (A) (A.list || []).forEach(function (x) {
+        items.push({ t: x.time ? mins(x.time) : 9997, time: x.time || (x.wp || x.type === 'تسليم' ? 'قبل نهاية اليوم' : '—'), icon: ASGI[x.type] || '📌', kind: x.wp ? 'الخطة الأسبوعية' : 'تكليف', cls: x.done ? 'ok' : 'warn',
+          title: x.title, sub: [x.type !== x.title && !x.wp ? x.type : '', x.place, x.det].filter(Boolean).join(' – '), act: asgAct(x), aid: x.id });
+      });
+      items.sort(function (a, c) { return a.t - c.t; });
+      var evt = T && T.tasks ? T.tasks.filter(function (x) { return x.k === 'evt'; }) : [];
+      var leave = (L.list || []).filter(function (x) { return x.date === date && (x.st === 'معتمد' || x.st === 'بانتظار الاعتماد'); });
+      var cnt = function (k) { return items.filter(function (x) { return x.kind === k; }).length; };
+      var html = '<div class="card" style="display:flex;gap:6px;flex-wrap:wrap">' +
+        '<span class="chip">📘 ' + cnt('حصة') + ' حصص</span>' +
+        '<span class="chip warn">🛡️ ' + cnt('مناوبة وإشراف') + ' مناوبة وإشراف</span>' +
+        '<span class="chip bad">🔄 ' + cnt('حصة انتظار') + ' انتظار</span>' +
+        '<span class="chip ok">⭐ ' + cnt('تمكين') + ' تمكين</span>' +
+        '<span class="chip">📌 ' + (cnt('تكليف') + cnt('الخطة الأسبوعية')) + ' تكليفات</span></div>';
+      if (A && A.late && A.late.length) html += '<div class="warnbox"><b>⚠️ مهام انتهى موعدها ولم تُسجَّل:</b>' + A.late.map(function (x) { return '<div style="margin-top:4px">' + (ASGI[x.type] || '📌') + ' ' + esc(x.title) + ' <small>(' + tmkD(x.date) + ')</small> ' + asgAct(x) + '</div>'; }).join('') + '</div>';
+      if (leave.length) html += leave.map(function (x) { return '<div class="warnbox">🚪 لديك استئذان ' + esc(x.st) + ': ' + esc(x.kind === 'بدون عودة' ? 'خروج بدون عودة ' + x.from : 'من ' + x.from + ' إلى ' + x.to) + '</div>'; }).join('');
+      if (!isToday) html += '<div class="muted" style="font-size:13px;margin-bottom:6px">حصص الانتظار تُوزَّع صباح اليوم نفسه، فتظهر هنا في يومها.</div>';
+      if (!items.length) html += '<div class="infoline">لا توجد مهام مسجلة لك في هذا اليوم.</div>';
+      else html += '<div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>الوقت</th><th>المهمة</th><th>النوع</th><th></th></tr></thead><tbody>' +
+        items.map(function (x) {
+          return '<tr class="data"><td data-label="الوقت"><b>' + esc(x.time) + '</b></td><td data-label="المهمة">' + x.icon + ' <b>' + esc(x.title) + '</b>' +
+            (x.sub ? '<br><small class="muted">' + (x.raw ? x.sub : esc(x.sub)) + '</small>' : '') + '</td><td data-label="النوع"><span class="chip ' + x.cls + '">' + esc(x.kind) + '</span></td><td>' + (x.act || '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+      if (evt.length) html += '<div class="card" style="border-inline-start:4px solid #8DB56B"><b>🏆 فعالية الأسبوع مع مجموعتك:</b> ' +
+        evt.map(function (x) { return esc(x.title) + ' ' + tmkChip(x.s) + (x.s !== 'soon' ? ' <button class="btn small ghost" data-mytmk="' + esc(x.id) + '">📝 تسجيل</button>' : ''); }).join('<br>') +
+        '<div class="muted" style="font-size:13px">تُسجَّل مرة واحدة آخر الأسبوع.</div></div>';
+      if (L.err) html += '<div class="err">تعذّر جلب الحصص والمناوبة: ' + esc(L.err) + '</div>';
+      html += '<div class="muted" style="font-size:13px;margin-top:6px">الحصص من جدول المعلمين، والمناوبة والإشراف من جدول المناوبة، والانتظار من توزيع الوكالة، وتمكين من روزنامة البرنامج.</div>';
+      b.innerHTML = html;
+      b.querySelectorAll('[data-subabs]').forEach(function (x) { x.onclick = function () { set('preset_absence', JSON.parse(x.dataset.subabs)); location.hash = '#/form/absence'; }; });
+      b.querySelectorAll('[data-asg]').forEach(function (btn) {
+        btn.onclick = function () {
+          var x = asgAll.filter(function (y) { return y.id === btn.dataset.asg; })[0]; if (!x) return;
+          var need = x.wp || x.type === 'تسليم', d = x.done || {};
+          if (!need && !x.done) { btn.disabled = true; api('asgDone', { id: x.id }).then(function () { toast('✓ سُجّلت المهمة منفذة'); viewMyTasks(); }).catch(function (e) { btn.disabled = false; toast(e.message, 5000); }); return; }
+          var box = document.getElementById('asgbox'); if (box) box.remove();
+          box = document.createElement('div'); box.id = 'asgbox'; box.className = 'card'; box.style.borderInlineStart = '4px solid #1A9BD7';
+          box.innerHTML = '<b>' + esc(x.title) + '</b>' + (need ? '<label>رابط ' + (x.wp ? 'الخطة' : 'الملف') + ' (Drive أو كلاسيرا)<input id="asgl" type="url" dir="ltr" placeholder="https://" value="' + esc(d.link || '') + '"></label>' : '') +
+            '<label>ملاحظة (اختياري)<input id="asgn" value="' + esc(d.note || '') + '"></label><div class="vbtns" style="gap:6px;margin-top:6px"><button class="btn" id="asgs">✓ حفظ</button>' +
+            (x.done ? '<button class="btn ghost" id="asgu">↩️ إلغاء التسجيل</button>' : '') + '<button class="btn ghost" id="asgc">إغلاق</button></div>';
+          (btn.closest('.tablewrap') || btn.parentNode).after(box); box.scrollIntoView({ block: 'center' });
+          var save = function (undo) {
+            var l = (document.getElementById('asgl') || {}).value || '';
+            api('asgDone', { id: x.id, link: l.trim(), note: document.getElementById('asgn').value, undo: undo ? 1 : '' })
+              .then(function () { toast(undo ? 'أُلغي التسجيل' : '✓ تم التسجيل'); viewMyTasks(); }).catch(function (e) { toast(e.message, 5000); });
+          };
+          document.getElementById('asgs').onclick = function () { save(false); };
+          var u = document.getElementById('asgu'); if (u) u.onclick = function () { if (confirm('إلغاء تسجيل التنفيذ؟')) save(true); };
+          document.getElementById('asgc').onclick = function () { box.remove(); };
+        };
+      });
+      b.querySelectorAll('[data-mytmk]').forEach(function (x) {
+        x.onclick = function () { tmkLast = { j: T, w: T.w, t: '' }; tmkCurTask = T.tasks.filter(function (y) { return y.id === x.dataset.mytmk; })[0]; location.hash = '#/tmktask'; };
+      });
+    });
+  }
+
+  // ---------- مهام المعلمين (الإدارة): تكليفات + الخطة الأسبوعية ----------
+  var asgWeek = null, asgJustMade = null;
+  function viewAsg() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>', $ = function (id) { return document.getElementById(id); };
+    if (!asgWeek) asgWeek = todayISO();
+    h(back + '<h1>📌 مهام المعلمين</h1><div class="card muted" style="font-size:13px">كلّف المعلمين باجتماع أو لجنة أو تسليم أو نشاط، فتظهر عند كل معلم في «مهامي» يوم موعدها، ويضغط «تم» بعد التنفيذ. والخطة الأسبوعية مهمة ثابتة لكل المعلمين، وموعدها يُعدَّل من ورقة «الإعدادات».</div><div id="asb"><div class="loading">جارٍ التحميل…</div></div>');
+    var b = $('asb');
+    api('asgList', { date: asgWeek }, 60000).then(function (j) {
+      var wp = j.wp, tot = wp.done.length + wp.miss.length;
+      var names = function (a) { return a.map(function (t) { return esc(typeof t === 'string' ? t : t.t); }).join('، '); };
+      var PH = j.phones || {};
+      var waLinks = function (arr, msg) {
+        return '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">' + arr.map(function (t) {
+          var ph = PH[t];
+          return ph ? '<a class="chip ok" target="_blank" rel="noopener" href="https://wa.me/' + ph + '?text=' + encodeURIComponent('الأستاذ ' + t + '، ' + msg) + '">💬 ' + esc(t) + '</a>'
+            : '<span class="chip" title="لا يوجد رقم جوال في ورقة المعلمون">' + esc(t) + ' (بلا رقم)</span>';
+        }).join('') + '</div>';
+      };
+      var taskMsg = function (x) { return 'السلام عليكم، نذكّركم بـ ' + x.type + ': ' + x.title + ' – ' + tmkD(x.date) + (x.time ? ' الساعة ' + x.time : '') + (x.place ? ' في ' + x.place : '') + '. بعد التنفيذ اضغط «تم» في «مهامي اليوم» بالتطبيق: https://noussayermajri-cpu.github.io/amjad/#/mytasks'; };
+      var doneList = function (a) { return a.map(function (d) { return '<li>' + esc(d.t) + ' <small class="muted">' + esc(d.at) + '</small>' + (d.link ? ' – <a target="_blank" rel="noopener" href="' + safeUrl(d.link) + '">فتح</a>' : '') + (d.note ? ' – ' + esc(d.note) : '') + '</li>'; }).join(''); };
+      var html = '<h2 class="sec">🗓️ الخطة الأسبوعية</h2><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
+        '<button class="btn small ghost" id="wpp">→ السابق</button><b>موعد التسليم ' + tmkD(wp.date) + ' – ' + esc(wp.time) + '</b><button class="btn small ghost" id="wpn">التالي ←</button></div>' +
+        '<div style="margin:8px 0"><span class="chip ok">✓ سلّم ' + wp.done.length + ' من ' + tot + '</span> ' + (wp.miss.length ? '<span class="chip ' + (wp.past ? 'bad' : 'warn') + '">لم يسلّم ' + wp.miss.length + '</span>' : '') + '</div>' +
+        (wp.miss.length ? '<div><b>لم يسلّم:</b> (اضغط الاسم لإرسال تذكير واتساب)</div>' + waLinks(wp.miss, 'السلام عليكم، نذكّركم بتسليم الخطة الأسبوعية (الموعد ' + tmkD(wp.date) + ' ' + wp.time + ') ورفع رابطها في «مهامي اليوم» بالتطبيق: https://noussayermajri-cpu.github.io/amjad/#/mytasks') + '<button class="btn small" data-nudge="' + esc(wp.id) + '" style="margin-top:6px">📧 تذكير بالبريد لمن لم يسلّم</button>' : '') +
+        (wp.done.length ? '<details style="margin-top:6px"><summary>من سلّم (' + wp.done.length + ')</summary><ul>' + doneList(wp.done) + '</ul></details>' : '') + '</div>';
+      html += '<h2 class="sec">➕ تكليف جديد</h2><div class="card">' +
+        '<label>النوع <select id="aty">' + j.types.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
+        '<label>المهمة <input id="ati" placeholder="مثال: اجتماع معلمي المرحلة المتوسطة"></label>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap"><label>التاريخ <input type="date" id="ada" value="' + todayISO() + '"></label><label>الوقت <input type="time" id="atm"></label><label>المكان <input id="apl" placeholder="غرفة الاجتماعات"></label></div>' +
+        '<label>تفاصيل (اختياري) <input id="ade"></label>' +
+        '<div style="margin:6px 0"><label style="display:inline"><input type="radio" name="awho" value="all" checked> جميع المعلمين</label> <label style="display:inline;margin-inline-start:12px"><input type="radio" name="awho" value="pick"> معلمون محددون</label></div>' +
+        '<div id="apick" style="display:none;max-height:240px;overflow:auto;border:1px solid #e3e8df;border-radius:6px;padding:6px">' +
+        j.teachers.map(function (t) { return '<label style="display:block"><input type="checkbox" value="' + esc(t) + '"> ' + esc(t) + '</label>'; }).join('') + '</div>' +
+        '<label style="display:block;margin-top:6px"><input type="checkbox" id="aml" checked> إرسال بريد للمكلَّفين</label><div class="muted" style="font-size:13px">بعد الحفظ تظهر أسماؤهم لإرسال التكليف واتساب بضغطة.</div>' +
+        '<button class="btn" id="asv" style="margin-top:6px">حفظ التكليف</button></div>';
+      html += '<h2 class="sec">📋 التكليفات (آخر 3 أسابيع والقادمة)</h2>' + (j.list.length ? j.list.map(function (x) {
+        var n = x.done.length + x.miss.length;
+        return '<div class="card"><b>' + esc(x.type) + ': ' + esc(x.title) + '</b> <small class="muted">' + esc(x.id) + '</small>' +
+          '<div class="muted" style="font-size:13px">' + tmkD(x.date) + (x.time ? ' – ' + esc(x.time) : '') + (x.place ? ' – ' + esc(x.place) : '') + ' · ' + esc(x.who) + '</div>' +
+          (x.det ? '<div style="font-size:13px">' + esc(x.det) + '</div>' : '') +
+          '<div style="margin:6px 0"><span class="chip ok">✓ ' + x.done.length + ' من ' + n + '</span>' + (x.miss.length ? ' <span class="chip ' + (x.past ? 'bad' : 'warn') + '">لم ينفّذ ' + x.miss.length + '</span>' : '') + '</div>' +
+          (x.miss.length ? '<details><summary>لم ينفّذ (' + x.miss.length + ') – تذكير واتساب</summary>' + waLinks(x.miss, taskMsg(x)) + '</details>' : '') +
+          (x.done.length ? '<details><summary>نفّذ</summary><ul>' + doneList(x.done) + '</ul></details>' : '') +
+          '<div class="vbtns" style="gap:6px;margin-top:6px">' + (x.miss.length ? '<button class="btn small" data-nudge="' + esc(x.id) + '">📧 تذكير بالبريد لمن لم ينفّذ</button>' : '') +
+          '<button class="btn small ghost" data-acancel="' + esc(x.id) + '">إلغاء التكليف</button></div></div>';
+      }).join('') : '<div class="infoline">لا توجد تكليفات بعد.</div>');
+      if (asgJustMade) { var JM = asgJustMade; asgJustMade = null;
+        html = '<div class="card" style="border-inline-start:4px solid #8DB56B"><b>✓ حُفظ التكليف ' + esc(JM.id) + '</b>' + (JM.mailed ? ' <small>وأُرسل ' + JM.mailed + ' بريد</small>' : '') +
+          '<div class="muted" style="font-size:13px">لإرساله واتساب اضغط اسم كل معلم:</div>' + waLinks(JM.who, taskMsg(JM)) + '</div>' + html; }
+      b.innerHTML = html;
+      var shift = function (k) { var d = new Date(asgWeek + 'T12:00:00'); d.setDate(d.getDate() + k); asgWeek = myIso(d); viewAsg(); };
+      $('wpp').onclick = function () { shift(-7); }; $('wpn').onclick = function () { shift(7); };
+      b.querySelectorAll('[name=awho]').forEach(function (r) { r.onchange = function () { $('apick').style.display = r.value === 'pick' && r.checked ? '' : 'none'; }; });
+      var missOf = function (id) { if (id === wp.id) return wp.miss; var x = j.list.filter(function (y) { return y.id === id; })[0]; return x ? x.miss : []; };
+      b.querySelectorAll('[data-nudge]').forEach(function (x) {
+        x.onclick = function () {
+          var m = missOf(x.dataset.nudge); if (!confirm('إرسال تذكير بالبريد إلى ' + m.length + ' معلم؟')) return;
+          x.disabled = true; api('asgNudge', { id: x.dataset.nudge, names: m }).then(function (r) { toast('✓ أُرسل ' + r.sent + ' تذكير'); }).catch(function (e) { x.disabled = false; toast(e.message, 5000); });
+        };
+      });
+      b.querySelectorAll('[data-acancel]').forEach(function (x) {
+        x.onclick = function () { if (!confirm('إلغاء التكليف ' + x.dataset.acancel + '؟ سيختفي من «مهامي» عند المعلمين، ويبقى سطره في الورقة بحالة «ملغاة».')) return;
+          api('asgCancel', { id: x.dataset.acancel }).then(function () { toast('أُلغي التكليف'); viewAsg(); }).catch(function (e) { toast(e.message, 5000); }); };
+      });
+      $('asv').onclick = function () {
+        var pick = b.querySelector('[name=awho]:checked').value === 'pick', who = pick ? Array.prototype.map.call(b.querySelectorAll('#apick input:checked'), function (c) { return c.value; }) : [];
+        if (pick && !who.length) { toast('اختر المعلمين'); return; }
+        if ($('ati').value.trim().length < 3) { toast('اكتب المهمة'); return; }
+        var btn = $('asv'); btn.disabled = true;
+        api('asgCreate', { type: $('aty').value, title: $('ati').value, date: $('ada').value, time: $('atm').value, place: $('apl').value, det: $('ade').value, who: who, mail: $('aml').checked ? 1 : '' }, 120000)
+          .then(function (r) { asgJustMade = { id: r.id, mailed: r.mailed, who: r.who || [], type: $('aty').value, title: $('ati').value, date: $('ada').value, time: $('atm').value, place: $('apl').value }; viewAsg(); })
+          .catch(function (e) { btn.disabled = false; toast(e.message, 5000); });
+      };
+    }).catch(function (e) { b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
   }
   function viewMyLeave() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
@@ -2773,6 +2985,8 @@
     if (m[1] === 'teacher') return viewTeacher();
     if (m[1] === 'abswarn') return viewAbsWarn();
     if (m[1] === 'parents') return viewParents();
+    if (m[1] === 'mytasks') return viewMyTasks();
+    if (m[1] === 'asg') return viewAsg();
     if (m[1] === 'myleave') return viewMyLeave();
     if (m[1] === 'leave') return viewLeave();
     if (m[1] === 'tamkeen') return viewTamkeen();
