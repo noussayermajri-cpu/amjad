@@ -1448,7 +1448,7 @@
   function loadMyTmk() {
     var box = document.getElementById('mytmk'); if (!box || !state.token) return;
     api('tmkMine').then(function (j) {
-      if (!j.groups || !j.groups.length || !j.week) { box.innerHTML = j.canFollow ? '<div class="card" style="border-inline-start:4px solid #8DB56B"><b>⭐ تمكين – رئيس البرنامج</b><div class="muted" style="font-size:13px">تابع من نفّذ مهامه ومن لم ينفّذ، وذكّر أو وجّه بالمساءلة.</div><a class="btn small" href="#/tmkfollow" style="margin-top:6px">📊 متابعة التنفيذ</a> <a class="btn small ghost" href="#/tamkeen" style="margin-top:6px">الروزنامة</a></div>' : ''; return; }
+      if (!j.groups || !j.groups.length || !j.week) { box.innerHTML = j.canFollow ? '<div class="card" style="border-inline-start:4px solid #8DB56B"><b>⭐ تمكين – رئيس البرنامج</b><div class="muted" style="font-size:13px">تابع من نفّذ مهامه ومن لم ينفّذ، وذكّر أو وجّه بالمساءلة.</div><a class="btn small" href="#/tmkfollow" style="margin-top:6px">📊 متابعة التنفيذ</a> <a class="btn small ghost" href="#/tamkeen" style="margin-top:6px">الروزنامة</a></div>' : j.canView ? '<div class="card" style="border-inline-start:4px solid #1A9BD7"><b>⭐ تمكين – لوحة المتابعة</b> <span class="chip">👁️ مشاهدة فقط</span><div class="muted" style="font-size:13px">اطّلع على تنفيذ المجموعات والمعلمين المشرفين أسبوعاً بأسبوع.</div><a class="btn small" href="#/tmkfollow" style="margin-top:6px">📊 لوحة تمكين</a></div>' : ''; return; }
       var t = todayISO(), tm = (function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(new Date(Date.now() + 864e5)), wk = j.week, hit = [];
       wk.days.forEach(function (x) {
         if (x.date !== t && x.date !== tm) return;
@@ -1459,7 +1459,7 @@
         (hit.length ? '<div style="margin-top:4px">' + hit.join('<br>') + '</div>' : '') +
         '<div class="muted" style="font-size:13px;margin-top:4px">🏆 فعالية الأسبوع: ' + esc(wk.evt.map(function (e) { return e.e; }).join('، ')) + '</div>' +
         (function () { var mi = (j.tasks || []).filter(function (x) { return x.s === 'missed'; }).length; return mi ? '<div class="warnbox" style="margin-top:6px">⚠️ ' + mi + ' مهام لم تسجّل تنفيذها</div>' : ''; })() +
-        '<a class="btn small" href="#/tamkeen" style="margin-top:6px">روزنامتي في تمكين</a>' + (j.canFollow ? ' <a class="btn small ghost" href="#/tmkfollow" style="margin-top:6px">📊 متابعة التنفيذ</a>' : '') + '</div>';
+        '<a class="btn small" href="#/tamkeen" style="margin-top:6px">روزنامتي في تمكين</a>' + (j.canFollow || j.canView ? ' <a class="btn small ghost" href="#/tmkfollow" style="margin-top:6px">📊 ' + (j.canFollow ? 'متابعة التنفيذ' : 'لوحة تمكين') + '</a>' : '') + '</div>';
     }).catch(function () {});
   }
   var tmkLast = null, tmkCurTask = null;
@@ -1523,7 +1523,7 @@
     api('tmkFollow', { w: w || '' }, 60000).then(function (j) {
       var idx = j.weeks.indexOf(j.w), S = j.sum, html = '';
       html += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><button class="btn small ghost" id="fp"' + (idx <= 0 ? ' disabled' : '') + '>→ السابق</button><b>الأسبوع ' + j.w + '</b><button class="btn small ghost" id="fn"' + (idx >= j.weeks.length - 1 ? ' disabled' : '') + '>التالي ←</button></div>' +
-        '<div class="muted" style="font-size:13px;margin-top:4px">رئيس البرنامج: ' + esc(j.head || '—') + (j.sheet ? ' · <a target="_blank" rel="noopener" href="' + safeUrl(j.sheet) + '">ورقة التنفيذ</a>' : '') + ' · <a href="#/tmkswap">🔁 تأجيل لغياب مشرف</a></div></div>' +
+        '<div class="muted" style="font-size:13px;margin-top:4px">رئيس البرنامج: ' + esc(j.head || '—') + (j.sheet ? ' · <a target="_blank" rel="noopener" href="' + safeUrl(j.sheet) + '">ورقة التنفيذ</a>' : '') + (j.ro ? ' · <span class="chip">👁️ مشاهدة فقط</span>' : ' · <a href="#/tmkswap">🔁 تأجيل لغياب مشرف</a>') + '</div></div>' +
         '<div class="kpis big"><div class="kpi"><b>' + S.done + ' / ' + S.due + '</b><span>منفذ مما حان موعده</span></div><div class="kpi"><b style="color:#a8322a">' + S.missed + '</b><span>لم يُسجَّل</span></div><div class="kpi"><b style="color:#a8322a">' + S.notdone + '</b><span>لم ينفذ</span></div></div>';
       html += '<h2 class="sec">المعلمون المشرفون</h2>' + j.rows.map(function (r, ri) {
         var bad = r.tasks.filter(function (x) { return x.s === 'missed' || x.s === 'notdone'; });
@@ -1535,7 +1535,7 @@
               (x.n ? '<br><small>المشاركون: ' + esc(x.n) + '</small>' : '') + (x.score ? '<br><small>الاستمارة: ' + esc(x.score) + '</small>' : '') + (x.bad ? '<br><small style="color:#a8322a">يحتاج معالجة: ' + esc(x.bad).replace(/\n/g, '، ') + '</small>' : '') +
               (x.note ? '<br><small class="muted">' + esc(x.note) + '</small>' : '') + (x.link ? '<br><a target="_blank" rel="noopener" href="' + safeUrl(x.link) + '">📎 الشواهد</a>' : '') + '</td><td data-label="الحالة">' + tmkChip(x.s) + '</td></tr>';
           }).join('') + '</tbody></table></div>' +
-          (bad.length ? '<div class="actions" style="margin-top:8px"><button class="btn small ghost" data-nudge="' + ri + '">🔔 تذكير بالبريد</button> <button class="btn small" data-direct="' + ri + '">⚖️ توجيه بالمساءلة</button></div>' : '') + '</details>';
+          (bad.length && !j.ro ? '<div class="actions" style="margin-top:8px"><button class="btn small ghost" data-nudge="' + ri + '">🔔 تذكير بالبريد</button> <button class="btn small" data-direct="' + ri + '">⚖️ توجيه بالمساءلة</button></div>' : '') + '</details>';
       }).join('');
       var open = j.dirs.filter(function (d) { return d.st !== 'مغلق'; });
       html += '<h2 class="sec">⚖️ توجيهات المساءلة' + (open.length ? ' <span class="chip warn">' + open.length + ' بانتظار الوكيل</span>' : '') + '</h2>' +
@@ -1575,7 +1575,7 @@
     api('tmkMine', { w: w || '', t: t || '' }, 60000).then(function (j) {
       var wk = j.week, html = '';
       tmkLast = { j: j, w: w, t: t };
-      if (j.canFollow) html += '<a class="btn" href="#/tmkfollow" style="margin-bottom:8px">📊 متابعة تنفيذ المعلمين' + (j.isHead ? ' (رئيس البرنامج)' : '') + '</a>';
+      if (j.canFollow || j.canView) html += '<a class="btn" href="#/tmkfollow" style="margin-bottom:8px">📊 ' + (j.canFollow ? 'متابعة تنفيذ المعلمين' + (j.isHead ? ' (رئيس البرنامج)' : '') : 'لوحة تمكين (مشاهدة فقط)') + '</a>';
       if (j.mgr) {
         html += '<div class="card"><label>عرض روزنامة معلم: <select id="tmt"><option value="">— اختر معلماً —</option>' +
           j.teachers.map(function (n) { return '<option' + (n === j.t ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' +
