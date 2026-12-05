@@ -1422,19 +1422,19 @@
         html += '<h2 class="sec">مهامي هذا الأسبوع</h2><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>اليوم</th><th>مهامي</th></tr></thead><tbody>' +
           wk.days.map(function (x) {
             var it = tmkMyTasks(x, wk), mine = x.mineBr || x.mineKl, now = x.date === todayISO();
-            return '<tr class="data"' + (mine ? ' style="background:#f1f7ec"' : '') + '><td><b>' + esc(x.day) + '</b> ' + tmkD(x.date) + (now ? ' <span class="chip ok">اليوم</span>' : '') + '</td><td>' + (it.length ? it.map(esc).join('<br>') : '<span class="muted">—</span>') + '</td></tr>';
+            return '<tr class="data"' + (mine ? ' style="background:#f1f7ec"' : '') + '><td data-label="اليوم"><b>' + esc(x.day) + '</b> ' + tmkD(x.date) + (now ? ' <span class="chip ok">اليوم</span>' : '') + '</td><td data-label="مهامي">' + (it.length ? it.map(esc).join('<br>') : '<span class="muted">—</span>') + '</td></tr>';
           }).join('') + '</tbody></table></div>';
         html += '<h2 class="sec">روزنامتي للفصل الأول</h2><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>الأسبوع</th><th>🎙️ الإذاعة</th><th>🕌 كلمة بعد الصلاة</th><th>🏆 الفعالية</th><th>🧭 مجال الاثنين</th></tr></thead><tbody>' +
           j.cal.map(function (c) {
             var d = function (a) { return a.length ? a.map(function (s) { var p = s.split(' '); return esc(p[0]) + ' ' + tmkD(p[1]); }).join('<br>') : '<span class="muted">—</span>'; };
-            return '<tr class="data"' + (c.w === j.cur ? ' style="background:#eaf6fc"' : '') + '><td><b>' + c.w + '</b><br><small class="muted">' + tmkD(c.from) + '</small></td><td>' + d(c.br) + '</td><td>' + d(c.kl) + '</td><td>' + esc(c.evt.join('، ')) + '</td><td>' + esc(c.dom) + '</td></tr>';
+            return '<tr class="data"' + (c.w === j.cur ? ' style="background:#eaf6fc"' : '') + '><td data-label="الأسبوع"><b>' + c.w + '</b> <small class="muted">' + tmkD(c.from) + '</small></td><td data-label="🎙️ الإذاعة">' + d(c.br) + '</td><td data-label="🕌 كلمة بعد الصلاة">' + d(c.kl) + '</td><td data-label="🏆 الفعالية">' + esc(c.evt.join('، ')) + '</td><td data-label="🧭 مجال الاثنين">' + esc(c.dom) + '</td></tr>';
           }).join('') + '</tbody></table></div>';
       }
       if (j.mgr) {
         html += '<h2 class="sec">جدول الأسبوع ' + wk.w + ' لكل المجموعات</h2><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>اليوم</th><th>🎙️ الإذاعة</th><th>🕌 كلمة بعد الصلاة</th></tr></thead><tbody>' +
-          wk.days.map(function (x) { return '<tr class="data"><td><b>' + esc(x.day) + '</b> ' + tmkD(x.date) + '</td><td>' + esc(x.br) + (x.brT ? '<br><small class="muted">أ. ' + esc(x.brT) + '</small>' : '') + '</td><td>' + esc(x.kl) + (x.klT ? '<br><small class="muted">أ. ' + esc(x.klT) + '</small>' : '') + '</td></tr>'; }).join('') +
+          wk.days.map(function (x) { return '<tr class="data"><td data-label="اليوم"><b>' + esc(x.day) + '</b> ' + tmkD(x.date) + '</td><td data-label="🎙️ الإذاعة">' + esc(x.br) + (x.brT ? '<br><small class="muted">أ. ' + esc(x.brT) + '</small>' : '') + '</td><td data-label="🕌 كلمة بعد الصلاة">' + esc(x.kl) + (x.klT ? '<br><small class="muted">أ. ' + esc(x.klT) + '</small>' : '') + '</td></tr>'; }).join('') +
           '</tbody></table></div><h2 class="sec">الفعاليات الأسبوعية للمجموعات</h2><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>المجموعة</th><th>المعلم المشرف</th><th>الفعالية</th></tr></thead><tbody>' +
-          wk.allEvt.map(function (e) { return '<tr class="data"><td>' + esc(e.g) + '</td><td>' + (e.t ? esc(e.t) : '<span class="chip warn">غير محدد</span>') + '</td><td>' + esc(e.e) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+          wk.allEvt.map(function (e) { return '<tr class="data"><td data-label="المجموعة">' + esc(e.g) + '</td><td data-label="المعلم المشرف">' + (e.t ? esc(e.t) : '<span class="chip warn">غير محدد</span>') + '</td><td data-label="الفعالية">' + esc(e.e) + '</td></tr>'; }).join('') + '</tbody></table></div>';
       }
       b.innerHTML = html;
       var go = function (nw, nt) { viewTamkeen(nw, nt === undefined ? (j.mgr ? t : '') : nt); };
