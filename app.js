@@ -1916,7 +1916,7 @@
   }
 
   // ---------- تمكين: تأجيل لغياب المشرف ----------
-  var tmkSwapDate = null;
+  var tmkSwapDate = null, tmkSwapLast = null;
   function viewTmkSwap() {
     var back = '<button class="back" data-go="#/tamkeen">→ تمكين</button>', $ = function (id) { return document.getElementById(id); };
     var today = todayISO(), first = new Date().getHours() >= 12 ? mySchoolDay(today, 1) : mySchoolDay(today, 0);
@@ -1935,20 +1935,31 @@
       b.innerHTML = j.items.map(function (x, i) {
         return '<div class="card"><b>' + (x.k === 'br' ? '🎙️ ' : '🕌 ') + esc(x.label) + '</b><div style="margin:6px 0">مجموعة <b>' + esc(x.g) + '</b> – المشرف أ. ' + esc(x.t || '—') + '</div>' +
           (x.next ? '<div class="muted" style="font-size:13px">عند التأجيل: تقدّم <b>' + esc(x.next.g) + '</b> (أ. ' + esc(x.next.t || '—') + ') في هذا اليوم، وتنتقل <b>' + esc(x.g) + '</b> إلى ' + esc(x.next.day) + ' ' + esc(dualDate(x.next.date, false).g) + '.</div>' +
-            '<label style="display:block;margin:8px 0"><input type="checkbox" id="swm' + i + '" checked> إرسال بريد للمشرفَين</label><button class="btn small" data-sw="' + i + '">🔁 تأجيل لغياب أ. ' + esc(x.t || 'المشرف') + '</button>' : '<div class="muted">لا يوجد يوم تالٍ في الروزنامة.</div>') + '</div>';
-      }).join('') + '<div id="swr"></div>';
+            '<label style="display:block;margin:8px 0"><input type="checkbox" id="swm' + i + '" checked> إبلاغ المشرفَين بالبريد والواتساب</label><button class="btn small" data-sw="' + i + '">🔁 تأجيل لغياب أ. ' + esc(x.t || 'المشرف') + '</button>' : '<div class="muted">لا يوجد يوم تالٍ في الروزنامة.</div>') + '</div>';
+      }).join('');
+      if (tmkSwapLast) {
+        var L = tmkSwapLast;
+        b.insertAdjacentHTML('afterbegin', '<div class="card" style="border-inline-start:5px solid #25D366"><b>✓ تم التبديل: «' + esc(L.B) + '» ' + esc(L.dayA) + ' و«' + esc(L.A) + '» ' + esc(L.dayB) + '</b>' +
+          (L.mailed ? '<div class="muted" style="font-size:13px">📧 أُرسل البريد إلى ' + L.mailed + ' معلم.</div>' : '') +
+          '<div style="margin:8px 0 4px"><b>💬 أرسل الآن بالواتساب</b> <small class="muted">(تُفتح المحادثة والرسالة جاهزة، اضغط إرسال)</small></div>' +
+          '<div class="vbtns" style="gap:8px">' + L.wa.join('') + '</div><button class="btn small ghost" id="swx" style="margin-top:8px">إخفاء</button></div>');
+        var sx = $('swx'); if (sx) sx.onclick = function () { tmkSwapLast = null; viewTmkSwap(); };
+        b.querySelectorAll('[data-wasent]').forEach(function (a) { a.addEventListener('click', function () { a.classList.add('wasent'); a.style.opacity = '.6'; }); });
+      }
       b.querySelectorAll('[data-sw]').forEach(function (btn) {
         btn.onclick = function () {
           var x = j.items[+btn.dataset.sw];
           if (!confirm('تأجيل ' + x.label + ' لمجموعة ' + x.g + ' إلى ' + x.next.day + '، وتقدّم مجموعة ' + x.next.g + ' بدلاً منها؟')) return;
           btn.disabled = true;
           api('tmkSwap', { date: date, k: x.k, g: x.g, reason: 'غياب أ. ' + (x.t || 'المشرف'), mail: $('swm' + btn.dataset.sw).checked ? 1 : '' }, 120000).then(function (r) {
-            var R = r.res, PH = r.phones || {}, wa = function (t, msg) { var ph = PH[t]; return ph ? '<a class="chip ok" target="_blank" rel="noopener" href="https://wa.me/' + ph + '?text=' + encodeURIComponent(msg) + '">💬 أ. ' + esc(t) + '</a>' : ''; };
-            var mB = 'السلام عليكم أستاذ ' + r.tB + '، تم تبديل ' + x.label + ' في تمكين: مجموعة ' + R.B + ' تقدّم يوم ' + R.dayA + ' ' + dualDate(R.dA, false).g + ' بدل ' + R.dayB + '. نرجو تجهيز الطلاب، وشاكرين تعاونك.';
-            var mA = 'السلام عليكم أستاذ ' + r.tA + '، تم تأجيل ' + x.label + ' لمجموعة ' + R.A + ' إلى ' + R.dayB + ' ' + dualDate(R.dB, false).g + '. نرجو إبلاغ الطلاب.';
-            toast('✓ تم التبديل' + (r.mailed ? ' وأُرسل ' + r.mailed + ' بريد' : ''), 5000);
+            var R = r.res, PH = r.phones || {}, wa = function (t, msg) { var ph = PH[t]; return ph ? '<a class="btn" data-wasent="1" style="background:#25D366" target="_blank" rel="noopener" href="https://wa.me/' + ph + '?text=' + encodeURIComponent(msg) + '">💬 واتساب أ. ' + esc(t) + '</a>' : '<span class="chip">أ. ' + esc(t) + ': لا يوجد رقم جوال</span>'; };
+            var mB = 'السلام عليكم أستاذ ' + r.tB + '،\nنظراً لغياب أ. ' + r.tA + '، تم تبديل ' + x.label + ' في برنامج تمكين:\n• ' + R.dayA + ' ' + dualDate(R.dA, false).g + ': مجموعة ' + R.B + ' بإشرافكم.\n• ' + R.dayB + ': مجموعة ' + R.A + '.\nنرجو تجهيز الطلاب، وإن تعذّر فتكفي فقرة مختصرة. شاكرين تعاونكم.\nوكالة شؤون المعلمين';
+            var mA = 'السلام عليكم أستاذ ' + r.tA + '،\nتم تأجيل ' + x.label + ' لمجموعة ' + R.A + ' إلى ' + R.dayB + ' ' + dualDate(R.dB, false).g + '، وتقدّم مجموعة ' + R.B + ' يوم ' + R.dayA + ' بدلاً منها. نرجو إبلاغ الطلاب، وإن استمر الغياب فأخبرنا. مع تمنياتنا لكم بالسلامة.\nوكالة شؤون المعلمين';
+            var notify = $('swm' + btn.dataset.sw).checked, W = [];
+            if (notify) { if (r.tB) W.push(wa(r.tB, mB)); if (r.tA && r.tA !== r.tB) W.push(wa(r.tA, mA)); }
+            tmkSwapLast = { A: R.A, B: R.B, dayA: R.dayA, dayB: R.dayB, mailed: r.mailed, wa: W };
+            toast('✓ تم التبديل' + (r.mailed ? ' وأُرسل ' + r.mailed + ' بريد' : ''), 4000);
             viewTmkSwap();
-            setTimeout(function () { var z = $('swr'); if (z) z.innerHTML = '<div class="card" style="border-inline-start:4px solid #8DB56B"><b>✓ تم: «' + esc(R.B) + '» ' + esc(R.dayA) + ' و«' + esc(R.A) + '» ' + esc(R.dayB) + '</b><div class="muted" style="font-size:13px">للتأكيد بالواتساب:</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">' + wa(r.tB, mB) + wa(r.tA, mA) + '</div></div>'; }, 1500);
           }).catch(function (e) { btn.disabled = false; toast(e.message, 6000); });
         };
       });
