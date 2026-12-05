@@ -565,6 +565,11 @@
       if (draft && draft.answers && confirm('لديك إدخال غير مكتمل لهذا النموذج. هل تريد إكماله؟')) { F.answers = draft.answers; F.page = draft.page || 0; F.history = draft.history || []; }
       else del('draft_' + key);
       Object.keys(def.locked || {}).forEach(function (id) { F.answers[id] = def.locked[id]; });
+      if (pre && pre.fill) def.pages.forEach(function (pg) { (pg.items || []).forEach(function (it) { Object.keys(pre.fill).forEach(function (k) {
+        if (String(it.title).indexOf(k) < 0 || !isEmpty(F.answers[it.id])) return; var v = pre.fill[k];
+        if (it.choices) { var c = it.choices.filter(function (c) { return c.v === v; })[0]; if (c) F.answers[it.id] = c.v; }
+        else if (it.type === 'text' || it.type === 'paragraph') F.answers[it.id] = v;
+      }); }); });
       if (pre && pre.c) {
         var ci = (def.pages[0] && def.pages[0].items || []).filter(function (it) { return it.choices && /الصف|الفصل/.test(String(it.title)) && it.choices.some(function (c) { return c.v === pre.c; }); })[0];
         if (ci) {
@@ -1389,7 +1394,7 @@
   function loadMyTmk() {
     var box = document.getElementById('mytmk'); if (!box || !state.token) return;
     api('tmkMine').then(function (j) {
-      if (!j.groups || !j.groups.length || !j.week) { box.innerHTML = ''; return; }
+      if (!j.groups || !j.groups.length || !j.week) { box.innerHTML = j.canFollow ? '<div class="card" style="border-inline-start:4px solid #8DB56B"><b>⭐ تمكين – رئيس البرنامج</b><div class="muted" style="font-size:13px">تابع من نفّذ مهامه ومن لم ينفّذ، وذكّر أو وجّه بالمساءلة.</div><a class="btn small" href="#/tmkfollow" style="margin-top:6px">📊 متابعة التنفيذ</a> <a class="btn small ghost" href="#/tamkeen" style="margin-top:6px">الروزنامة</a></div>' : ''; return; }
       var t = todayISO(), tm = (function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(new Date(Date.now() + 864e5)), wk = j.week, hit = [];
       wk.days.forEach(function (x) {
         if (x.date !== t && x.date !== tm) return;
@@ -1399,8 +1404,115 @@
       box.innerHTML = '<div class="card" style="border-inline-start:4px solid #8DB56B"><b>⭐ تمكين – الأسبوع ' + wk.w + ' من ' + j.total + '</b> <small class="muted">مجموعة ' + esc(j.groups.map(function (g) { return g.g; }).join(' و')) + '</small>' +
         (hit.length ? '<div style="margin-top:4px">' + hit.join('<br>') + '</div>' : '') +
         '<div class="muted" style="font-size:13px;margin-top:4px">🏆 فعالية الأسبوع: ' + esc(wk.evt.map(function (e) { return e.e; }).join('، ')) + '</div>' +
-        '<a class="btn small" href="#/tamkeen" style="margin-top:6px">روزنامتي في تمكين</a></div>';
+        (function () { var mi = (j.tasks || []).filter(function (x) { return x.s === 'missed'; }).length; return mi ? '<div class="warnbox" style="margin-top:6px">⚠️ ' + mi + ' مهام لم تسجّل تنفيذها</div>' : ''; })() +
+        '<a class="btn small" href="#/tamkeen" style="margin-top:6px">روزنامتي في تمكين</a>' + (j.canFollow ? ' <a class="btn small ghost" href="#/tmkfollow" style="margin-top:6px">📊 متابعة التنفيذ</a>' : '') + '</div>';
     }).catch(function () {});
+  }
+  var tmkLast = null, tmkCurTask = null;
+  var TMK_ST = { done: ['ok', '✓ منفذ'], notdone: ['bad', '✗ لم ينفذ'], missed: ['bad', '⚠️ لم يُسجَّل'], today: ['warn', 'اليوم'], soon: ['', 'قادم'] };
+  function tmkChip(s) { var c = TMK_ST[s] || ['', s]; return '<span class="chip ' + c[0] + '">' + c[1] + '</span>'; }
+  function tmkTaskList(j) {
+    var miss = j.tasks.filter(function (x) { return x.s === 'missed'; }).length;
+    return '<h2 class="sec">مهامي هذا الأسبوع' + (j.mgr && j.t ? ' <small class="muted">(أ. ' + esc(j.t) + ')</small>' : '') + '</h2>' +
+      (miss ? '<div class="warnbox">⚠️ ' + miss + ' مهام انتهى موعدها ولم يُسجَّل تنفيذها. سجّلها الآن، فرئيس البرنامج يتابعها.</div>' : '') +
+      '<div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>اليوم</th><th>المهمة</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+      j.tasks.map(function (x) {
+        var can = x.s !== 'soon' || x.k === 'evt';
+        return '<tr class="data"><td data-label="اليوم"><b>' + esc(x.day) + '</b> ' + tmkD(x.date) + '</td><td data-label="المهمة">' + esc(x.title) + (x.topic ? '<br><small class="muted">' + esc(x.topic) + '</small>' : '') +
+          (x.rec && x.rec.score ? '<br><small>نتيجة الاستمارة: ' + esc(x.rec.score) + '</small>' : '') + '</td><td data-label="الحالة">' + tmkChip(x.s) + '</td><td>' +
+          (can ? '<button class="btn small' + (x.rec ? ' ghost' : '') + '" data-tmktask="' + esc(x.id) + '">' + (x.rec ? '✏️ تعديل' : '📝 تسجيل التنفيذ') + '</button>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function viewTmkTask() {
+    var x = tmkCurTask, back = '<button class="back" data-go="#/tamkeen">→ تمكين</button>';
+    if (!x) { location.hash = '#/tamkeen'; return; }
+    var f = x.form || { items: [] }, r = x.rec || {}, done = String(r.items || '').split('، ').filter(Boolean);
+    var html = back + '<h1>📝 تسجيل تنفيذ</h1><div class="card"><b>' + esc(x.title) + '</b><div class="muted">' + esc(x.day) + ' ' + tmkD(x.date) + (x.topic ? ' · ' + esc(x.topic) : '') + '</div></div>' +
+      '<div class="card"><label><input type="radio" name="tst" value="منفذ"' + (r.st !== 'لم ينفذ' ? ' checked' : '') + '> ✓ تم التنفيذ</label> &nbsp; <label><input type="radio" name="tst" value="لم ينفذ"' + (r.st === 'لم ينفذ' ? ' checked' : '') + '> ✗ لم يُنفذ</label></div>' +
+      '<div class="card" id="titems"><b>البنود المنفذة</b> <small class="muted">(علّم ما تم فقط)</small>' + f.items.map(function (it, i) {
+        var on = r.st ? done.indexOf(it) >= 0 : true;
+        return '<label style="display:block;margin:6px 0"><input type="checkbox" data-ti="' + i + '"' + (on ? ' checked' : '') + '> ' + esc(it) + '</label>';
+      }).join('') + '</div>';
+    if (f.cl) {
+      html += '<div class="card"><b>📋 استمارة المتابعة</b> <small class="muted">قيّم كل بند</small><div style="margin:6px 0"><button class="btn small ghost" id="tall">الكل «ممتاز»</button></div>' +
+        f.cl.map(function (sec, si) {
+          return '<h3 style="margin:10px 0 4px;color:#1A9BD7;font-size:15px">' + esc(sec[0]) + '</h3>' + sec[1].map(function (it, ii) {
+            return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;border-bottom:1px solid #eee;padding:4px 0"><span style="font-size:14px">' + esc(it) + '</span><select data-tr="' + si + '.' + ii + '" style="max-width:110px"><option value="">—</option>' +
+              f.rate.map(function (v) { return '<option>' + v + '</option>'; }).join('') + '</select></div>';
+          }).join('');
+        }).join('') + '</div>';
+    }
+    html += '<div class="card"><label>عدد الطلاب المشاركين <input type="number" id="tn" min="0" max="999" value="' + esc(r.n || '') + '" style="max-width:120px"></label>' +
+      '<label style="display:block;margin-top:8px">ملاحظات <small class="muted" id="tnh">(اختياري)</small><textarea id="tnote" rows="3">' + esc(r.note || '') + '</textarea></label>' +
+      '<label style="display:block;margin-top:8px">رابط الشواهد (صور / فيديو على Drive) <small class="muted">(اختياري)</small><input type="url" id="tlink" dir="ltr" placeholder="https://" value="' + esc(r.link || '') + '"></label></div>' +
+      '<button class="btn" id="tsave">💾 حفظ التنفيذ</button>';
+    h(html);
+    var stv = function () { return (document.querySelector('[name=tst]:checked') || {}).value || 'منفذ'; };
+    var upd = function () { var no = stv() === 'لم ينفذ'; document.getElementById('titems').style.opacity = no ? .4 : 1; document.getElementById('tnh').textContent = no ? '(اكتب سبب عدم التنفيذ – إلزامي)' : '(اختياري)'; };
+    document.querySelectorAll('[name=tst]').forEach(function (e) { e.onchange = upd; }); upd();
+    var ta = document.getElementById('tall'); if (ta) ta.onclick = function () { document.querySelectorAll('[data-tr]').forEach(function (s) { s.value = 'ممتاز'; }); };
+    document.getElementById('tsave').onclick = function () {
+      var btn = this, st = stv(), rate = {}, items = [];
+      document.querySelectorAll('[data-ti]').forEach(function (c) { if (c.checked && st === 'منفذ') items.push(+c.dataset.ti); });
+      document.querySelectorAll('[data-tr]').forEach(function (s) { if (s.value) rate[s.dataset.tr] = s.value; });
+      btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
+      api('tmkSave', { id: x.id, st: st, items: items, rate: rate, n: document.getElementById('tn').value, note: document.getElementById('tnote').value, link: document.getElementById('tlink').value.trim() }, 60000).then(function (j) {
+        toast('✓ سُجّل: ' + j.st + (j.score ? ' · ' + j.score : '') + (j.bad ? ' · أُبلغت الإدارة بـ ' + j.bad + ' بنود تحتاج معالجة' : ''), 4000);
+        var L = tmkLast; location.hash = '#/tamkeen'; if (L) setTimeout(function () { viewTamkeen(L.w, L.t); }, 0);
+      }).catch(function (e) { if (e.auth) return logout(true); btn.disabled = false; btn.textContent = '💾 حفظ التنفيذ'; toast(e.net ? 'تعذر الاتصال' : e.message, 4000); });
+    };
+  }
+  function viewTmkFollow(w) {
+    var back = '<button class="back" data-go="#/tamkeen">→ تمكين</button>';
+    h(back + '<h1>📊 متابعة تنفيذ تمكين</h1><div id="tfb"><div class="loading">جارٍ التحميل…</div></div>');
+    var b = document.getElementById('tfb');
+    api('tmkFollow', { w: w || '' }, 60000).then(function (j) {
+      var idx = j.weeks.indexOf(j.w), S = j.sum, html = '';
+      html += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><button class="btn small ghost" id="fp"' + (idx <= 0 ? ' disabled' : '') + '>→ السابق</button><b>الأسبوع ' + j.w + '</b><button class="btn small ghost" id="fn"' + (idx >= j.weeks.length - 1 ? ' disabled' : '') + '>التالي ←</button></div>' +
+        '<div class="muted" style="font-size:13px;margin-top:4px">رئيس البرنامج: ' + esc(j.head || '—') + (j.sheet ? ' · <a target="_blank" rel="noopener" href="' + safeUrl(j.sheet) + '">ورقة التنفيذ</a>' : '') + '</div></div>' +
+        '<div class="kpis big"><div class="kpi"><b>' + S.done + ' / ' + S.due + '</b><span>منفذ مما حان موعده</span></div><div class="kpi"><b style="color:#a8322a">' + S.missed + '</b><span>لم يُسجَّل</span></div><div class="kpi"><b style="color:#a8322a">' + S.notdone + '</b><span>لم ينفذ</span></div></div>';
+      html += '<h2 class="sec">المعلمون المشرفون</h2>' + j.rows.map(function (r, ri) {
+        var bad = r.tasks.filter(function (x) { return x.s === 'missed' || x.s === 'notdone'; });
+        var col = !r.due ? '#8DB56B' : (bad.length ? '#d9534f' : '#8DB56B');
+        return '<details class="card" style="border-inline-start:4px solid ' + col + '"><summary><b>' + esc(r.t) + '</b> <small class="muted">' + esc(r.groups.join(' و')) + '</small> ' +
+          '<span class="chip ' + (bad.length ? 'bad' : 'ok') + '">' + r.done + ' / ' + r.due + (r.pct != null ? ' (' + r.pct + '%)' : '') + '</span>' + (bad.length ? ' <span class="chip bad">' + bad.length + ' متأخرة</span>' : '') + '</summary>' +
+          '<div class="tablewrap pro"><table class="sheet pro"><tbody>' + r.tasks.map(function (x) {
+            return '<tr class="data"><td data-label="اليوم">' + esc(x.day) + ' ' + tmkD(x.date) + '</td><td data-label="المهمة">' + esc(x.title) +
+              (x.n ? '<br><small>المشاركون: ' + esc(x.n) + '</small>' : '') + (x.score ? '<br><small>الاستمارة: ' + esc(x.score) + '</small>' : '') + (x.bad ? '<br><small style="color:#a8322a">يحتاج معالجة: ' + esc(x.bad).replace(/\n/g, '، ') + '</small>' : '') +
+              (x.note ? '<br><small class="muted">' + esc(x.note) + '</small>' : '') + (x.link ? '<br><a target="_blank" rel="noopener" href="' + safeUrl(x.link) + '">📎 الشواهد</a>' : '') + '</td><td data-label="الحالة">' + tmkChip(x.s) + '</td></tr>';
+          }).join('') + '</tbody></table></div>' +
+          (bad.length ? '<div class="actions" style="margin-top:8px"><button class="btn small ghost" data-nudge="' + ri + '">🔔 تذكير بالبريد</button> <button class="btn small" data-direct="' + ri + '">⚖️ توجيه بالمساءلة</button></div>' : '') + '</details>';
+      }).join('');
+      var open = j.dirs.filter(function (d) { return d.st !== 'مغلق'; });
+      html += '<h2 class="sec">⚖️ توجيهات المساءلة' + (open.length ? ' <span class="chip warn">' + open.length + ' بانتظار الوكيل</span>' : '') + '</h2>' +
+        (j.dirs.length ? j.dirs.map(function (d) {
+          return '<div class="card"><b>أ. ' + esc(d.t) + '</b> <small class="muted">الأسبوع ' + esc(d.w) + ' · ' + esc(d.at) + ' · من ' + esc(d.by) + '</small>' +
+            '<div style="font-size:14px;margin-top:4px">' + esc(d.items).replace(/\n/g, '<br>') + '</div>' + (d.note ? '<div class="muted" style="font-size:13px">التوجيه: ' + esc(d.note) + '</div>' : '') +
+            (d.st === 'مغلق' ? '<div style="margin-top:4px"><span class="chip ok">قرار الوكيل: ' + esc(d.dec) + '</span> <small class="muted">' + esc(d.decAt) + '</small></div>'
+              : (j.mgr ? '<div class="actions" style="margin-top:6px"><button class="btn small" data-viol="' + esc(d.t) + '" data-vdesc="' + esc('عدم تنفيذ مهام برنامج تمكين (الأسبوع ' + d.w + '): ' + String(d.items).replace(/\n/g, '، ')) + '">📄 إصدار مساءلة</button>' +
+                ['صدرت مساءلة', 'اكتُفي بالتنبيه', 'لا يلزم'].map(function (v) { return ' <button class="btn small ghost" data-dec="' + d.row + '" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div>'
+                : '<div style="margin-top:4px"><span class="chip warn">بانتظار قرار الوكيل</span></div>')) + '</div>';
+        }).join('') : '<div class="infoline">لا توجد توجيهات بعد.</div>');
+      b.innerHTML = html;
+      var pv = document.getElementById('fp'), nx = document.getElementById('fn');
+      if (pv) pv.onclick = function () { viewTmkFollow(j.weeks[idx - 1]); };
+      if (nx) nx.onclick = function () { viewTmkFollow(j.weeks[idx + 1]); };
+      var badOf = function (ri) { var r = j.rows[ri]; return r.tasks.filter(function (x) { return x.s === 'missed' || x.s === 'notdone'; }).map(function (x) { return x.title + ' (' + x.day + ' ' + tmkD(x.date) + ')' + (x.s === 'notdone' ? ' – لم ينفذ: ' + x.note : ' – لم يُسجَّل'); }); };
+      b.querySelectorAll('[data-nudge]').forEach(function (x) { x.onclick = function () {
+        var r = j.rows[+x.dataset.nudge]; if (!confirm('إرسال بريد تذكير إلى أ. ' + r.t + ' بالمهام غير المسجلة؟')) return;
+        x.disabled = true; api('tmkNudge', { t: r.t, w: j.w, items: badOf(+x.dataset.nudge) }).then(function () { toast('✓ أُرسل التذكير إلى أ. ' + r.t); x.textContent = '✓ أُرسل'; }).catch(function (e) { x.disabled = false; toast(e.message || 'تعذر الإرسال', 4000); });
+      }; });
+      b.querySelectorAll('[data-direct]').forEach(function (x) { x.onclick = function () {
+        var r = j.rows[+x.dataset.direct], note = prompt('توجيه بالمساءلة لـ أ. ' + r.t + ' (يصل للوكيل ليقرر).\nاكتب توجيهك أو ملاحظتك:', 'عدم تنفيذ مهام البرنامج في موعدها دون عذر');
+        if (note === null) return;
+        x.disabled = true; api('tmkDirect', { t: r.t, w: j.w, items: badOf(+x.dataset.direct), note: note }).then(function () { toast('✓ أُرسل التوجيه للوكيل'); viewTmkFollow(j.w); }).catch(function (e) { x.disabled = false; toast(e.message || 'تعذر الإرسال', 4000); });
+      }; });
+      b.querySelectorAll('[data-dec]').forEach(function (x) { x.onclick = function () {
+        if (!confirm('قرار الوكيل: «' + x.dataset.v + '»؟')) return;
+        x.disabled = true; api('tmkDirDecide', { row: +x.dataset.dec, dec: x.dataset.v }).then(function () { toast('✓ حُفظ القرار وأُبلغ رئيس البرنامج'); viewTmkFollow(j.w); }).catch(function (e) { x.disabled = false; toast(e.message || 'تعذر الحفظ', 4000); });
+      }; });
+      b.querySelectorAll('[data-viol]').forEach(function (x) { x.onclick = function () { set('preset_violation', { fill: { 'المعلم': x.dataset.viol, 'وصف': x.dataset.vdesc } }); location.hash = '#/form/violation'; }; });
+    }).catch(function (e) { if (e.auth) return logout(true); b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
   }
   function viewTamkeen(w, t) {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
@@ -1408,11 +1520,13 @@
     var b = document.getElementById('tmb');
     api('tmkMine', { w: w || '', t: t || '' }, 60000).then(function (j) {
       var wk = j.week, html = '';
+      tmkLast = { j: j, w: w, t: t };
+      if (j.canFollow) html += '<a class="btn" href="#/tmkfollow" style="margin-bottom:8px">📊 متابعة تنفيذ المعلمين' + (j.isHead ? ' (رئيس البرنامج)' : '') + '</a>';
       if (j.mgr) {
         html += '<div class="card"><label>عرض روزنامة معلم: <select id="tmt"><option value="">— اختر معلماً —</option>' +
           j.teachers.map(function (n) { return '<option' + (n === j.t ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' +
           (j.missing.length ? '<div class="warnbox" style="margin-top:6px">⚠️ ' + j.missing.length + ' مجموعة بلا معلم مشرف: ' + esc(j.missing.join('، ')) + '</div>' : '<div class="chip ok" style="margin-top:6px">✓ كل المجموعات لها معلم مشرف</div>') +
-          ' <a class="btn small ghost" target="_blank" rel="noopener" href="' + safeUrl(j.sheet) + '">✏️ توزيع المعلمين على المجموعات</a></div>';
+          (j.sheet ? ' <a class="btn small ghost" target="_blank" rel="noopener" href="' + safeUrl(j.sheet) + '">✏️ توزيع المعلمين على المجموعات</a>' : '') + '</div>';
       }
       if (!j.groups.length) html += '<div class="infoline">' + (j.mgr && !t ? 'اختر معلماً لعرض روزنامته، وتحتها جدول الأسبوع لكل المجموعات.' : 'لم تُسند لك مجموعة في برنامج تمكين بعد. راجع الوكيل.') + '</div>';
       else html += '<div class="card"><b>' + (j.mgr && t ? 'أ. ' + esc(j.t) + ' – ' : '') + 'مجموعتي: ' + j.groups.map(function (g) { return '«' + esc(g.g) + '»'; }).join(' و') + '</b>' +
@@ -1428,7 +1542,7 @@
         html += '<div class="card"><b>🏆 الفعالية الأسبوعية:</b> ' + wk.evt.map(function (e) { return esc(e.e) + (j.groups.length > 1 ? ' (' + esc(e.g) + ')' : ''); }).join('، ') +
           '<br><b>🧭 مجال برنامج الاثنين:</b> ' + esc(wk.dom || '—') + (wk.topic ? ' – ' + esc(wk.topic) : '') + '</div>';
         html += wk.evt.map(function (e) { return tmkEvtCard(j, e.e, j.groups.length > 1 ? e.g : '', true); }).join('');
-        html += '<h2 class="sec">مهامي هذا الأسبوع</h2><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>اليوم</th><th>مهامي</th></tr></thead><tbody>' +
+        if (j.tasks) html += tmkTaskList(j); else html += '<h2 class="sec">مهامي هذا الأسبوع</h2><div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>اليوم</th><th>مهامي</th></tr></thead><tbody>' +
           wk.days.map(function (x) {
             var it = tmkMyTasks(x, wk), mine = x.mineBr || x.mineKl, now = x.date === todayISO();
             return '<tr class="data"' + (mine ? ' style="background:#f1f7ec"' : '') + '><td data-label="اليوم"><b>' + esc(x.day) + '</b> ' + tmkD(x.date) + (now ? ' <span class="chip ok">اليوم</span>' : '') + '</td><td data-label="مهامي">' + (it.length ? it.map(esc).join('<br>') : '<span class="muted">—</span>') + '</td></tr>';
@@ -1447,6 +1561,7 @@
       }
       if (j.guides) html += '<h2 class="sec">📗 دليل الفعاليات الأسبوعية (17 فعالية)</h2>' + Object.keys(j.guides).map(function (e) { return tmkEvtCard(j, e, '', false); }).join('');
       b.innerHTML = html;
+      b.querySelectorAll('[data-tmktask]').forEach(function (x) { x.onclick = function () { tmkCurTask = (j.tasks || []).filter(function (y) { return y.id === x.dataset.tmktask; })[0]; location.hash = '#/tmktask'; }; });
       var go = function (nw, nt) { viewTamkeen(nw, nt === undefined ? (j.mgr ? t : '') : nt); };
       var p = document.getElementById('tmp'), n = document.getElementById('tmn'), s = document.getElementById('tmt');
       if (p) p.onclick = function () { go(j.weeks[idx - 1]); };
@@ -2661,6 +2776,8 @@
     if (m[1] === 'myleave') return viewMyLeave();
     if (m[1] === 'leave') return viewLeave();
     if (m[1] === 'tamkeen') return viewTamkeen();
+    if (m[1] === 'tmktask') return viewTmkTask();
+    if (m[1] === 'tmkfollow') return viewTmkFollow();
     return viewHome();
   }
   window.addEventListener('hashchange', function () { if (!state.sending) route(); });
