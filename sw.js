@@ -1,5 +1,5 @@
 // عامل الخدمة: يفتح واجهة التطبيق فوراً من الجهاز ويحدّثها في الخلفية. لا يخزن أي بيانات طلاب أو معلمين.
-var CACHE = 'amjad-shell-v55';
+var CACHE = 'amjad-shell-v56', BADGE = 'amjad-badge';
 var SHELL = ['./', 'index.html', 'styles.css', 'i18n.js', 'app.js', 'ios.js', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/logo.png'];
 
@@ -10,7 +10,7 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(keys.filter(function (k) { return k !== CACHE && k !== BADGE; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('fetch', function (e) {
@@ -29,3 +29,19 @@ self.addEventListener('fetch', function (e) {
     });
   }));
 });
+
+// الرقم على أيقونة التطبيق: يسأل الخادم عن عدد ما يحتاج متابعة ويضعه على الأيقونة (حتى والتطبيق مغلق حيث يدعم الجهاز ذلك)
+function badgeUpdate() {
+  return caches.open(BADGE).then(function (c) { return c.match('cfg'); }).then(function (r) { return r ? r.json() : null; }).then(function (cfg) {
+    if (!cfg || !cfg.token || !cfg.api) return;
+    return fetch(cfg.api, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'home', token: cfg.token }) })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.ok) return;
+        var b = (j.home && j.home.badges) || {}, t = 0;
+        Object.keys(b).forEach(function (k) { var n = Number(b[k].n) || 0; if (cfg.seen && cfg.seen[k] && b[k].k && cfg.seen[k] === b[k].k) n = 0; t += n; });
+        if (self.navigator && self.navigator.setAppBadge) return t ? self.navigator.setAppBadge(t) : self.navigator.clearAppBadge();
+      });
+  }).catch(function () {});
+}
+self.addEventListener('periodicsync', function (e) { if (e.tag === 'badge') e.waitUntil(badgeUpdate()); });
+self.addEventListener('message', function (e) { if (e.data === 'badge') e.waitUntil(badgeUpdate()); });

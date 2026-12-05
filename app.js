@@ -101,6 +101,7 @@
   function logout(expired) {
     state.token = ''; state.user = null; state.menu = null;
     del('token'); del('user'); del('menu'); del('home');
+    try { if (window.caches) caches.delete('amjad-badge'); if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (e) {}
     try { Object.keys(LS).forEach(function (k) { if (/^amjad_(form_|view_)/.test(k) || (!expired && /^amjad_(draft_|vis_)/.test(k))) LS.removeItem(k); }); } catch (e) {}
     if (expired) toast('انتهت الجلسة، سجّل الدخول من جديد');
     location.hash = '#/login'; route();
@@ -453,16 +454,30 @@
         .map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === m ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>';
   }
   function tile(href, icon, title, sub, cls, id) {
-    return '<a class="tile ' + (cls || '') + '"' + (id ? ' id="' + id + '"' : '') + ' href="' + href + '"><span class="ti">' + ic(icon) + '</span>' +
+    var hsh = 0; for (var i = 0; i < href.length; i++) hsh = (hsh * 31 + href.charCodeAt(i)) >>> 0;
+    return '<a class="tile ' + (cls || '') + '" data-c="' + (hsh % 6 + 1) + '"' + (id ? ' id="' + id + '"' : '') + ' href="' + href + '"><span class="ti">' + ic(icon) + '</span>' +
       '<span class="tx"><b>' + title + '</b><small>' + (sub || '') + '</small></span><span class="chev">' + ic('chev') + '</span></a>';
   }
 
   function viewHome() {
     var u = state.user || {}, m = menu();
     var mgr = m.subs || /admin|director|supervisor/.test((u.roles || []).join(','));
-    var html = '<div class="card userline"><div class="who"><span class="avatar">' + esc(String(u.name || u.email || '?').trim().charAt(0)) + '</span><div><b>' + esc(u.name || u.email) + '</b>' +
-      '<div class="muted" dir="ltr">' + esc(u.email) + '</div></div></div>' +
-      '<div class="uacts"><span class="role">' + esc(u.roleLabel || '') + '</span> <button id="out" class="btn small ghost" title="خروج">' + ic('logout') + ' خروج</button></div></div>';
+    var now = new Date(), hr = now.getHours(), dg = '', dh = '';
+    try { dg = now.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' }); dh = now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) {}
+    var isT = /teacher/.test((u.roles || []).join(','));
+    var html = '<div class="hero"><div class="row"><span class="avatar">' + esc(String(u.name || u.email || '?').trim().charAt(0)) + '</span><div style="min-width:0">' +
+      '<div class="hi">' + (hr < 12 ? 'صباح الخير' : 'مساء الخير') + ' 👋</div><div class="nm">' + esc(u.name || u.email) + '</div></div>' +
+      '<button id="out" class="out" title="خروج">' + ic('logout') + ' خروج</button></div>' +
+      '<div class="meta">' + (u.roleLabel ? '<span>' + esc(u.roleLabel) + '</span>' : '') + (dg ? '<span>📅 ' + esc(dg) + '</span>' : '') + (dh ? '<span>🌙 ' + esc(dh) + '</span>' : '') + '</div></div>';
+    var Q = [];
+    if (isT) Q.push(['#/mytasks', 'clip', 'مهامي اليوم', 'c2']);
+    if (m.forms.some(function (f) { return f.key === 'absence'; })) Q.push(['#/form/absence', 'userx', 'رصد الغياب', 'c5']);
+    if (mgr) Q.push(['#/asg', 'clip', 'مهام المعلمين', 'c1'], ['#/duty', 'shield', 'المناوبة', 'c3'], ['#/subs', 'repeat', 'الانتظار', 'c4']);
+    if (isT) Q.push(['#/tamkeen', 'award', 'تمكين', 'c6'], ['#/myleave', 'cal', 'استئذان', 'c3']);
+    if (mgr) Q.push(['#/report', 'chart', 'التقارير', 'c6']);
+    Q = Q.slice(0, 4);
+    if (Q.length >= 3) html += '<div class="quick">' + Q.map(function (q) { return '<a href="' + q[0] + '"><span class="qi ' + q[3] + '">' + ic(q[1]) + '</span>' + q[2] + '</a>'; }).join('') + '</div>';
+    html += badgeCard();
     html += '<div id="alerts"></div><div id="myleave"></div><div id="mytmk"></div><div id="mysubs"></div><div id="kpis"></div>';
     if (m.forms.length) {
       var FIC = { absence: 'userx', behavior: 'flag', violation: 'alert' };
@@ -498,6 +513,7 @@
     if (outbox().length) html += '<h2 class="sec">' + ic('upload') + ' بانتظار الإرسال</h2><div class="grid">' + tile('#/outbox', 'upload', outbox().length + ' إدخال محفوظ في الجهاز', '', 'alert') + '</div>';
     h(html);
     document.getElementById('out').onclick = function () { if (confirm('تسجيل الخروج من هذا الجهاز؟')) logout(); };
+    bindBadgeCard();
     var wm = document.getElementById('wamode'); if (wm) wm.onchange = function () { set('wa_mode', wm.value); viewHome(); toast('✓ حُفظت طريقة فتح واتساب على هذا الجهاز'); };
     var cached = get('home', null); if (cached) renderKpis(cached);
     refreshHome();
@@ -541,7 +557,42 @@
     var box = document.getElementById('alerts');
     if (box) box.innerHTML = total ? '<div class="card alerts"><b>' + ic('bell') + ' يحتاج متابعتك (' + total + ')</b>' + items.join('') + '</div>' : '';
     try { if (navigator.setAppBadge) { total ? navigator.setAppBadge(total) : navigator.clearAppBadge(); } } catch (e) {}
+    badgeCfg();
     try { document.title = (total ? '(' + total + ') ' : '') + document.title.replace(/^\(\d+\) /, ''); } catch (e) {}
+  }
+  // الرقم على أيقونة التطبيق خارجياً: يحدّثه عامل الخدمة كل ساعة تقريباً حتى والتطبيق مغلق (أندرويد/كمبيوتر)، وعند الفتح في الآيفون
+  function badgeCfg() {
+    try {
+      if (!window.caches || !state.token) return;
+      var seen = {}; Object.keys(SEEN).forEach(function (k) { seen[k] = get('seen_' + k, ''); });
+      caches.open('amjad-badge').then(function (c) { return c.put('cfg', new Response(JSON.stringify({ api: API, token: state.token, seen: seen }), { headers: { 'Content-Type': 'application/json' } })); }).catch(function () {});
+      badgeSync();
+    } catch (e) {}
+  }
+  function badgeSync() {
+    try {
+      if (!('serviceWorker' in navigator)) return;
+      navigator.serviceWorker.ready.then(function (reg) {
+        if (!reg.periodicSync || !navigator.permissions) return;
+        return navigator.permissions.query({ name: 'periodic-background-sync' }).then(function (p) {
+          if (p.state === 'granted') return reg.periodicSync.register('badge', { minInterval: 60 * 60 * 1000 });
+        });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function badgeCard() {
+    var can = 'Notification' in window && Notification.permission === 'default' && (navigator.setAppBadge || /iPhone|iPad/.test(navigator.userAgent));
+    return can ? '<div class="card badgecard" id="bdgc"><span>🔴 <b>أظهر عدد الإشعارات على أيقونة التطبيق</b><br><small class="muted">يظهر الرقم الأحمر على أيقونة «الأمجاد» في شاشة الجوال الرئيسية.</small></span><button class="btn small" id="bdgon">تفعيل</button></div>' : '';
+  }
+  function bindBadgeCard() {
+    var b = document.getElementById('bdgon'); if (!b) return;
+    b.onclick = function () {
+      Notification.requestPermission().then(function (p) {
+        var c = document.getElementById('bdgc'); if (c) c.remove();
+        if (p === 'granted') { toast('✓ سيظهر عدد الإشعارات على أيقونة التطبيق'); refreshHome(); badgeSync(); }
+        else toast('لم يُسمح بالإشعارات. يمكنك تفعيلها لاحقاً من إعدادات الجوال للتطبيق.', 6000);
+      });
+    };
   }
   function formHint(k) { return { absence: 'الغائبون والمتأخرون والمستأذنون', behavior: 'مشكلة سلوكية أو سلوك متميز', violation: 'مساءلة إدارية تُرسل مباشرة لبريد المعلم' }[k] || ''; }
   function renderKpis(home) {
@@ -1703,7 +1754,7 @@
       var asgAll = A ? (A.list || []).concat(A.late || []) : [];
       if (A) (A.list || []).forEach(function (x) {
         items.push({ t: x.time ? mins(x.time) : 9997, time: x.time || (x.wp || x.type === 'تسليم' ? 'قبل نهاية اليوم' : '—'), icon: ASGI[x.type] || '📌', kind: x.wp ? 'الخطة الأسبوعية' : 'تكليف', cls: x.done ? 'ok' : 'warn',
-          title: x.title, sub: [x.type !== x.title && !x.wp ? x.type : '', x.place, x.det].filter(Boolean).join(' – '), act: asgAct(x), aid: x.id });
+          title: x.title, sub: x.wp && x.drive ? (x.drive.miss.length ? 'حسب ملفات Drive (Week ' + x.drive.week + ') لم تكتمل: ' + x.drive.miss.join('، ') : 'حسب ملفات Drive (Week ' + x.drive.week + '): خطتك مكتملة ✓') : [x.type !== x.title && !x.wp ? x.type : '', x.place, x.det].filter(Boolean).join(' – '), act: asgAct(x), aid: x.id });
       });
       items.sort(function (a, c) { return a.t - c.t; });
       var evt = T && T.tasks ? T.tasks.filter(function (x) { return x.k === 'evt'; }) : [];
@@ -1783,6 +1834,7 @@
         '<div style="margin:8px 0"><span class="chip ok">✓ سلّم ' + wp.done.length + ' من ' + tot + '</span> ' + (wp.miss.length ? '<span class="chip ' + (wp.past ? 'bad' : 'warn') + '">لم يسلّم ' + wp.miss.length + '</span>' : '') + '</div>' +
         (wp.miss.length ? '<div><b>لم يسلّم:</b> (اضغط الاسم لإرسال تذكير واتساب)</div>' + waLinks(wp.miss, 'السلام عليكم، نذكّركم بتسليم الخطة الأسبوعية (الموعد ' + tmkD(wp.date) + ' ' + wp.time + ') ورفع رابطها في «مهامي اليوم» بالتطبيق: https://noussayermajri-cpu.github.io/amjad/#/mytasks') + '<button class="btn small" data-nudge="' + esc(wp.id) + '" style="margin-top:6px">📧 تذكير بالبريد لمن لم يسلّم</button>' : '') +
         (wp.done.length ? '<details style="margin-top:6px"><summary>من سلّم (' + wp.done.length + ')</summary><ul>' + doneList(wp.done) + '</ul></details>' : '') + '</div>';
+      html += '<div id="wpd" class="card"><div class="loading" style="padding:10px">📂 جارٍ فحص ملفات Weekly Plan في Drive…</div></div>';
       html += '<h2 class="sec">➕ تكليف جديد</h2><div class="card">' +
         '<label>النوع <select id="aty">' + j.types.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
         '<label>المهمة <input id="ati" placeholder="مثال: اجتماع معلمي المرحلة المتوسطة"></label>' +
@@ -1808,6 +1860,25 @@
         html = '<div class="card" style="border-inline-start:4px solid #8DB56B"><b>✓ حُفظ التكليف ' + esc(JM.id) + '</b>' + (JM.mailed ? ' <small>وأُرسل ' + JM.mailed + ' بريد</small>' : '') +
           '<div class="muted" style="font-size:13px">لإرساله واتساب اضغط اسم كل معلم:</div>' + waLinks(JM.who, taskMsg(JM)) + '</div>' + html; }
       b.innerHTML = html;
+      var loadDrive = function (refresh) {
+        var box = $('wpd'); if (!box) return;
+        if (refresh) box.innerHTML = '<div class="loading" style="padding:10px">📂 جارٍ فحص ملفات Weekly Plan في Drive…</div>';
+        api('wpDrive', { refresh: refresh ? 1 : '' }, 180000).then(function (d) {
+          var late = d.teachers.filter(function (x) { return x.miss.length; }), ok = d.teachers.filter(function (x) { return !x.miss.length; });
+          var dph = d.phones || PH;
+          box.innerHTML = '<b>📂 حسب ملفات Drive – Week ' + d.week + (d.range ? ' <small class="muted">(' + esc(d.range) + ')</small>' : '') + '</b>' +
+            '<div class="muted" style="font-size:13px">موعد التسليم الثلاثاء ' + tmkD(d.deadline) + ' – 12:30 · آخر فحص ' + esc(String(d.at).slice(11)) + ' <a target="_blank" rel="noopener" href="' + safeUrl(d.folder) + '">فتح المجلد</a></div>' +
+            '<div style="margin:8px 0"><span class="chip ok">✓ أكمل ' + ok.length + '</span> <span class="chip ' + (late.length ? 'bad' : 'ok') + '">لم يُكمل ' + late.length + '</span> <button class="btn small ghost" id="wpdr">↻ فحص الآن</button></div>' +
+            late.map(function (x) {
+              var ph = dph[x.t], msg = 'الأستاذ ' + x.t + '، السلام عليكم. نذكّركم بإكمال الخطة الأسبوعية (Week ' + d.week + ') في مجلد Weekly Plan قبل الثلاثاء 12:30. الناقص: ' + x.miss.join('، ');
+              return '<div style="border-top:1px solid var(--line);padding:6px 0"><b>' + esc(x.t) + '</b> ' + (ph ? '<a class="chip ok" target="_blank" rel="noopener" href="https://wa.me/' + ph + '?text=' + encodeURIComponent(msg) + '">💬 تذكير</a>' : '') +
+                '<div class="muted" style="font-size:13px">' + esc(x.miss.join('، ')) + '</div></div>';
+            }).join('') +
+            (ok.length ? '<details style="margin-top:6px"><summary>أكملوا (' + ok.length + ')</summary>' + esc(ok.map(function (x) { return x.t; }).join('، ')) + '</details>' : '');
+          var r = $('wpdr'); if (r) r.onclick = function () { loadDrive(true); };
+        }).catch(function (e) { box.innerHTML = '<div class="err">تعذّر فحص Drive: ' + esc(e.message) + '</div>'; });
+      };
+      loadDrive(false);
       var shift = function (k) { var d = new Date(asgWeek + 'T12:00:00'); d.setDate(d.getDate() + k); asgWeek = myIso(d); viewAsg(); };
       $('wpp').onclick = function () { shift(-7); }; $('wpn').onclick = function () { shift(7); };
       b.querySelectorAll('[name=awho]').forEach(function (r) { r.onchange = function () { $('apick').style.display = r.value === 'pick' && r.checked ? '' : 'none'; }; });
