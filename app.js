@@ -368,6 +368,28 @@
     document.getElementById('sgo').onclick = plan;
     load();
   }
+  // ---------- مرآة المعلم: الفصول التي لم يرصد غيابها ----------
+  function recWarn(j) {
+    var part = function (o, lbl) {
+      if (!o || !o.items || !o.items.length) return '';
+      return '<div style="margin-top:6px"><b>' + lbl + ' (' + esc(o.day) + ' ' + esc(String(o.txt || '').split('/').reverse().join('/')) + '):</b>' + o.items.map(function (x) {
+        return '<div style="margin-top:4px">الحصة ' + x.p + ' – فصل <b>' + esc(x.c) + '</b> (' + esc(x.s) + ')' + (x.sub ? ' – انتظار بدل أ. ' + esc(x.sub) : '') +
+          ' <button class="btn small" data-recabs="' + esc(JSON.stringify({ c: x.c, p: x.p, t: x.sub || '' })) + '">📝 رصد غياب ' + esc(x.c) + '</button></div>';
+      }).join('') + '</div>';
+    };
+    var h1 = part(j.today, 'اليوم') + part(j.prev, 'آخر يوم دراسي');
+    return h1 ? '<div class="card" style="border-inline-start:4px solid #d9534f"><b>⚠️ فصول لم ترصد غيابها</b>' + h1 +
+      '<div class="muted" style="font-size:13px;margin-top:4px">ارصد الغياب لكل حصة، حتى لو كان الجميع حاضرين. تختفي الحصة من هنا بعد رصدها.</div></div>' : '';
+  }
+  function bindRecWarn(box) {
+    box.querySelectorAll('[data-recabs]').forEach(function (b) {
+      b.onclick = function () { set('preset_absence', JSON.parse(b.dataset.recabs)); location.hash = '#/form/absence'; };
+    });
+  }
+  function loadMyRec() {
+    var box = document.getElementById('myrec'); if (!box || !state.token || !/teacher/.test(((state.user || {}).roles || []).join(','))) return;
+    api('recMine', {}, 60000).then(function (j) { box.innerHTML = recWarn(j); bindRecWarn(box); }).catch(function () {});
+  }
   function loadMySubs() {
     var box = document.getElementById('mysubs'); if (!box || !state.token) return;
     api('subMine').then(function (j) {
@@ -478,7 +500,7 @@
     Q = Q.slice(0, 4);
     if (Q.length >= 3) html += '<div class="quick">' + Q.map(function (q) { return '<a href="' + q[0] + '"><span class="qi ' + q[3] + '">' + ic(q[1]) + '</span>' + q[2] + '</a>'; }).join('') + '</div>';
     html += badgeCard();
-    html += '<div id="alerts"></div><div id="myleave"></div><div id="mytmk"></div><div id="mysubs"></div><div id="kpis"></div>';
+    html += '<div id="alerts"></div><div id="myrec"></div><div id="myleave"></div><div id="mytmk"></div><div id="mysubs"></div><div id="kpis"></div>';
     if (m.forms.length) {
       var FIC = { absence: 'userx', behavior: 'flag', violation: 'alert' };
       html += '<h2 class="sec">' + ic('upload') + ' الإدخال</h2><div class="grid">' + m.forms.map(function (f) {
@@ -519,6 +541,7 @@
     var cached = get('home', null); if (cached) renderKpis(cached);
     refreshHome();
     loadMySubs();
+    loadMyRec();
     loadMyLeave();
     loadMyTmk();
   }
@@ -632,8 +655,8 @@
           var tch = (def.pages[0].items || []).filter(function (it) { return it.choices && /اسم المعلم/.test(String(it.title)) && isEmpty(F.answers[it.id]); })[0];
           if (!tch && ch.nav && ch.nav.type === 'GO_TO_PAGE' && typeof ch.nav.page === 'number') { F.history = [0]; F.page = ch.nav.page; }
           var pg = def.pages[ch.nav && ch.nav.page] || {}, note = (pg.items || []).filter(function (it) { return it.type === 'paragraph' && /ملاحظ/.test(String(it.title)); })[0];
-          if (note) F.answers[note.id] = 'حصة انتظار (الحصة ' + pre.p + ') بدلاً من أ. ' + pre.t;
-          toast('حصة انتظار: رصد غياب ' + pre.c + ' بدلاً من أ. ' + pre.t, 4000);
+          if (note && pre.t) F.answers[note.id] = 'حصة انتظار (الحصة ' + pre.p + ') بدلاً من أ. ' + pre.t;
+          toast(pre.t ? 'حصة انتظار: رصد غياب ' + pre.c + ' بدلاً من أ. ' + pre.t : 'رصد غياب ' + pre.c + (pre.p ? ' – الحصة ' + pre.p : ''), 4000);
         }
       }
       renderPage();
@@ -1719,7 +1742,8 @@
       return j;
     }).catch(function () { return null; });
     var pAsg = api('asgMine', { date: date }).catch(function () { return null; });
-    Promise.all([pLv, pSub, pTmk, pAsg]).then(function (R) {
+    var pRec = isToday && /teacher/.test(((state.user || {}).roles || []).join(',')) ? api('recMine', {}, 60000).catch(function () { return null; }) : Promise.resolve(null);
+    Promise.all([pLv, pSub, pTmk, pAsg, pRec]).then(function (R) {
       if (myTasksDate !== date) return;
       var L = R[0] || {}, S = R[1] || {}, T = R[2], items = [], bell = {};
       (L.bell || []).forEach(function (x) { bell[x.p] = x; });
@@ -1745,8 +1769,11 @@
           act: '<button class="btn small" data-subabs="' + esc(JSON.stringify({ c: r.c, p: r.p, t: r.t })) + '">📝 رصد غياب ' + esc(r.c) + '</button>' });
       });
       // الحصص
+      var RC = R[4], miss = {}; if (RC && RC.today) RC.today.items.forEach(function (y) { miss[y.p + '|' + y.c] = 1; });
       pv.periods.forEach(function (x) {
-        items.push({ t: mins(x.time), time: x.time, icon: '📘', kind: 'حصة', cls: '', title: 'الحصة ' + x.p + ' – ' + x.c, sub: x.s });
+        var mc = String(x.c).split(/\s*\/\s*/).filter(function (c) { return miss[x.p + '|' + c.trim()]; });
+        items.push({ t: mins(x.time), time: x.time, icon: '📘', kind: 'حصة', cls: mc.length ? 'bad' : '', title: 'الحصة ' + x.p + ' – ' + x.c, sub: x.s + (mc.length ? ' – ✗ لم ترصد الغياب' : ''),
+          act: mc.map(function (c) { return '<button class="btn small" data-recabs="' + esc(JSON.stringify({ c: c.trim(), p: x.p, t: '' })) + '">📝 رصد غياب ' + esc(c.trim()) + '</button>'; }).join(' ') });
       });
       // تمكين
       var tmk = T && T.tasks ? T.tasks.filter(function (x) { return x.date === date && x.k !== 'evt'; }) : [];
@@ -1777,6 +1804,7 @@
         '<span class="chip ok">⭐ ' + cnt('تمكين') + ' تمكين</span>' +
         '<span class="chip">📌 ' + (cnt('تكليف') + cnt('الخطة الأسبوعية')) + ' تكليفات</span></div>';
       if (A && A.late && A.late.length) html += '<div class="warnbox"><b>⚠️ مهام انتهى موعدها ولم تُسجَّل:</b>' + A.late.map(function (x) { return '<div style="margin-top:4px">' + (ASGI[x.type] || '📌') + ' ' + esc(x.title) + ' <small>(' + tmkD(x.date) + ')</small> ' + asgAct(x) + '</div>'; }).join('') + '</div>';
+      if (R[4]) html += recWarn(R[4]);
       if (leave.length) html += leave.map(function (x) { return '<div class="warnbox">🚪 لديك استئذان ' + esc(x.st) + ': ' + esc(x.kind === 'بدون عودة' ? 'خروج بدون عودة ' + x.from : 'من ' + x.from + ' إلى ' + x.to) + '</div>'; }).join('');
       if (!isToday) html += '<div class="muted" style="font-size:13px;margin-bottom:6px">حصص الانتظار تُوزَّع صباح اليوم نفسه، فتظهر هنا في يومها.</div>';
       if (!items.length) html += '<div class="infoline">لا توجد مهام مسجلة لك في هذا اليوم.</div>';
@@ -1792,6 +1820,7 @@
       html += '<div class="muted" style="font-size:13px;margin-top:6px">الحصص من جدول المعلمين، والمناوبة والإشراف من جدول المناوبة، والانتظار من توزيع الوكالة، وتمكين من روزنامة البرنامج.</div>';
       b.innerHTML = html;
       b.querySelectorAll('[data-subabs]').forEach(function (x) { x.onclick = function () { set('preset_absence', JSON.parse(x.dataset.subabs)); location.hash = '#/form/absence'; }; });
+      bindRecWarn(b);
       b.querySelectorAll('[data-asg]').forEach(function (btn) {
         btn.onclick = function () {
           var x = asgAll.filter(function (y) { return y.id === btn.dataset.asg; })[0]; if (!x) return;
