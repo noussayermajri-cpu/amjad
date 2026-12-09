@@ -1169,6 +1169,8 @@
       '@media print{body.printdoc>*:not(.docov){display:none!important}body.printdoc .docov{position:static;overflow:visible;background:#fff}body.printdoc .docbar{display:none!important}body.printdoc .mdoc{margin:0;max-width:none;padding:0}body.printdoc .mdoc{font-size:12.5px;line-height:1.45}body.printdoc .mdoc .mt td{padding:3px 6px}body.printdoc .mdoc .sec{margin:7px 0 3px;padding:2px 8px}body.printdoc .mdoc .box{padding:5px 8px;min-height:0}body.printdoc .mdoc h2{margin:6px 0 3px;font-size:19px}body.printdoc .mdoc .mh img{height:52px}body.printdoc .mdoc .sig small{margin-top:10px}@page{size:A4;margin:12mm}}';
     document.head.appendChild(st);
   }
+  // المشرف التعليمي يظهر في المساءلة فقط إذا كانت المخالفة أكاديمية (البنود 1/4 – 13/4)
+  function violAcad(v) { return /^\s*([1-9]|1[0-3])\/4(?!\d)/.test(String(v || '')); }
   function violDocHtml(sec, row) {
     var g = function (re) { return colVal(sec, row, re).trim(); };
     var no = g(/^رقم$/), tch = g(/^المعلم$/), sub = g(/^المادة$/), dt = g(/تاريخ المخالفة/), by = g(/الراصد/), vio = g(/^المخالفة$/),
@@ -1194,7 +1196,7 @@
       '<tr><td class="k">القرار</td><td colspan="3"><b>' + (dec ? esc(dec) : '&nbsp;') + '</b></td></tr>' +
       '<tr><td class="k">ملاحظات</td><td colspan="3">' + (note ? esc(note) : '&nbsp;') + '</td></tr>' +
       '<tr>' + td('تاريخ القرار', decD || (dec ? today : '')) + '<td class="k">الحالة</td><td>' + esc(clean(g(/^الحالة$/))) + '</td></tr></table>' +
-      '<div class="sig"><div><b>وكيل شؤون المعلمين</b>نصير الماجري<small>التوقيع: <span data-sig="admin" data-dots="................">................</span></small></div><div><b>المشرف التعليمي</b>محمد صابر رمضان<small>التوقيع: <span data-sig="sup" data-dots="................">................</span></small></div><div><b>مدير المدرسة</b>سعد سعود العتيبي<small>التوقيع: <span data-sig="dir" data-dots="................">................</span></small></div></div>' +
+      '<div class="sig"' + (violAcad(vio) ? '' : ' style="grid-template-columns:repeat(2,1fr)"') + '><div><b>وكيل شؤون المعلمين</b>نصير الماجري<small>التوقيع: <span data-sig="admin" data-dots="................">................</span></small></div>' + (violAcad(vio) ? '<div><b>المشرف التعليمي</b>محمد صابر رمضان<small>التوقيع: <span data-sig="sup" data-dots="................">................</span></small></div>' : '') + '<div><b>مدير المدرسة</b>سعد سعود العتيبي<small>التوقيع: <span data-sig="dir" data-dots="................">................</span></small></div></div>' +
       '<div class="box" style="margin-top:12px"><b>العلم بالجزاء (المادة 72 من نظام العمل):</b> أقرّ أنا الموقع أدناه بعلمي بالقرار المتخذ بحقي.\nاسم المعلم: ' + esc(tch) + '          التوقيع: <span data-sig="t" data-dots="........................">........................</span></div>' +
       '<div class="ft">سري – يُحفظ أصل هذا النموذج في الملف الخاص بالمعلم</div></div>';
   }
