@@ -639,7 +639,9 @@
       var draft = get('draft_' + key, null), pre = get('preset_' + key, null); del('preset_' + key);
       F = { key: key, def: def, page: 0, history: [], answers: {}, filters: {}, offline: offline };
       if (pre && pre.c) draft = null; // رصد حصة انتظار: نموذج جديد للفصل المحدد
-      if (draft && draft.answers && confirm('لديك إدخال غير مكتمل لهذا النموذج. هل تريد إكماله؟')) { F.answers = draft.answers; F.page = draft.page || 0; F.history = draft.history || []; }
+      var isEdit = get('edit_' + key, 0); del('edit_' + key);
+      if (isEdit && draft && draft.answers) toast('✏️ عدّل الرصد ثم اضغط إرسال، فيحلّ محل الرصد السابق لنفس الفصل في هذه الحصة', 6000);
+      if (draft && draft.answers && (isEdit || confirm('لديك إدخال غير مكتمل لهذا النموذج. هل تريد إكماله؟'))) { F.answers = draft.answers; F.page = draft.page || 0; F.history = draft.history || []; }
       else del('draft_' + key);
       Object.keys(def.locked || {}).forEach(function (id) { F.answers[id] = def.locked[id]; });
       if (pre && pre.fill) def.pages.forEach(function (pg) { (pg.items || []).forEach(function (it) { Object.keys(pre.fill).forEach(function (k) {
@@ -1095,13 +1097,18 @@
     var key = F.key;
     if (ok) {
       var vm = '';
-      if (j && key === 'violation') vm = j.viol && j.queued ? '<p style="color:var(--ok);font-weight:700">🕐 صدرت المساءلة رقم ' + esc(j.viol) + '، وستُرسل لبريد المعلم آخر اليوم الدراسي الساعة 1:15 ظهراً</p>'
+      if (j && key === 'violation') vm = j.viol && j.queued ? '<p style="color:var(--ok);font-weight:700">🕐 صدرت المساءلة رقم ' + esc(j.viol) + '، وستُرسل لبريد المعلم ' + (j.at === '15' ? 'خلال 15 دقيقة' : 'آخر اليوم الدراسي الساعة 1:15 ظهراً') + '</p><p><a class="btn small ghost" href="#/violq">✏️ تعديلها قبل الإرسال</a></p>'
         : j.viol && j.to ? '<p style="color:var(--ok);font-weight:700">📧 أُرسلت المساءلة رقم ' + esc(j.viol) + ' إلى بريد المعلم (' + esc(j.to) + ')</p>'
         : j.viol ? '<p style="color:#a8322a;font-weight:700">صدرت المساءلة رقم ' + esc(j.viol) + ' ولم تُرسل: ' + esc(j.mailErr || '') + '</p>'
         : j.duplicate ? '' : '<p class="muted">ستظهر المساءلة في «رصد المخالفات» خلال دقيقة، ويمكنك إرسالها من «نماذج المساءلات».</p>';
+      if (j && key === 'absence') vm = (j.edited ? '<p style="color:var(--ok);font-weight:700">✏️ عُدّل رصد هذا الفصل في هذه الحصة (حلّ محل الرصد السابق).</p>' : '') +
+        '<p class="muted" style="font-size:13px">أخطأت في الرصد؟ يمكنك تعديله في نفس الحصة ولنفس الفصل.</p>';
+      var lastAns = F && F.key === key ? JSON.parse(JSON.stringify(F.answers || {})) : null;
       h('<div class="okbox"><div class="big">✓</div><h1 style="color:var(--ok)">تم الحفظ بنجاح</h1><p>تم تسجيل الإدخال في ملف المدرسة.<br><b>' + esc(fmtTime(savedAt)) + '</b></p>' + vm + '</div>' +
-        '<div class="actions"><a class="btn" href="#/form/' + key + '" id="again">إدخال جديد</a><a class="btn ghost" href="#/home">الرئيسية</a></div>');
+        '<div class="actions">' + (key === 'absence' && lastAns ? '<button class="btn" id="absed">✏️ تعديل هذا الرصد</button>' : '') + '<a class="btn' + (key === 'absence' ? ' ghost' : '') + '" href="#/form/' + key + '" id="again">إدخال جديد</a><a class="btn ghost" href="#/home">الرئيسية</a></div>');
       document.getElementById('again').onclick = function (e) { e.preventDefault(); viewForm(key); };
+      var ab = document.getElementById('absed');
+      if (ab) ab.onclick = function () { set('draft_' + key, { answers: lastAns, page: 0, history: [] }); set('edit_' + key, 1); viewForm(key); };
     } else {
       h('<div class="warnbox"><div style="font-size:40px">📤</div><h1 style="color:#8a5300">لم يصل بعد</h1><p>تعذر الاتصال بالخادم. <b>الإدخال محفوظ في هذا الجهاز</b> وسيُرسل تلقائياً عند عودة الإنترنت، أو اضغط «إعادة المحاولة».</p></div>' +
         '<div class="actions"><button class="btn" id="retry">إعادة المحاولة</button><a class="btn ghost" href="#/home">الرئيسية</a></div>');
@@ -1187,8 +1194,8 @@
       '<tr><td class="k">القرار</td><td colspan="3"><b>' + (dec ? esc(dec) : '&nbsp;') + '</b></td></tr>' +
       '<tr><td class="k">ملاحظات</td><td colspan="3">' + (note ? esc(note) : '&nbsp;') + '</td></tr>' +
       '<tr>' + td('تاريخ القرار', decD || (dec ? today : '')) + '<td class="k">الحالة</td><td>' + esc(clean(g(/^الحالة$/))) + '</td></tr></table>' +
-      '<div class="sig"><div><b>وكيل شؤون المعلمين</b>نصير الماجري<small>التوقيع: ................</small></div><div><b>المشرف التعليمي</b>محمد صابر رمضان<small>التوقيع: ................</small></div><div><b>مدير المدرسة</b>سعد سعود العتيبي<small>التوقيع: ................</small></div></div>' +
-      '<div class="box" style="margin-top:12px"><b>العلم بالجزاء (المادة 72 من نظام العمل):</b> أقرّ أنا الموقع أدناه بعلمي بالقرار المتخذ بحقي.\nاسم المعلم: ' + esc(tch) + '          التوقيع: ........................</div>' +
+      '<div class="sig"><div><b>وكيل شؤون المعلمين</b>نصير الماجري<small>التوقيع: <span data-sig="admin" data-dots="................">................</span></small></div><div><b>المشرف التعليمي</b>محمد صابر رمضان<small>التوقيع: <span data-sig="sup" data-dots="................">................</span></small></div><div><b>مدير المدرسة</b>سعد سعود العتيبي<small>التوقيع: <span data-sig="dir" data-dots="................">................</span></small></div></div>' +
+      '<div class="box" style="margin-top:12px"><b>العلم بالجزاء (المادة 72 من نظام العمل):</b> أقرّ أنا الموقع أدناه بعلمي بالقرار المتخذ بحقي.\nاسم المعلم: ' + esc(tch) + '          التوقيع: <span data-sig="t" data-dots="........................">........................</span></div>' +
       '<div class="ft">سري – يُحفظ أصل هذا النموذج في الملف الخاص بالمعلم</div></div>';
   }
   function openViolDoc(sec, row) {
@@ -1196,11 +1203,18 @@
     var no = colVal(sec, row, /^رقم$/).trim(), tch = colVal(sec, row, /^المعلم$/).trim();
     var fname = ('مساءلة ' + no + ' - ' + tch).replace(/[\\/:*?"<>|]/g, '-') + '.pdf';
     var ov = document.createElement('div'); ov.className = 'docov';
-    ov.innerHTML = '<div class="docbar"><button class="btn small" id="dpr">🖨️ طباعة</button><button class="btn small green" id="dsh">📤 إرسال PDF</button><button class="btn small ghost" id="dml">📧 للمعلم بالبريد</button><button class="btn small ghost" id="ddl">⬇ حفظ PDF</button><button class="btn small ghost" id="dcl">✕ إغلاق</button></div>' + violDocHtml(sec, row);
+    ov.innerHTML = '<div class="docbar"><button class="btn small" id="dpr">🖨️ طباعة</button><button class="btn small green" id="dsh">📤 إرسال PDF</button><button class="btn small ghost" id="dml">📧 للمعلم بالبريد</button><button class="btn small ghost" id="ddl">⬇ حفظ PDF</button><button class="btn small ghost" id="dsg">✍️ التوقيعات</button><button class="btn small ghost" id="dcl">✕ إغلاق</button></div>' + violDocHtml(sec, row);
     document.body.appendChild(ov); document.body.classList.add('printdoc');
     var close = function () { ov.remove(); document.body.classList.remove('printdoc'); };
     document.getElementById('dcl').onclick = close;
     document.getElementById('dpr').onclick = function () { window.print(); };
+    var fillSig = function () {
+      api('sigList', { doc: 'viol', id: no }).then(function (j) {
+        Object.keys(j.roles).forEach(function (k) { var x = j.roles[k], el = ov.querySelector('[data-sig="' + k + '"]'); if (el) el.innerHTML = x.img ? '<img src="' + x.img + '" style="height:44px;max-width:160px;vertical-align:middle">' : el.getAttribute('data-dots'); });
+      }).catch(function () {});
+    };
+    fillSig();
+    document.getElementById('dsg').onclick = function () { ready = null; sigManager('viol', no, { admin: 'نصير الماجري', sup: 'محمد صابر رمضان', dir: 'سعد سعود العتيبي', t: tch }, function () { ready = null; fillSig(); }); };
     // ملف PDF يُنشأ في خادم المدرسة (Google) فيظهر الخط العربي سليماً، وتُحفظ نسخة سرية في درايف
     var make = function (btn) {
       var t = btn.textContent; btn.disabled = true; btn.textContent = '⏳ جارٍ إنشاء PDF…';
@@ -1321,7 +1335,7 @@
       toast(viol ? '⏳ جارٍ رصد المخالفة وإرسال المساءلة… (حتى 30 ثانية)' : '⏳ جارٍ الحفظ…', viol ? 30000 : 3000);
       api('dutyMark', { id: s.id, status: st, note: note, viol: !!viol, late: late || '' }, viol ? 120000 : 45000).then(function (r) {
         if (viol) {
-          if (r.viol && r.queued) toast('✓ صدرت المساءلة رقم ' + r.viol + ' · تُرسل للمعلم الساعة 1:15 ظهراً', 7000);
+          if (r.viol && r.queued) toast('✓ صدرت المساءلة رقم ' + r.viol + ' · تُرسل للمعلم ' + (r.at === '15' ? 'خلال 15 دقيقة' : 'الساعة 1:15 ظهراً') + ' · يمكنك تعديلها قبل ذلك من «نماذج المساءلات»', 7000);
           else if (r.viol && r.to) toast('✓ صدرت المساءلة رقم ' + r.viol + ' وأُرسلت إلى ' + r.to, 7000);
           else if (r.viol && r.already) toast('صدرت مساءلة رقم ' + r.viol + ' لهذه المناوبة من قبل', 6000);
           else if (r.viol) toast('✓ صدرت المساءلة رقم ' + r.viol + (r.mailErr ? ' · لم تُرسل: ' + r.mailErr : ''), 8000);
@@ -2262,6 +2276,93 @@
   }
 
   // ---------- خانة مستقلة: نماذج المساءلات (طباعة / PDF / بريد) ----------
+  // ---------- التوقيع الحي ----------
+  function sigPad(title, done) {
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:10px';
+    ov.innerHTML = '<div class="card" style="max-width:560px;width:100%;margin:0"><b>✍️ ' + esc(title) + '</b><div class="muted" style="font-size:13px;margin:4px 0">وقّع بإصبعك أو بالقلم داخل المربع.</div>' +
+      '<canvas id="sgc" style="width:100%;height:190px;border:2px dashed #1A9BD7;border-radius:10px;background:#fff;touch-action:none;display:block"></canvas>' +
+      '<div class="vbtns" style="margin-top:8px;gap:6px"><button class="btn small" id="sgok">✓ حفظ التوقيع</button><button class="btn small ghost" id="sgclr">مسح</button><button class="btn small ghost" id="sgx">إلغاء</button></div></div>';
+    document.body.appendChild(ov);
+    var cv = ov.querySelector('#sgc'), r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    var cx = cv.getContext('2d'); cx.scale(dpr, dpr); cx.lineWidth = 2.6; cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = '#0b2a5b';
+    var drawing = false, ink = 0, last = null;
+    var pt = function (e) { var b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+    cv.addEventListener('pointerdown', function (e) { e.preventDefault(); drawing = true; last = pt(e); try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+    cv.addEventListener('pointermove', function (e) { if (!drawing) return; e.preventDefault(); var p = pt(e); cx.beginPath(); cx.moveTo(last.x, last.y); cx.lineTo(p.x, p.y); cx.stroke(); last = p; ink++; });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (k) { cv.addEventListener(k, function () { drawing = false; }); });
+    ov.querySelector('#sgclr').onclick = function () { cx.clearRect(0, 0, cv.width, cv.height); ink = 0; };
+    ov.querySelector('#sgx').onclick = function () { ov.remove(); };
+    ov.querySelector('#sgok').onclick = function () {
+      if (ink < 5) return toast('وقّع داخل المربع أولاً');
+      var w = 420, hgt = Math.round(w * cv.height / cv.width), o = document.createElement('canvas'); o.width = w; o.height = hgt;
+      o.getContext('2d').drawImage(cv, 0, 0, w, hgt);
+      var img = o.toDataURL('image/png'); if (img.length > 47000) { o.width = 300; o.height = Math.round(300 * cv.height / cv.width); o.getContext('2d').drawImage(cv, 0, 0, o.width, o.height); img = o.toDataURL('image/png'); }
+      var b = this; b.disabled = true; b.textContent = '⏳ جارٍ الحفظ…';
+      done(img).then(function () { ov.remove(); }).catch(function (e) { b.disabled = false; b.textContent = '✓ حفظ التوقيع'; toast(e.message || 'تعذر الحفظ', 5000); });
+    };
+  }
+  function sigManager(doc, id, names, after) {
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:98;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:10px';
+    ov.innerHTML = '<div class="card" style="max-width:560px;width:100%;margin:0;max-height:90vh;overflow:auto"><b>✍️ التوقيعات</b><div id="sgl"><div class="loading">جارٍ التحميل…</div></div><button class="btn small ghost" id="sgcl" style="margin-top:8px">إغلاق</button></div>';
+    document.body.appendChild(ov);
+    ov.querySelector('#sgcl').onclick = function () { ov.remove(); };
+    var load = function () {
+      api('sigList', { doc: doc, id: id }).then(function (j) {
+        var box = ov.querySelector('#sgl');
+        box.innerHTML = Object.keys(j.roles).map(function (k) {
+          var x = j.roles[k];
+          return '<div style="border-bottom:1px solid #eee;padding:8px 0"><b>' + esc(x.label) + '</b>' + (names[k] ? ' – ' + esc(names[k]) : '') +
+            (x.img ? '<div><img src="' + x.img + '" style="height:54px;max-width:220px;background:#fff"></div><small class="muted">' + esc(x.at) + '</small> ' : '<div class="muted" style="font-size:13px">لم يوقّع بعد</div>') +
+            '<div class="vbtns" style="gap:6px;margin-top:4px"><button class="btn small" data-sg="' + k + '">' + (x.img ? '✍️ إعادة التوقيع' : '✍️ توقيع') + '</button>' + (x.img ? '<button class="btn small ghost" data-sgd="' + k + '">حذف</button>' : '') + '</div></div>';
+        }).join('');
+        box.querySelectorAll('[data-sg]').forEach(function (b) {
+          b.onclick = function () {
+            var k = b.dataset.sg, lb = j.roles[k].label + (names[k] ? ' – ' + names[k] : '');
+            sigPad('توقيع ' + lb, function (img) {
+              return api('sigSave', { doc: doc, id: id, role: k, name: names[k] || '', img: img }, 90000).then(function (r) { toast('✓ حُفظ التوقيع'); load(); if (after) after(r); });
+            });
+          };
+        });
+        box.querySelectorAll('[data-sgd]').forEach(function (b) {
+          b.onclick = function () {
+            if (!confirm('حذف هذا التوقيع؟')) return; b.disabled = true;
+            api('sigSave', { doc: doc, id: id, role: b.dataset.sgd, del: 1 }, 90000).then(function (r) { load(); if (after) after(r); }).catch(function (e) { b.disabled = false; toast(e.message, 5000); });
+          };
+        });
+      }).catch(function (e) { ov.querySelector('#sgl').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+    };
+    load();
+  }
+  function viewViolQ() {
+    var back = '<button class="back" data-go="#/viol">→ نماذج المساءلات</button>';
+    h(back + '<h1>✏️ تعديل مساءلة قبل إرسالها</h1><div class="loading">جارٍ التحميل…</div>');
+    api('violQList', {}).then(function (j) {
+      var html = back + '<h1>✏️ تعديل مساءلة قبل إرسالها</h1><div class="card muted" style="font-size:13px">هذه المساءلات صدرت ولم تُرسل للمعلم بعد. تُرسل ' + (j.soon ? 'خلال دقائق' : 'الساعة 1:15 ظهراً') + '. عدّل المخالفة أو الوصف أو التاريخ واضغط «حفظ التعديل»، فيُرسل للمعلم النص المعدّل.</div>';
+      if (!j.list.length) html += '<div class="infoline">لا توجد مساءلات بانتظار الإرسال. كل المساءلات أُرسلت ✓</div>';
+      j.list.forEach(function (x, i) {
+        var d = String(x.date || '').replace(/\//g, '-');
+        html += '<div class="card" style="border-inline-start:5px solid #d4a017"><b>رقم ' + esc(x.no) + ' · أ. ' + esc(x.t) + '</b> <small class="muted">(الراصد: ' + esc(x.by) + ')</small>' +
+          '<label class="q" style="display:block;margin-top:8px">المخالفة</label><select id="qv' + i + '" style="width:100%">' +
+          (j.choices.indexOf(x.vio) < 0 ? '<option selected>' + esc(x.vio) + '</option>' : '') +
+          j.choices.map(function (c) { return '<option' + (c === x.vio ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
+          '<label class="q" style="display:block;margin-top:8px">تاريخ المخالفة</label><input type="date" id="qd' + i + '" value="' + esc(d) + '">' +
+          '<label class="q" style="display:block;margin-top:8px">وصف الواقعة</label><textarea id="qs' + i + '" rows="3" style="width:100%">' + esc(x.desc) + '</textarea>' +
+          '<div class="vbtns" style="margin-top:8px"><button class="btn small" data-qe="' + i + '">💾 حفظ التعديل</button></div></div>';
+      });
+      h(html);
+      Array.prototype.forEach.call($app.querySelectorAll('[data-qe]'), function (b) {
+        b.onclick = function () {
+          var i = +b.dataset.qe, x = j.list[i]; b.disabled = true; b.textContent = '⏳ جارٍ الحفظ…';
+          api('violQEdit', { no: x.no, vio: document.getElementById('qv' + i).value, date: document.getElementById('qd' + i).value, desc: document.getElementById('qs' + i).value }, 60000)
+            .then(function () { toast('✓ عُدّلت المساءلة رقم ' + x.no + '، وستُرسل بالنص الجديد', 5000); b.disabled = false; b.textContent = '💾 حفظ التعديل'; })
+            .catch(function (e) { b.disabled = false; b.textContent = '💾 حفظ التعديل'; toast(e.message, 6000); });
+        };
+      });
+    }).catch(function (e) { if (e.auth) return logout(true); h(back + '<div class="err">' + esc(e.message) + '</div>'); });
+  }
   function viewViol() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
     var f = get('violFilter', 'all'), SEC = null;
@@ -2274,6 +2375,7 @@
       var tabs = [['all', 'الكل'], ['dec', 'ردّ المعلم – بانتظار القرار'], ['wait', 'بانتظار رد المعلم'], ['done', 'مغلقة']];
       var q = (document.getElementById('vq') || {}).value || '';
       var html = back + '<h1>📄 نماذج المساءلات</h1>' +
+        '<a class="btn small" href="#/violq" style="margin-bottom:8px">✏️ تعديل مساءلة قبل إرسالها</a>' +
         '<p class="help" style="margin:0 0 8px">افتح نموذج أي مساءلة لطباعته أو إرساله PDF. يظهر فيه رد المعلم وقرار الإدارة تلقائياً. لاتخاذ القرار افتح لوحة «رصد المخالفات».</p>' +
         '<div class="ptabs">' + tabs.map(function (t) { return '<button class="btn small ' + (t[0] === f ? '' : 'ghost') + '" data-f="' + t[0] + '">' + t[1] + ' (' + cnt[t[0]] + ')</button>'; }).join('') + '</div>' +
         '<div class="toolbar"><input type="search" id="vq" placeholder="🔎 ابحث باسم المعلم أو رقم المساءلة…" value="' + esc(q) + '"></div><div id="vlst">';
@@ -3041,7 +3143,7 @@
       '<label class="q">موضوع الدرس</label><input type="text" id="etopic" value="' + esc(E.topic) + '" placeholder="عنوان الدرس الذي حضرته"></div>' +
       '<div class="vscore" id="escore"></div>' +
       (fin ? '<div class="card" id="erep"><b>📄 التقرير جاهز</b><div class="vbtns"><a class="btn small" target="_blank" rel="noopener" href="' + safeUrl(v.pdf) + '">فتح التقرير PDF</a>' +
-        '<button class="btn small" id="email">📧 إرسال بالبريد للمعلم</button><a class="btn small wa" id="ewa" target="_blank" rel="noopener" href="#">📲 واتساب</a></div>' +
+        '<button class="btn small" id="email">📧 إرسال بالبريد للمعلم</button><a class="btn small wa" id="ewa" target="_blank" rel="noopener" href="#">📲 واتساب</a><button class="btn small ghost" id="esig">✍️ التوقيعات</button></div>' +
         '<p class="help" style="margin:6px 0 0">يمكنك تعديل التقييم وإعادة الاعتماد لإنشاء تقرير محدّث' + (sent ? ' (أُرسل سابقاً للمعلم)' : '') + '.</p></div>' : '');
     var lab = {}; j.scale.forEach(function (x) { lab[x[0]] = x[1]; });
     j.crit.forEach(function (g) {
@@ -3109,6 +3211,11 @@
       send(true);
     };
     if (fin) {
+      document.getElementById('esig').onclick = function () {
+        sigManager('vis', v.id, { t: v.t, by: v.by || '', admin: '' }, function (r) {
+          if (r && r.pdf) { v.pdf = r.pdf; var i = VS.data.visits.map(function (x) { return x.id; }).indexOf(v.id); if (i >= 0) VS.data.visits[i].pdf = r.pdf; var a = document.querySelector('#erep a.btn'); if (a) a.href = safeUrl(r.pdf); toast('✓ حُدّث التقرير PDF بالتوقيع'); }
+        });
+      };
       var wa = document.getElementById('ewa');
       api('visWa', { id: v.id }).then(function (r) { wa.href = r.url; }).catch(function () { wa.style.display = 'none'; });
       document.getElementById('email').onclick = function () {
@@ -3173,6 +3280,7 @@
     if (m[1] === 'subs') return viewSubs();
     if (m[1] === 'visits') return viewVisits(m[2]);
     if (m[1] === 'viol') return viewViol();
+    if (m[1] === 'violq') return viewViolQ();
     if (m[1] === 'recmiss') return viewRecMiss();
     if (m[1] === 'duty') return viewDuty();
     if (m[1] === 'teacher') return viewTeacher();
