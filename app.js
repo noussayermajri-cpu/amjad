@@ -30,7 +30,13 @@
     try { return new Date(iso).toLocaleString(window.AMJAD_I18N && window.AMJAD_I18N.lang === 'en' ? 'en-GB' : 'ar-SA-u-nu-latn-ca-gregory', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); }
     catch (e) { return iso; }
   }
-  function todayISO() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  // ساعة المدرسة: نعتمد وقت الخادم (توقيت الرياض) لا ساعة الجهاز، لأن بعض الأجهزة منطقتها الزمنية أو ساعتها غير مضبوطة
+  var clockOff = Number(get('clock_off', 0)) || 0;
+  function nowMs() { return Date.now() + clockOff; }
+  function todayISO() {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(nowMs())); }
+    catch (e) { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  }
 
   // ---------- الاتصال بالخادم ----------
   function NetErr(m) { var e = new Error(m || 'تعذر الاتصال'); e.net = true; return e; }
@@ -44,6 +50,7 @@
       .then(function (r) { if (!r.ok) throw NetErr('الخادم غير متاح (' + r.status + ')'); return r.json().catch(function () { throw NetErr('رد غير صالح من الخادم'); }); })
       .then(function (j) {
         clearTimeout(timer);
+        if (j && j.srvNow) { var off = j.srvNow - Date.now(); if (Math.abs(off - clockOff) > 60000) { clockOff = off; set('clock_off', off); } }
         if (!j.ok) {
           var e = new Error(j.error || 'خطأ'); e.server = true;
           if (/انتهت الجلسة/.test(j.error || '')) { e.auth = true; }
@@ -484,7 +491,7 @@
   function viewHome() {
     var u = state.user || {}, m = menu();
     var mgr = m.subs || /admin|director|supervisor/.test((u.roles || []).join(','));
-    var now = new Date(), hr = now.getHours(), dg = '', dh = '';
+    var hr = Math.floor(riyadhMins() / 60), dg = '', dh = '';
     var DD = dualDate(); dg = DD.g; dh = DD.h;
     var isT = /teacher/.test((u.roles || []).join(','));
     var html = '<div class="hero"><div class="row"><span class="avatar">' + esc(String(u.name || u.email || '?').trim().charAt(0)) + '</span><div style="min-width:0">' +
@@ -575,8 +582,8 @@
   }
   // ---------- يومي الآن: أين يجب أن يكون المعلم الآن، وما التالي، ومهام اليوم ----------
   function riyadhMins() {
-    try { var t = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).split(':'); return (+t[0] % 24) * 60 + (+t[1]); }
-    catch (e) { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+    try { var t = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(nowMs())).split(':'); return (+t[0] % 24) * 60 + (+t[1]); }
+    catch (e) { var d = new Date(nowMs()); return d.getHours() * 60 + d.getMinutes(); }
   }
   function hm2m(s) { var m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; }
   function m2hm(n) { return Math.floor(n / 60) + ':' + ('0' + (n % 60)).slice(-2); }
@@ -2141,7 +2148,7 @@
   var tmkSwapDate = null, tmkSwapLast = null;
   function viewTmkSwap() {
     var back = '<button class="back" data-go="#/tamkeen">→ تمكين</button>', $ = function (id) { return document.getElementById(id); };
-    var today = todayISO(), first = new Date().getHours() >= 12 ? mySchoolDay(today, 1) : mySchoolDay(today, 0);
+    var today = todayISO(), first = riyadhMins() >= 720 ? mySchoolDay(today, 1) : mySchoolDay(today, 0);
     if (!tmkSwapDate || tmkSwapDate < today) tmkSwapDate = first;
     var date = tmkSwapDate, DD = dualDate(date);
     h(back + '<h1>🔁 تأجيل تمكين لغياب المشرف</h1>' +
