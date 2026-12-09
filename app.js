@@ -815,7 +815,7 @@
     var j = bellD, mgr = (menu().subs || /admin|director|supervisor/.test(((state.user || {}).roles || []).join(',')));
     var DESC = { 'شتوي': 'التوقيت الشتوي المعتاد', 'صيفي': 'يبدأ 6:30 · الحصة ساعة · فسحة نصف ساعة بعد الثالثة', 'طوارئ': 'الابتدائي عن بُعد (كلاسيرا) · المتوسط والثانوي حضوري' };
     var html = '<div class="card"><b>التوقيت المعمول به الآن</b><div class="bmodes">' + j.modes.map(function (m) {
-      return '<button class="bmode' + (m === j.mode ? ' on' : '') + '" data-mode="' + esc(m) + '"' + (mgr ? '' : ' disabled') + '><b>' + (m === 'شتوي' ? '❄️' : m === 'صيفي' ? '☀️' : '🚨') + ' التوقيت ' + (m === 'طوارئ' ? 'الطارئ' : esc(m)) + '</b><small>' + esc(DESC[m] || '') + '</small>' + (m === j.mode ? '<i>✓ المعمول به</i>' : '') + '</button>';
+      return '<button class="bmode' + (m === j.mode ? ' on' : '') + '" data-mode="' + esc(m) + '"' + (mgr ? '' : ' disabled') + '><b>' + (m === 'شتوي' ? '❄️' : m === 'صيفي' ? '☀️' : '🚨') + ' التوقيت ' + (m === 'طوارئ' ? 'الطارئ' : 'ال' + esc(m)) + '</b><small>' + esc(DESC[m] || '') + '</small>' + (m === j.mode ? '<i>✓ المعمول به</i>' : '') + '</button>';
     }).join('') + '</div><div class="muted" style="font-size:12.5px">في الشتوي والصيفي: يومَي الأربعاء والخميس تنقص كل حصة بعد الفسحة 10 دقائق تلقائياً. يتغير التوقيت في التطبيق كله فوراً (شاشة العمليات، يومي، المهام، الاستئذان، الرصد).</div></div>';
     var today = j.today || {}, same = JSON.stringify(today.p) === JSON.stringify(today.s);
     var tbl = function (arr) { return '<table class="btbl"><tr><th>الحصة</th><th>من</th><th>إلى</th><th>المدة</th></tr>' + (arr || []).map(function (x) { var d = hm2m(x.b) - hm2m(x.a); return '<tr' + (/^\d+$/.test(x.p) ? '' : ' class="brk"') + '><td>' + (/^\d+$/.test(x.p) ? 'الحصة ' + esc(x.p) : esc(x.p)) + '</td><td>' + esc(x.a) + '</td><td>' + esc(x.b) + '</td><td>' + d + ' د</td></tr>'; }).join('') + '</table>'; };
@@ -825,7 +825,7 @@
       var rows = j.rows.filter(function (r) { return r.m === m; }), stages = [];
       rows.forEach(function (r) { if (stages.indexOf(r.st) < 0) stages.push(r.st); });
       var ed = bellEdit === m;
-      html += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b>' + (m === 'شتوي' ? '❄️' : m === 'صيفي' ? '☀️' : '🚨') + ' التوقيت ' + (m === 'طوارئ' ? 'الطارئ' : esc(m)) + (m === j.mode ? ' <span class="chip ok">المعمول به</span>' : '') + '</b>' +
+      html += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b>' + (m === 'شتوي' ? '❄️' : m === 'صيفي' ? '☀️' : '🚨') + ' التوقيت ' + (m === 'طوارئ' ? 'الطارئ' : 'ال' + esc(m)) + (m === j.mode ? ' <span class="chip ok">المعمول به</span>' : '') + '</b>' +
         (mgr ? (ed ? '<span><button class="btn small" data-bsave="' + esc(m) + '">💾 حفظ</button> <button class="btn small ghost" data-bcancel="1">إلغاء</button></span>' : '<button class="btn small ghost" data-bedit="' + esc(m) + '">✏️ تعديل الأوقات</button>') : '') + '</div>';
       html += '<div class="bcols">' + stages.map(function (st) {
         var rs = rows.filter(function (r) { return r.st === st; });
