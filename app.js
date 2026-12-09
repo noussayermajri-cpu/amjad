@@ -602,11 +602,11 @@
     var last = it.length ? Math.max.apply(null, it.map(function (x) { return x.e || x.a; })) : 0;
     var line = function (x) { return x.icon + ' <b>' + esc(x.title) + '</b>' + (x.sub ? ' <small class="muted">' + esc(x.sub) + '</small>' : ''); };
     var html = '<div class="card nowcard"><div class="nowhd"><b>⏰ الآن ' + m2hm(n) + '</b>' + (D.slot ? '<span class="chip">' + esc(D.slot) + '</span>' : '') + '</div>';
-    if (cur.length) html += cur.map(function (x) { return '<div class="nowcur">📍 أنت الآن في: ' + line(x) + '<br><small>حتى ' + m2hm(x.e || x.a + 45) + ' · بقي ' + ((x.e || x.a + 45) - n) + ' دقيقة</small>' +
+    if (cur.length) html += cur.map(function (x) { return '<div class="nowcur">📍 ' + (opt.who ? 'المعلم الآن في: ' : 'أنت الآن في: ') + line(x) + '<br><small>حتى ' + m2hm(x.e || x.a + 45) + ' · بقي ' + ((x.e || x.a + 45) - n) + ' دقيقة</small>' +
       (x.c && opt.rec ? ' <button class="btn small" data-nowabs="' + esc(JSON.stringify({ c: String(x.c).split(/\s*\/\s*/)[0], p: x.p, t: '' })) + '">📝 رصد غياب ' + esc(x.c) + '</button>' : '') + '</div>'; }).join('');
     else if (!it.length) html += '<div class="muted">لا توجد لك حصص ولا مناوبة في جدول اليوم.</div>';
     else if (n >= last) html += '<div class="nowok">✓ انتهت حصصك ومناوباتك لهذا اليوم.</div>';
-    else html += '<div class="muted">لا حصة ولا مناوبة لك الآن' + (D.slot ? ' (' + esc(D.slot) + ')' : '') + '.</div>';
+    else html += '<div class="muted">' + (opt.who ? 'لا حصة ولا مناوبة للمعلم الآن' : 'لا حصة ولا مناوبة لك الآن') + (D.slot ? ' (' + esc(D.slot) + ')' : '') + '.</div>';
     if (next) html += '<div class="nownext">⏭️ التالي ' + m2hm(next.a) + ' (بعد ' + (next.a - n) + ' دقيقة): ' + line(next) + '</div>';
     if (opt.list && it.length) html += '<div class="nowlist">' + it.map(function (x) {
       var st = (x.e || x.a + 45) <= n ? 'done' : x.a <= n ? 'on' : '';
@@ -671,7 +671,7 @@
       (nextP ? ' · ' + (/^\d+$/.test(cur.p) ? 'الحصة ' + nextP.p + ' بعد ' : 'تبدأ الحصة ' + nextP.p + ' بعد ') + '<b>' + (nextP.a - n) + ' د</b>' : ' · آخر حصة اليوم') + '</div>';
     else if (nextP) head = '<div class="opsnow">⏳ ' + (nextP.p === (per[0] || {}).p ? 'يبدأ اليوم الدراسي' : 'تبدأ الحصة ' + nextP.p) + ' بعد <b>' + (nextP.a - n) + ' د</b> (' + nextP.ta + ')</div>';
     else head = '<div class="opsnow">✓ انتهى اليوم الدراسي</div>';
-    hd.innerHTML = '<div class="opshead"><div class="opsclock">' + m2hm(n) + '</div><div>' + esc(j.day || '') + ' ' + esc(dualDate(j.date).g) + head + '</div></div>';
+    hd.innerHTML = '<div class="opshead"><div class="opsclock">' + m2hm(n) + '</div><div>' + esc(dualDate(j.date).g) + head + '</div></div>';
     if (j.holiday) { b.innerHTML = ''; return; }
     var pNow = cur && /^\d+$/.test(cur.p) ? cur : null, pShow = pNow || nextP;
     if (!pShow) { b.innerHTML = '<div class="infoline">لا توجد حصص متبقية اليوم.</div>'; return; }
@@ -708,7 +708,7 @@
         if (tdayT !== t) return;
         if (sel.options.length < 2) fill(j.teachers);
         if (j.previewErr) { box.innerHTML = '<div class="infoline">' + esc(j.previewErr) + '</div>'; return; }
-        box.innerHTML = nowCardHtml(dayTimeline(j, { list: j.subs || [] }), { list: true });
+        box.innerHTML = nowCardHtml(dayTimeline(j, { list: j.subs || [] }), { list: true, who: 1 });
       }).catch(function (e) { box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
     };
     var fill = function (L) { sel.innerHTML = '<option value="">— اختر المعلم —</option>' + (L || []).map(function (t) { return '<option' + (t === tdayT ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join(''); };
