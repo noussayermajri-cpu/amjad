@@ -517,12 +517,13 @@
     var S = {};
     // المعلم
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
+    var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div>' +
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار وتمكين والتكليفات والخطة الأسبوعية', 'form'),
         hasForm('absence') ? fTile(m.forms.filter(function (f) { return f.key === 'absence'; })[0]) : '']) +
       grid('طلباتي', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form')]) +
-      grid('المدرسة الآن', 'monitor', [opsT, tdayT_]) +
+      grid('المدرسة الآن', 'monitor', [opsT, tdayT_, deptT]) +
       (mgr ? '' : vGroups('tch'));
     // الطالب
     S.stu = grid('رصد الطلاب', 'upload', m.forms.filter(function (f) { return f.key === 'behavior' || (f.key === 'absence' && !isT); }).map(fTile)) +
@@ -531,7 +532,7 @@
         tile('#/parents', 'users', 'روابط أولياء الأمور وتذكير كلاسيرا', 'رابط متابعة خاص لكل طالب، ورسالة تذكير شهرية بالدخول على كلاسيرا', 'tool')]) : '') +
       vGroups('stu') + (mgr ? '' : '<div id="kpis"></div>');
     // الإدارة
-    S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT]) + '<div id="kpis"></div>' +
+    S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT, deptT]) + '<div id="kpis"></div>' +
       grid('الإدخال', 'upload', m.forms.filter(function (f) { return !/^(absence|behavior)$/.test(f.key); }).map(fTile)) +
       grid('المعلمون: الانضباط والمساءلة', 'shield', [
         tile('#/duty', 'shield', 'الحضور والمناوبة والطابور', 'غياب وتأخر المعلمين، المناوبة والإشراف والطابور، ومساءلة مباشرة بالبريد', 'tool'),
@@ -721,6 +722,78 @@
     var fill = function (L) { sel.innerHTML = '<option value="">— اختر المعلم —</option>' + (L || []).map(function (t) { return '<option' + (t === tdayT ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join(''); };
     sel.onchange = function () { show(sel.value); };
     api('opsBoard', {}, 60000).then(function (j) { var T = {}; (j.rows || []).forEach(function (x) { T[x.t] = 1; }); if (sel.options.length < 2) fill(Object.keys(T).sort(function (a, b) { return a.localeCompare(b); })); if (tdayT) show(tdayT); }).catch(function () {});
+  }
+  // ---------- الأقسام العلمية: كل قسم بمعلميه وموادهم وحصصهم ----------
+  var DEPTS = [
+    { k: 'eng', n: 'قسم اللغة الإنجليزية', i: '🇬🇧', s: ['إنجليزي', 'فرنسي'] },
+    { k: 'math', n: 'قسم الرياضيات', i: '📐', s: ['رياضيات', 'نشاط رياضيات'] },
+    { k: 'sci', n: 'قسم العلوم', i: '🔬', s: ['علوم', 'فيزياء', 'كيمياء', 'أحياء'] },
+    { k: 'id', n: 'قسم الهوية (العربية والإسلامية والاجتماعيات)', i: '🕌', s: ['عربي', 'إسلامية', 'اجتماعيات', 'اجتماعيات E', 'نور البيان', 'قرآن'] },
+    { k: 'ict', n: 'قسم الحاسب والتقنية', i: '💻', s: ['حاسب', 'روبوتكس'] },
+    { k: 'pe', n: 'قسم البدنية والفنية', i: '⚽', s: ['بدنية', 'فنية'] }
+  ];
+  var DAYN = ['', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
+  var ttData = null, ttAt = 0, deptCur = '';
+  function deptOf(subj) { subj = String(subj || '').trim(); for (var i = 0; i < DEPTS.length; i++) if (DEPTS[i].s.indexOf(subj) >= 0) return DEPTS[i].k; return ''; }
+  function buildDepts(j) {
+    var T = {};
+    (j.sch || []).forEach(function (r) {
+      var t = r[0], x = T[t] = T[t] || { t: t, rows: [], subj: {}, cnt: {} };
+      x.rows.push({ wd: +r[1], p: +r[2], s: r[3], c: r[4] });
+      (x.subj[r[3]] = x.subj[r[3]] || {})[r[4]] = (x.subj[r[3]][r[4]] || 0) + 1;
+      var d = deptOf(r[3]); if (d) x.cnt[d] = (x.cnt[d] || 0) + 1;
+    });
+    var D = {}; DEPTS.forEach(function (d) { D[d.k] = { d: d, tch: [], per: 0, cls: {} }; }); D.other = { d: { k: 'other', n: 'مواد أخرى', i: '📚', s: [] }, tch: [], per: 0, cls: {} };
+    Object.keys(T).forEach(function (t) {
+      var x = T[t], best = '', bn = 0;
+      Object.keys(x.cnt).forEach(function (k) { if (x.cnt[k] > bn) { bn = x.cnt[k]; best = k; } });
+      var dk = best || 'other'; x.dept = dk; D[dk].tch.push(x);
+      x.rows.forEach(function (r) { D[dk].per++; String(r.c).split(/\s*\/\s*/).forEach(function (c) { D[dk].cls[c.trim()] = 1; }); });
+    });
+    Object.keys(D).forEach(function (k) { D[k].tch.sort(function (a, b) { return b.rows.length - a.rows.length; }); });
+    return D;
+  }
+  function viewDepts() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>🏫 الأقسام العلمية</h1><div id="dpb"><div class="loading">جارٍ تحميل الجدول…</div></div>');
+    document.body.classList.add('wide');
+    if (ttData && Date.now() - ttAt < 600000) renderDepts();
+    api('ttAll', {}, 60000).then(function (j) { ttData = j; ttAt = Date.now(); renderDepts(); }).catch(function (e) { var b = document.getElementById('dpb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  function renderDepts() {
+    var b = document.getElementById('dpb'); if (!b || !ttData) return;
+    var j = ttData, D = buildDepts(j), me = String((state.user || {}).name || '').trim();
+    var keys = DEPTS.map(function (d) { return d.k; }).concat(D.other.tch.length ? ['other'] : []).filter(function (k) { return D[k].tch.length; });
+    if (!deptCur || keys.indexOf(deptCur) < 0) { deptCur = keys[0]; keys.forEach(function (k) { if (D[k].tch.some(function (x) { return x.t === me; })) deptCur = k; }); }
+    var n = riyadhMins(), bell = {}; (j.bell || []).forEach(function (x) { bell[String(x.p)] = x; });
+    var curP = ''; (j.bell || []).forEach(function (x) { var a = hm2m(x.a), e = hm2m(x.b); if (/^\d+$/.test(String(x.p)) && a <= n && n < e) curP = String(x.p); });
+    var maxP = 0; (j.sch || []).forEach(function (r) { if (+r[2] > maxP) maxP = +r[2]; });
+    var X = D[deptCur], d = X.d;
+    var subjPer = {}; X.tch.forEach(function (t) { t.rows.forEach(function (r) { subjPer[r.s] = (subjPer[r.s] || 0) + 1; }); });
+    var html = '<div class="dptabs">' + keys.map(function (k) { return '<button class="btn small' + (k === deptCur ? '' : ' ghost') + '" data-dp="' + k + '">' + D[k].d.i + ' ' + esc(D[k].d.n.replace(/\s*\(.*\)$/, '')) + ' <small>(' + D[k].tch.length + ')</small></button>'; }).join('') + '</div>';
+    html += '<div class="card dphead"><b>' + d.i + ' ' + esc(d.n) + '</b><div class="kpis" style="margin-top:8px">' +
+      '<div class="kpi"><b>' + X.tch.length + '</b><span>معلم</span></div><div class="kpi"><b>' + X.per + '</b><span>حصة أسبوعياً</span></div>' +
+      '<div class="kpi"><b>' + Object.keys(subjPer).length + '</b><span>مادة</span></div><div class="kpi"><b>' + Object.keys(X.cls).length + '</b><span>فصل</span></div></div>' +
+      '<div class="dpsubj">' + Object.keys(subjPer).sort(function (a, c) { return subjPer[c] - subjPer[a]; }).map(function (s) { return '<span class="chip">' + esc(s) + ' · ' + subjPer[s] + '</span>'; }).join(' ') + '</div></div>';
+    html += '<div class="dpg">' + X.tch.map(function (t) {
+      var today = j.holiday ? [] : t.rows.filter(function (r) { return r.wd === j.wd; }).sort(function (a, c) { return a.p - c.p; });
+      var subj = Object.keys(t.subj).map(function (s) { var cl = Object.keys(t.subj[s]); return '<div class="dps"><b>' + esc(s) + '</b> <small class="muted">' + cl.map(esc).join('، ') + '</small></div>'; }).join('');
+      var grid = '<table class="dptt"><tr><th></th>' + [1, 2, 3, 4, 5, 6, 7].slice(0, maxP).map(function (p) { return '<th>' + p + '</th>'; }).join('') + '</tr>' +
+        [1, 2, 3, 4, 5].map(function (wd) {
+          return '<tr' + (wd === j.wd && !j.holiday ? ' class="td"' : '') + '><th>' + DAYN[wd] + '</th>' + [1, 2, 3, 4, 5, 6, 7].slice(0, maxP).map(function (p) {
+            var r = t.rows.filter(function (y) { return y.wd === wd && y.p === p; })[0];
+            var on = wd === j.wd && String(p) === curP && !j.holiday;
+            return '<td class="' + (r ? 'f' : '') + (on ? ' on' : '') + '" title="' + (r ? esc(r.s + ' – ' + r.c) : '') + '">' + (r ? esc(r.c) : '') + '</td>';
+          }).join('') + '</tr>';
+        }).join('') + '</table>';
+      var nowR = today.filter(function (r) { return String(r.p) === curP; })[0];
+      return '<div class="card dpt' + (t.t === me ? ' me' : '') + '"><div class="dpth"><b>أ. ' + esc(t.t) + '</b><span class="chip">' + t.rows.length + ' حصة/أسبوع</span></div>' + subj +
+        '<div class="dptoday">' + (j.holiday ? 'اليوم إجازة' : nowR ? '📍 الآن: الحصة ' + nowR.p + ' – ' + esc(nowR.s) + ' – فصل ' + esc(nowR.c) : today.length ? 'اليوم: ' + today.map(function (r) { return 'ح' + r.p + ' ' + esc(r.c); }).join(' · ') : 'لا حصص له اليوم') + '</div>' +
+        '<details><summary>الجدول الأسبوعي</summary>' + grid + '</details></div>';
+    }).join('') + '</div>';
+    html += '<div class="muted" style="font-size:12.5px;margin-top:8px">يُنسب المعلم للقسم الذي يدرّس فيه أكثر حصصه، وتظهر كل مواده تحت اسمه. المصدر: جدول المعلمين المعتمد.</div>';
+    b.innerHTML = html;
+    b.querySelectorAll('[data-dp]').forEach(function (x) { x.onclick = function () { deptCur = x.dataset.dp; renderDepts(); }; });
   }
   var homeSeq = 0;
   var SEEN = { abs_daily: 1 }; // خانات يختفي إشعارها بمجرد فتحها
@@ -3451,7 +3524,7 @@
 
   function route() {
     renderNetbar();
-    document.body.classList.toggle('wide', /^#\/(view|report|subs|ops)\b/.test(location.hash || ''));
+    document.body.classList.toggle('wide', /^#\/(view|report|subs|ops|depts)\b/.test(location.hash || ''));
     var hash = location.hash || '#/home';
     if (!state.token) { return viewLogin('email'); }
     menu();
@@ -3474,6 +3547,7 @@
     if (m[1] === 'parents') return viewParents();
     if (m[1] === 'mytasks') return viewMyTasks();
     if (m[1] === 'ops') return viewOps();
+    if (m[1] === 'depts') return viewDepts();
     if (m[1] === 'tday') return viewTDay();
     if (m[1] === 'asg') return viewAsg();
     if (m[1] === 'tmkswap') return viewTmkSwap();
