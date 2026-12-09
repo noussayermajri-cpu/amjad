@@ -372,3 +372,30 @@ table.btbl th{background:#1A9BD7;color:#fff}
 table.btbl tr.brk td{background:#f3f8ee;font-weight:700;color:#4f8a2e}
 .bin{width:70px;text-align:center;padding:4px;border:1px solid var(--line);border-radius:8px;direction:ltr}
 .opsp{font-size:11.5px;color:#777;margin-top:2px}
+/* متابعة النظافة */
+.clnhd{border-inline-start:5px solid #8DB56B}
+.cltabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.cltypes,.clareas{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
+.cltype,.clarea{display:flex;flex-direction:column;gap:3px;align-items:center;padding:10px 6px;border:1.5px solid var(--line);border-radius:14px;background:#fff;font:700 14px/1.3 inherit;color:var(--ink);cursor:pointer;text-align:center}
+.cltype small,.clarea small{font-weight:600;color:#777;font-size:12px}
+.clarea span{font-size:13px;color:#137aab}
+.cltype.on,.clarea.on{border-color:#1A9BD7;background:#e8f6fd}
+.clarea.done{border-color:#8DB56B}
+.clarea.done small{color:#4f8a2e}
+.clitem{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.clbtns{display:flex;gap:4px;flex-wrap:wrap}
+.clv{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:5px 9px;font:600 12.5px inherit;cursor:pointer;color:#555}
+.clv.ok.on{background:#2e7d32;border-color:#2e7d32;color:#fff}
+.clv.mid.on{background:#f0a020;border-color:#f0a020;color:#fff}
+.clv.bad.on{background:#c0392b;border-color:#c0392b;color:#fff}
+.clfiles{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.clf{position:relative;width:90px;height:90px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#f3f8ee}
+.clf img{width:100%;height:100%;object-fit:cover}
+.clvid{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;font-size:26px}
+.clvid small{font-size:11px}
+.clf button{position:absolute;top:2px;inset-inline-end:2px;border:0;border-radius:50%;width:22px;height:22px;background:rgba(0,0,0,.55);color:#fff;cursor:pointer}
+.clf i{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.55);color:#fff;font-size:11px;font-style:normal;text-align:center}
+.clsave{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;bottom:8px;border:2px solid #1A9BD7}
+.clres{text-align:center}
+.clpct{font:800 42px/1.1 system-ui;margin:4px 0}
+.clpct.ok{color:#2e7d32}.clpct.mid{color:#b26a00}.clpct.bad{color:#c0392b}

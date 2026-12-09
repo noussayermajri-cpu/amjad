@@ -449,7 +449,7 @@
   var WA_BIZ = '0542417233';
   function waMode() { return get('wa_mode', 'auto'); }
   function waDev() { var u = navigator.userAgent || ''; return /Android/i.test(u) ? 'android' : /iPhone|iPad|iPod/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'ios' : 'pc'; }
-  function waTeacherView() { return /^#\/(recmiss|visits|duty|viol|teacher|leave|myleave)/.test(location.hash || ''); }
+  function waTeacherView() { return /^#\/(recmiss|visits|duty|viol|teacher|leave|myleave|clean)/.test(location.hash || ''); }
   function waUrl(href) {
     var m = String(href || '').match(/^https:\/\/wa\.me\/(\d*)\/?(?:\?text=(.*))?$/);
     if (!m || waTeacherView()) return { url: href };
@@ -543,6 +543,7 @@
       grid('التشغيل اليومي والأداء', 'brief', [
         tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool'),
         tile('#/asg', 'clip', 'مهام المعلمين والخطة الأسبوعية', 'تكليف المعلمين باجتماعات ولجان وتسليمات، ومتابعة من سلّم الخطة الأسبوعية', 'tool'),
+        tile('#/clean', 'check', 'متابعة النظافة', 'جولات يومية وأسبوعية وشهرية لكل قسم وعامله، بالصور والفيديو، تُرسل للمشرف وتُحفظ شاهداً للمؤشر 4-2-1-3', 'tool'),
         tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool'),
         tile('#/report', 'chart', 'تقارير الأداء (أسبوعي / شهري)', 'قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة', 'tool')]) +
       vGroups('adm') + waSetCard() : '';
@@ -854,6 +855,166 @@
         x.disabled = true; api('bellSet', { rows: rows }, 60000).then(function (r) { bellD = r; bellEdit = ''; opsData = null; ttData = null; drawBells(); toast('✓ حُفظت الأوقات'); }).catch(function (e) { x.disabled = false; toast(e.message, 7000); });
       };
     });
+  }
+  // ---------- متابعة النظافة: جولات يومية وأسبوعية وشهرية مع صور وفيديو (شاهد 4-2-1-3) ----------
+  var CLN = { data: null, tab: 'new', type: 'يومية', area: '', vals: {}, files: [], note: '', last: null, busy: false };
+  function viewClean() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>🧹 متابعة النظافة</h1><div id="clb"><div class="loading">جارٍ التحميل…</div></div>');
+    api('clnGet', {}, 60000).then(function (j) { CLN.data = j; drawClean(); }).catch(function (e) { var b = document.getElementById('clb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  function clnItemsOf(type) { var I = (CLN.data || {}).items || {}; return type === 'شهرية' ? (I['يومية'] || []).concat(I['أسبوعية'] || [], I['شهرية'] || []) : type === 'أسبوعية' ? (I['يومية'] || []).concat(I['أسبوعية'] || []) : (I['يومية'] || []); }
+  function clnWaText(o) {
+    var bad = (o.items || []).filter(function (x) { return x.v < 2; });
+    return '🧹 *متابعة نظافة ' + (o.type === 'يومية' ? 'يومية' : o.type) + '* – مدارس الأمجاد العالمية (بنين)\n' +
+      'المنطقة: ' + o.area + '\nالعامل: ' + o.w + '\nالتاريخ: ' + o.date + ' ' + (o.time || '') + '\nالنتيجة: *' + o.pct + '% – ' + o.grade + '*\n' +
+      (bad.length ? '\n*بنود تحتاج معالجة:*\n' + bad.map(function (x) { return (x.v === 0 ? '✗ ' : '⚠ ') + x.i; }).join('\n') + '\n' : '\nجميع البنود نظيفة ✓\n') +
+      (o.note ? '\nملاحظات: ' + o.note + '\n' : '') + ((o.att || []).length ? '\nالصور والفيديو:\n' + o.att.map(function (a) { return a.url; }).join('\n') + '\n' : '') +
+      (o.pdf ? '\nالتقرير: ' + o.pdf + '\n' : '') + '\nنأمل المتابعة والمعالجة، وشكراً لكم.';
+  }
+  function clnWaUrl(o, wa) { return 'https://wa.me/' + (wa || '966532652549') + '?text=' + encodeURIComponent(clnWaText(o)); }
+  function drawClean() {
+    var b = document.getElementById('clb'), j = CLN.data; if (!b || !j) return;
+    var today = todayISO(), sup = (j.areas[0] || {}).sup || 'حمادة', wa = (j.areas[0] || {}).wa || '966532652549';
+    var html = '<div class="card clnhd"><div><b>المشرف على عمال النظافة: ' + esc(sup) + '</b> <a class="btn small ghost" href="https://wa.me/' + esc(wa) + '" target="_blank" rel="noopener">💬 واتساب</a></div>' +
+      '<div class="muted" style="font-size:12.5px;margin-top:4px">كل جولة تُحفظ تقريراً PDF مع الصور والفيديو في مجلد الشاهد <a href="' + esc(j.evid) + '" target="_blank" rel="noopener">4-2-1-3 نظافة المبنى ومرافقه</a> (هيئة التقويم – المجال 4).</div></div>';
+    html += '<div class="cltabs">' + [['new', '➕ جولة جديدة'], ['log', '📋 السجل'], ['rep', '📊 التقارير الدورية']].map(function (t) { return '<button class="btn small' + (CLN.tab === t[0] ? '' : ' ghost') + '" data-ctab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    if (CLN.tab === 'new') html += clnNewHtml(j, today);
+    else if (CLN.tab === 'log') html += clnLogHtml(j);
+    else html += clnRepHtml(j);
+    b.innerHTML = html;
+    b.querySelectorAll('[data-ctab]').forEach(function (x) { x.onclick = function () { CLN.tab = x.dataset.ctab; drawClean(); }; });
+    if (CLN.tab === 'new') bindCleanNew(b, j);
+    if (CLN.tab === 'rep') bindCleanRep(b, j);
+    if (CLN.tab === 'log') b.querySelectorAll('[data-clf]').forEach(function (x) { x.onchange = function () { CLN[x.dataset.clf] = x.value; drawClean(); }; });
+  }
+  function clnNewHtml(j, today) {
+    if (CLN.last) {
+      var o = CLN.last, wa = o.wa || (j.areas[0] || {}).wa;
+      return '<div class="card clres"><div class="clpct ' + (o.pct >= 75 ? 'ok' : o.pct >= 60 ? 'mid' : 'bad') + '">' + o.pct + '%</div><b>' + esc(o.grade) + ' – ' + esc(o.area) + ' (' + esc(o.w) + ')</b>' +
+        '<div class="muted" style="font-size:13px">حُفظت الجولة رقم ' + esc(o.no) + ' مع ' + (o.att || []).length + ' مرفق في مجلد الشاهد.</div>' +
+        '<div class="vbtns" style="gap:6px;flex-wrap:wrap;margin-top:10px"><a class="btn" href="' + esc(clnWaUrl(o, wa)) + '" target="_blank" rel="noopener">📲 إرسال للمشرف ' + esc(o.sup || 'حمادة') + ' واتساب</a>' +
+        '<a class="btn ghost" href="' + esc(o.pdf) + '" target="_blank" rel="noopener">📄 التقرير PDF</a><a class="btn ghost" href="' + esc(o.folder) + '" target="_blank" rel="noopener">📁 مجلد الشواهد</a>' +
+        '<button class="btn ghost" id="clagain">➕ جولة أخرى</button></div></div>';
+    }
+    var done = {}; (j.rows || []).forEach(function (r) { if (r.date === today && r.type === CLN.type && !done[r.area]) done[r.area] = r; });
+    var html = '<div class="card"><b>نوع المتابعة</b><div class="cltypes">' + ['يومية', 'أسبوعية', 'شهرية'].map(function (t) {
+      return '<button class="cltype' + (CLN.type === t ? ' on' : '') + '" data-ctype="' + t + '">' + (t === 'يومية' ? '📅 جولة يومية' : t === 'أسبوعية' ? '🗓️ متابعة أسبوعية' : '📆 متابعة شهرية') + '<small>' + clnItemsOf(t).length + ' بند</small></button>';
+    }).join('') + '</div></div>';
+    html += '<div class="card"><b>المنطقة والعامل المسؤول</b><div class="clareas">' + j.areas.map(function (a) {
+      var d = done[a.a];
+      return '<button class="clarea' + (CLN.area === a.a ? ' on' : '') + (d ? ' done' : '') + '" data-carea="' + esc(a.a) + '"><b>' + esc(a.a) + '</b><span>👷 ' + esc(a.w) + '</span>' + (d ? '<small>✓ اليوم ' + d.pct + '%</small>' : '<small>لم تُتابع ' + (CLN.type === 'يومية' ? 'اليوم' : '') + '</small>') + '</button>';
+    }).join('') + '</div></div>';
+    if (!CLN.area) return html + '<div class="infoline">اختر المنطقة لبدء الجولة.</div>';
+    var items = clnItemsOf(CLN.type);
+    html += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b>بنود ' + esc(CLN.type === 'يومية' ? 'الجولة اليومية' : 'المتابعة ال' + CLN.type) + ' – ' + esc(CLN.area) + '</b><button class="btn small ghost" id="clall">✓ الكل نظيف</button></div>' +
+      items.map(function (it, i) {
+        var v = CLN.vals[it];
+        return '<div class="clitem"><span>' + (i + 1) + '. ' + esc(it) + '</span><span class="clbtns">' +
+          [[2, '✓ نظيف', 'ok'], [1, '⚠ يحتاج تحسين', 'mid'], [0, '✗ غير نظيف', 'bad']].map(function (o) { return '<button class="clv ' + o[2] + (v === o[0] ? ' on' : '') + '" data-ci="' + i + '" data-cv="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span></div>';
+      }).join('') + '</div>';
+    html += '<div class="card"><b>📷 صور وفيديو (شاهد)</b><div class="muted" style="font-size:12.5px">التقط صوراً قبل/بعد أو فيديو قصيراً للمنطقة. تُضغط الصور تلقائياً، والفيديو حتى 25 ميغابايت.</div>' +
+      '<label class="btn ghost small" style="margin-top:8px;display:inline-block">➕ إضافة صور أو فيديو<input type="file" id="clfile" accept="image/*,video/*" multiple style="display:none"></label>' +
+      '<div class="clfiles">' + CLN.files.map(function (f, i) { return '<div class="clf">' + (f.kind === 'image' ? '<img src="' + f.prev + '">' : '<div class="clvid">🎬<small>' + Math.round(f.size / 1048576 * 10) / 10 + ' م.ب</small></div>') + '<button data-cdel="' + i + '" aria-label="حذف">✕</button>' + (f.st ? '<i>' + esc(f.st) + '</i>' : '') + '</div>'; }).join('') + '</div>' +
+      '<label>ملاحظات (اختياري)<textarea id="clnote" rows="2" placeholder="مثال: دورة مياه الدور الثاني تحتاج تعقيم">' + esc(CLN.note) + '</textarea></label></div>';
+    var rated = items.filter(function (it) { return CLN.vals[it] !== undefined; }).length;
+    var pts = items.reduce(function (m, it) { return m + (CLN.vals[it] !== undefined ? CLN.vals[it] : 0); }, 0), pct = rated ? Math.round(100 * pts / (rated * 2)) : 0;
+    html += '<div class="card clsave"><div>قيّمت <b>' + rated + '</b> من ' + items.length + ' بند' + (rated ? ' · النتيجة التقديرية <b>' + pct + '%</b>' : '') + '</div><button class="btn" id="clsave"' + (rated && !CLN.busy ? '' : ' disabled') + '>' + (CLN.busy ? '⏳ جارٍ الحفظ…' : '💾 حفظ الجولة وإنشاء التقرير') + '</button></div>';
+    return html;
+  }
+  function clnShrink(file) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var mx = 1600, w = img.width, hh = img.height, k = Math.min(1, mx / Math.max(w, hh));
+          var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(hh * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          var d = c.toDataURL('image/jpeg', 0.8); res({ b64: d.split(',')[1], mime: 'image/jpeg', prev: c.toDataURL('image/jpeg', 0.4) });
+        };
+        img.onerror = function () { rej(new Error('تعذر قراءة الصورة')); };
+        img.src = r.result;
+      };
+      r.onerror = function () { rej(new Error('تعذر قراءة الملف')); };
+      r.readAsDataURL(file);
+    });
+  }
+  function clnB64(file) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = function () { rej(new Error('تعذر قراءة الملف')); }; r.readAsDataURL(file); }); }
+  function bindCleanNew(b, j) {
+    var g = function (id) { return document.getElementById(id); };
+    if (g('clagain')) { g('clagain').onclick = function () { CLN.last = null; CLN.area = ''; CLN.vals = {}; CLN.files = []; CLN.note = ''; drawClean(); }; return; }
+    b.querySelectorAll('[data-ctype]').forEach(function (x) { x.onclick = function () { CLN.type = x.dataset.ctype; CLN.vals = {}; drawClean(); }; });
+    b.querySelectorAll('[data-carea]').forEach(function (x) { x.onclick = function () { if (CLN.area !== x.dataset.carea) { CLN.vals = {}; CLN.files = []; CLN.note = ''; } CLN.area = x.dataset.carea; drawClean(); var c = b.querySelector('.clitem'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }; });
+    var items = clnItemsOf(CLN.type);
+    var keepNote = function () { var n = g('clnote'); if (n) CLN.note = n.value; };
+    b.querySelectorAll('[data-ci]').forEach(function (x) { x.onclick = function () { keepNote(); CLN.vals[items[+x.dataset.ci]] = +x.dataset.cv; var y = window.scrollY; drawClean(); window.scrollTo(0, y); }; });
+    if (g('clall')) g('clall').onclick = function () { keepNote(); items.forEach(function (it) { CLN.vals[it] = 2; }); var y = window.scrollY; drawClean(); window.scrollTo(0, y); };
+    b.querySelectorAll('[data-cdel]').forEach(function (x) { x.onclick = function () { keepNote(); CLN.files.splice(+x.dataset.cdel, 1); var y = window.scrollY; drawClean(); window.scrollTo(0, y); }; });
+    if (g('clfile')) g('clfile').onchange = function () {
+      keepNote(); var fl = Array.prototype.slice.call(this.files || []);
+      Promise.all(fl.map(function (f) {
+        if (/^image\//.test(f.type)) return clnShrink(f).then(function (r) { return { kind: 'image', mime: r.mime, b64: r.b64, prev: r.prev, size: r.b64.length * 0.75, name: f.name.replace(/\.\w+$/, '') + '.jpg' }; });
+        if (/^video\//.test(f.type)) { if (f.size > 25 * 1048576) { toast('الفيديو ' + f.name + ' أكبر من 25 ميغابايت – صوّر مقطعاً أقصر', 6000); return null; } return { kind: 'video', mime: f.type, file: f, size: f.size, name: f.name }; }
+        return null;
+      })).then(function (arr) { arr.forEach(function (x) { if (x) CLN.files.push(x); }); var y = window.scrollY; drawClean(); window.scrollTo(0, y); }).catch(function (e) { toast(e.message, 5000); });
+    };
+    if (g('clsave')) g('clsave').onclick = function () {
+      keepNote(); if (CLN.busy) return; CLN.busy = true; drawClean();
+      var att = [], i = 0, area = CLN.area, type = CLN.type, date = todayISO();
+      var next = function () {
+        if (i >= CLN.files.length) return Promise.resolve();
+        var f = CLN.files[i]; f.st = '⏳ رفع ' + (i + 1) + '/' + CLN.files.length; drawClean();
+        return (f.b64 ? Promise.resolve(f.b64) : clnB64(f.file)).then(function (b64) {
+          return api('clnUpload', { type: type, area: area, date: date, mime: f.mime, name: area + ' – ' + date + ' – ' + (i + 1) + (f.kind === 'video' ? '' : '.jpg'), b64: b64 }, 300000);
+        }).then(function (r) { att.push(r); f.st = '✓'; i++; return next(); });
+      };
+      next().then(function () {
+        return api('clnSave', { type: type, area: area, items: CLN.vals, note: CLN.note, att: att }, 120000);
+      }).then(function (r) {
+        CLN.busy = false; CLN.last = r.rec; CLN.vals = {}; CLN.files = []; CLN.note = '';
+        CLN.data.rows.unshift(r.rec); drawClean(); window.scrollTo(0, 0); toast('✓ حُفظت الجولة وأُنشئ التقرير في مجلد الشاهد', 5000);
+      }).catch(function (e) { CLN.busy = false; drawClean(); toast(e.net ? 'تعذر الاتصال – أعد المحاولة' : e.message, 7000); });
+    };
+  }
+  function clnLogHtml(j) {
+    var rows = (j.rows || []).filter(function (r) { return (!CLN.fa || r.area === CLN.fa) && (!CLN.ft || r.type === CLN.ft); });
+    var html = '<div class="card toolbar" style="gap:8px;flex-wrap:wrap"><label>المنطقة <select data-clf="fa"><option value="">الكل</option>' + j.areas.map(function (a) { return '<option' + (CLN.fa === a.a ? ' selected' : '') + '>' + esc(a.a) + '</option>'; }).join('') + '</select></label>' +
+      '<label>النوع <select data-clf="ft"><option value="">الكل</option>' + ['يومية', 'أسبوعية', 'شهرية'].map(function (t) { return '<option' + (CLN.ft === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></label></div>';
+    if (!rows.length) return html + '<div class="infoline">لا توجد جولات مسجلة بعد.</div>';
+    return html + '<div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>التاريخ</th><th>النوع</th><th>المنطقة</th><th>العامل</th><th>النتيجة</th><th>المرفقات</th><th></th></tr></thead><tbody>' + rows.slice(0, 120).map(function (r) {
+      return '<tr class="data"><td data-label="التاريخ">' + esc(r.date) + ' <small class="muted">' + esc(r.time) + '</small></td><td data-label="النوع">' + esc(r.type) + '</td><td data-label="المنطقة">' + esc(r.area) + '</td><td data-label="العامل">' + esc(r.w) + '</td>' +
+        '<td data-label="النتيجة"><span class="chip ' + (r.pct >= 75 ? 'ok' : r.pct >= 60 ? 'warn' : 'bad') + '">' + r.pct + '% ' + esc(r.grade) + '</span></td><td data-label="المرفقات">' + (r.att || []).length + '</td>' +
+        '<td>' + (r.pdf ? '<a class="btn small ghost" href="' + esc(r.pdf) + '" target="_blank" rel="noopener">📄</a> ' : '') + '<a class="btn small ghost" href="' + esc(clnWaUrl(r)) + '" target="_blank" rel="noopener">📲</a></td></tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  function clnRepHtml(j) {
+    var t = todayISO(), d = new Date(t + 'T12:00:00'), ws = new Date(d); ws.setDate(d.getDate() - d.getDay());
+    var iso = function (x) { return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    var wsI = iso(ws), we = new Date(ws); we.setDate(ws.getDate() + 4); var weI = iso(we), ms = t.slice(0, 8) + '01';
+    var avg = function (from, to) { var r = (j.rows || []).filter(function (x) { return x.date >= from && x.date <= to; }); return r.length ? { n: r.length, a: Math.round(r.reduce(function (m, x) { return m + x.pct; }, 0) / r.length) } : { n: 0, a: 0 }; };
+    var W = avg(wsI, weI), M = avg(ms, t);
+    return '<div class="card"><b>📊 ملخص سريع</b><div class="kpis" style="margin-top:8px"><div class="kpi"><b>' + W.n + '</b><span>جولة هذا الأسبوع</span></div><div class="kpi"><b>' + (W.n ? W.a + '%' : '—') + '</b><span>متوسط الأسبوع</span></div>' +
+      '<div class="kpi"><b>' + M.n + '</b><span>جولة هذا الشهر</span></div><div class="kpi"><b>' + (M.n ? M.a + '%' : '—') + '</b><span>متوسط الشهر</span></div></div></div>' +
+      '<div class="card"><b>إنشاء تقرير دوري (شاهد PDF يُحفظ في مجلد 4-2-1-3)</b><div class="toolbar" style="gap:8px;flex-wrap:wrap;margin-top:8px">' +
+      '<button class="btn small" data-crep="أسبوعي" data-from="' + wsI + '" data-to="' + weI + '">🗓️ تقرير هذا الأسبوع</button>' +
+      '<button class="btn small" data-crep="شهري" data-from="' + ms + '" data-to="' + t + '">📆 تقرير هذا الشهر</button></div>' +
+      '<div class="toolbar" style="gap:8px;flex-wrap:wrap;margin-top:8px"><label>من <input type="date" id="crf" value="' + wsI + '"></label><label>إلى <input type="date" id="crt" value="' + t + '"></label><button class="btn small ghost" id="crc">تقرير لفترة محددة</button></div>' +
+      '<div id="crout"></div></div>';
+  }
+  function bindCleanRep(b, j) {
+    var run = function (kind, from, to, btn) {
+      var o = document.getElementById('crout'); btn.disabled = true; o.innerHTML = '<div class="loading">جارٍ إنشاء التقرير… (قد يستغرق دقيقة مع الصور)</div>';
+      api('clnReport', { kind: kind, from: from, to: to }, 240000).then(function (r) {
+        btn.disabled = false;
+        var txt = '🧹 *تقرير النظافة ال' + kind + '* – مدارس الأمجاد العالمية (بنين)\nالفترة: ' + from + ' إلى ' + to + '\nعدد الجولات: ' + r.n + '\nالمتوسط العام: *' + r.avg + '%*\n\n' +
+          Object.keys(r.areas).map(function (k) { var a = r.areas[k]; return '• ' + k + ' (' + a.w + '): ' + Math.round(a.s / a.n) + '%'; }).join('\n') + '\n\nالتقرير: ' + r.url;
+        o.innerHTML = '<div class="clres" style="margin-top:10px"><b>✓ ' + esc(r.name) + '</b><div class="muted">' + r.n + ' جولة · المتوسط ' + r.avg + '%</div><div class="vbtns" style="gap:6px;flex-wrap:wrap;margin-top:8px">' +
+          '<a class="btn" href="' + esc(r.url) + '" target="_blank" rel="noopener">📄 فتح التقرير</a><a class="btn ghost" href="https://wa.me/' + esc(r.wa || '966532652549') + '?text=' + encodeURIComponent(txt) + '" target="_blank" rel="noopener">📲 إرسال للمشرف ' + esc(r.sup || 'حمادة') + '</a></div></div>';
+      }).catch(function (e) { btn.disabled = false; o.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+    };
+    b.querySelectorAll('[data-crep]').forEach(function (x) { x.onclick = function () { run(x.dataset.crep, x.dataset.from, x.dataset.to, x); }; });
+    var c = document.getElementById('crc'); if (c) c.onclick = function () { var f = document.getElementById('crf').value, t = document.getElementById('crt').value; if (!f || !t || t < f) return toast('حدد الفترة'); run((new Date(t) - new Date(f)) / 864e5 > 8 ? 'شهري' : 'أسبوعي', f, t, c); };
   }
   var homeSeq = 0;
   var SEEN = { abs_daily: 1 }; // خانات يختفي إشعارها بمجرد فتحها
@@ -3626,6 +3787,7 @@
     if (m[1] === 'parents') return viewParents();
     if (m[1] === 'mytasks') return viewMyTasks();
     if (m[1] === 'ops') return viewOps();
+    if (m[1] === 'clean') return viewClean();
     if (m[1] === 'bells') return viewBells();
     if (m[1] === 'depts') return viewDepts();
     if (m[1] === 'tday') return viewTDay();
