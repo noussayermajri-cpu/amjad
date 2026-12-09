@@ -491,52 +491,79 @@
       '<div class="hi">' + (hr < 12 ? 'صباح الخير' : 'مساء الخير') + ' 👋</div><div class="nm">' + esc(u.name || u.email) + '</div></div>' +
       '<button id="out" class="out" title="خروج">' + ic('logout') + ' خروج</button></div>' +
       '<div class="meta">' + (u.roleLabel ? '<span>' + esc(u.roleLabel) + '</span>' : '') + (dg ? '<span>📅 ' + esc(dg) + '</span>' : '') + (dh ? '<span>🌙 ' + esc(dh) + '</span>' : '') + '</div></div>';
-    var Q = [];
-    if (isT) Q.push(['#/mytasks', 'clip', 'مهامي اليوم', 'c2']);
-    if (m.forms.some(function (f) { return f.key === 'absence'; })) Q.push(['#/form/absence', 'userx', 'رصد الغياب', 'c5']);
-    if (mgr) Q.push(['#/asg', 'clip', 'مهام المعلمين', 'c1'], ['#/duty', 'shield', 'المناوبة', 'c3'], ['#/subs', 'repeat', 'الانتظار', 'c4']);
-    if (isT) Q.push(['#/tamkeen', 'award', 'تمكين', 'c6'], ['#/myleave', 'cal', 'استئذان', 'c3']);
-    if (mgr) Q.push(['#/report', 'chart', 'التقارير', 'c6']);
-    Q = Q.slice(0, 4);
-    if (Q.length >= 3) html += '<div class="quick">' + Q.map(function (q) { return '<a href="' + q[0] + '"><span class="qi ' + q[3] + '">' + ic(q[1]) + '</span>' + q[2] + '</a>'; }).join('') + '</div>';
+    // ===== الأقسام: الإدارة / المعلم / الطالب / البرامج =====
+    var hasForm = function (k) { return m.forms.some(function (f) { return f.key === k; }); };
+    var FIC = { absence: 'userx', behavior: 'flag', violation: 'alert' };
+    var fTile = function (f) { return tile('#/form/' + f.key, FIC[f.key] || 'file', esc(f.title), formHint(f.key), 'form'); };
+    var vSec = function (k) { return /^cls_/.test(k) ? 'prg' : /^(tch_|abs_teach)/.test(k) ? (mgr ? 'adm' : 'tch') : /^(abs_|beh_)/.test(k) ? 'stu' : (mgr ? 'adm' : 'stu'); };
+    var vGroups = function (sec) {
+      var g = {}, o = '';
+      m.views.forEach(function (v) { if (vSec(v.key) === sec) (g[v.group] = g[v.group] || []).push(v); });
+      Object.keys(g).forEach(function (k) {
+        o += '<h2 class="sec">' + ic(viewIcon(g[k][0].key)) + ' ' + esc(k) + '</h2><div class="grid">' + g[k].map(function (v) {
+          return tile('#/view/' + v.key, viewIcon(v.key), esc(v.title), 'عرض فقط', '', 't_' + v.key);
+        }).join('') + '</div>';
+      });
+      return o;
+    };
+    var grid = function (title, icon, tiles) { tiles = tiles.filter(Boolean); return tiles.length ? '<h2 class="sec">' + ic(icon) + ' ' + title + '</h2><div class="grid">' + tiles.join('') + '</div>' : ''; };
+    var S = {};
+    // المعلم
+    var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
+    var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div>' +
+      grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار وتمكين والتكليفات والخطة الأسبوعية', 'form'),
+        hasForm('absence') ? fTile(m.forms.filter(function (f) { return f.key === 'absence'; })[0]) : '']) +
+      grid('طلباتي', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form')]) +
+      grid('المدرسة الآن', 'monitor', [opsT, tdayT_]) +
+      (mgr ? '' : vGroups('tch'));
+    // الطالب
+    S.stu = grid('رصد الطلاب', 'upload', m.forms.filter(function (f) { return f.key === 'behavior' || (f.key === 'absence' && !isT); }).map(fTile)) +
+      (mgr ? grid('متابعة الطلاب وأولياء الأمور', 'users', [
+        tile('#/abswarn', 'alert', 'إنذارات الغياب المتكرر', 'طلاب بلغ غيابهم 3 أو 5 أو 10 أيام بدون عذر، وإنذار ولي الأمر بضغطة', 'tool', 't_abswarn'),
+        tile('#/parents', 'users', 'روابط أولياء الأمور وتذكير كلاسيرا', 'رابط متابعة خاص لكل طالب، ورسالة تذكير شهرية بالدخول على كلاسيرا', 'tool')]) : '') +
+      vGroups('stu') + (mgr ? '' : '<div id="kpis"></div>');
+    // الإدارة
+    S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT]) + '<div id="kpis"></div>' +
+      grid('الإدخال', 'upload', m.forms.filter(function (f) { return !/^(absence|behavior)$/.test(f.key); }).map(fTile)) +
+      grid('المعلمون: الانضباط والمساءلة', 'shield', [
+        tile('#/duty', 'shield', 'الحضور والمناوبة والطابور', 'غياب وتأخر المعلمين، المناوبة والإشراف والطابور، ومساءلة مباشرة بالبريد', 'tool'),
+        m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '',
+        tile('#/leave', 'cal', 'استئذان المعلمين', 'اعتماد طلبات الاستئذان مع الحصص والمناوبة وقت الخروج والحد الشهري', 'tool', 't_leave'),
+        tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool'),
+        tile('#/teacher', 'users', 'ملف المعلم الشامل', 'حضوره ومناوباته ومساءلاته وزياراته وكلاسيرا في صفحة واحدة', 'tool')]) +
+      grid('التشغيل اليومي والأداء', 'brief', [
+        tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool'),
+        tile('#/asg', 'clip', 'مهام المعلمين والخطة الأسبوعية', 'تكليف المعلمين باجتماعات ولجان وتسليمات، ومتابعة من سلّم الخطة الأسبوعية', 'tool'),
+        tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool'),
+        tile('#/report', 'chart', 'تقارير الأداء (أسبوعي / شهري)', 'قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة', 'tool')]) +
+      vGroups('adm') + waSetCard() : '';
+    // البرامج
+    S.prg = '<div id="mytmk"></div>' + grid('برنامج تمكين', 'award', [
+        tile('#/tamkeen', 'award', mgr ? 'برنامج تمكين' : 'تمكين – روزنامتي', mgr ? 'روزنامة المجموعات والمعلمين المشرفين وفعاليات كل أسبوع' : 'الإذاعة وكلمة بعد الصلاة وبرنامج الاثنين وفعالية الأسبوع', 'tool'),
+        mgr ? tile('#/tmkswap', 'repeat', 'تأجيل تمكين لغياب مشرف', 'تبديل الإذاعة أو الكلمة مع مجموعة اليوم التالي وإبلاغ المشرفَين', 'tool') : '']) +
+      vGroups('prg');
+    var SECS = [['adm', 'brief', 'الإدارة', 'c1'], ['tch', 'clip', 'المعلم', 'c2'], ['stu', 'users', 'الطالب', 'c5'], ['prg', 'award', 'البرامج', 'c6']]
+      .filter(function (x) { return S[x[0]] && S[x[0]].replace(/<div id="[a-z]+"><\/div>/g, '').length > 0; });
+    var cur = get('home_sec', '');
+    if (!SECS.some(function (x) { return x[0] === cur; })) cur = isT ? 'tch' : (SECS[0] || ['adm'])[0];
+    if (SECS.length > 1) html += '<div class="quick secbar" style="grid-template-columns:repeat(' + SECS.length + ',1fr)">' + SECS.map(function (x) {
+      return '<a href="javascript:void 0" data-sec="' + x[0] + '"' + (x[0] === cur ? ' class="on"' : '') + '><span class="qi ' + x[3] + '">' + ic(x[1]) + '<i class="sbn" id="sbn_' + x[0] + '"></i></span>' + x[2] + '</a>';
+    }).join('') + '</div>';
     html += badgeCard();
-    html += '<div id="alerts"></div><div id="myrec"></div><div id="myleave"></div><div id="mytmk"></div><div id="mysubs"></div><div id="kpis"></div>';
-    if (m.forms.length) {
-      var FIC = { absence: 'userx', behavior: 'flag', violation: 'alert' };
-      html += '<h2 class="sec">' + ic('upload') + ' الإدخال</h2><div class="grid">' + m.forms.map(function (f) {
-        return tile('#/form/' + f.key, FIC[f.key] || 'file', esc(f.title), formHint(f.key), 'form');
-      }).join('') + '</div>';
-    }
-    if (/teacher/.test((u.roles || []).join(','))) html += '<h2 class="sec">' + ic('clip') + ' مهامي اليوم</h2><div class="grid">' + tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار وتمكين والتكليفات والخطة الأسبوعية', 'form') + '</div>';
-    if (/teacher/.test((u.roles || []).join(','))) html += '<h2 class="sec">' + ic('cal') + ' طلباتي</h2><div class="grid">' + tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form') + tile('#/tamkeen', 'award', 'تمكين', 'روزنامتي: الإذاعة وكلمة بعد الصلاة وبرنامج الاثنين وفعالية الأسبوع', 'form') + '</div>';
-    if (mgr) {
-      html += '<h2 class="sec">' + ic('brief') + ' أدوات الإدارة</h2><div class="grid">' +
-        tile('#/asg', 'clip', 'مهام المعلمين والخطة الأسبوعية', 'تكليف المعلمين باجتماعات ولجان وتسليمات، ومتابعة من سلّم الخطة الأسبوعية', 'tool') +
-        tile('#/tamkeen', 'award', 'برنامج تمكين', 'روزنامة المجموعات والمعلمين المشرفين وفعاليات كل أسبوع', 'tool') +
-        tile('#/tmkswap', 'repeat', 'تأجيل تمكين لغياب مشرف', 'تبديل الإذاعة أو الكلمة مع مجموعة اليوم التالي وإبلاغ المشرفَين', 'tool') +
-        tile('#/leave', 'cal', 'استئذان المعلمين', 'اعتماد طلبات الاستئذان مع الحصص والمناوبة وقت الخروج والحد الشهري', 'tool', 't_leave') +
-        tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool') +
-        tile('#/duty', 'shield', 'الحضور والمناوبة والطابور', 'غياب وتأخر المعلمين، المناوبة والإشراف والطابور، ومساءلة مباشرة بالبريد', 'tool') +
-        tile('#/teacher', 'users', 'ملف المعلم الشامل', 'حضوره ومناوباته ومساءلاته وزياراته وكلاسيرا في صفحة واحدة', 'tool') +
-        tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool') +
-        tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool') +
-        (m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '') +
-        tile('#/report', 'chart', 'تقارير الأداء (أسبوعي / شهري)', 'قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة', 'tool') +
-        tile('#/abswarn', 'alert', 'إنذارات الغياب المتكرر', 'طلاب بلغ غيابهم 3 أو 5 أو 10 أيام بدون عذر، وإنذار ولي الأمر بضغطة', 'tool', 't_abswarn') +
-        tile('#/parents', 'users', 'روابط أولياء الأمور وتذكير كلاسيرا', 'رابط متابعة خاص لكل طالب، ورسالة تذكير شهرية بالدخول على كلاسيرا', 'tool') + '</div>';
-    }
-    var groups = {};
-    m.views.forEach(function (v) { (groups[v.group] = groups[v.group] || []).push(v); });
-    Object.keys(groups).forEach(function (g) {
-      html += '<h2 class="sec">' + ic(viewIcon(groups[g][0].key)) + ' ' + esc(g) + '</h2><div class="grid">' + groups[g].map(function (v) {
-        return tile('#/view/' + v.key, viewIcon(v.key), esc(v.title), 'عرض فقط', '', 't_' + v.key);
-      }).join('') + '</div>';
-    });
-    if (mgr) html += waSetCard();
+    html += '<div id="alerts"></div>';
+    SECS.forEach(function (x) { html += '<div class="homesec" data-hs="' + x[0] + '"' + (x[0] === cur ? '' : ' hidden') + '>' + S[x[0]] + '</div>'; });
     if (outbox().length) html += '<h2 class="sec">' + ic('upload') + ' بانتظار الإرسال</h2><div class="grid">' + tile('#/outbox', 'upload', outbox().length + ' إدخال محفوظ في الجهاز', '', 'alert') + '</div>';
     h(html);
     document.getElementById('out').onclick = function () { if (confirm('تسجيل الخروج من هذا الجهاز؟')) logout(); };
     bindBadgeCard();
+    document.querySelectorAll('.secbar [data-sec]').forEach(function (x) {
+      x.onclick = function () {
+        set('home_sec', x.dataset.sec);
+        document.querySelectorAll('.secbar [data-sec]').forEach(function (y) { y.classList.toggle('on', y === x); });
+        document.querySelectorAll('.homesec').forEach(function (y) { y.hidden = y.dataset.hs !== x.dataset.sec; });
+      };
+    });
     var wm = document.getElementById('wamode'); if (wm) wm.onchange = function () { set('wa_mode', wm.value); viewHome(); toast('✓ حُفظت طريقة فتح واتساب على هذا الجهاز'); };
     var cached = get('home', null); if (cached) renderKpis(cached);
     refreshHome();
@@ -544,6 +571,149 @@
     loadMyRec();
     loadMyLeave();
     loadMyTmk();
+    loadMyNow();
+  }
+  // ---------- يومي الآن: أين يجب أن يكون المعلم الآن، وما التالي، ومهام اليوم ----------
+  function riyadhMins() {
+    try { var t = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).split(':'); return (+t[0] % 24) * 60 + (+t[1]); }
+    catch (e) { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+  }
+  function hm2m(s) { var m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  function m2hm(n) { return Math.floor(n / 60) + ':' + ('0' + (n % 60)).slice(-2); }
+  /** خط اليوم الزمني من الجدول: الحصص + الانتظار + المناوبة والإشراف والطابور (بداية ونهاية كل منها) */
+  function dayTimeline(L, S) {
+    var bell = {}; (L.bell || []).forEach(function (x) { bell[String(x.p)] = x; });
+    var brk = bell['الفسحة'] || {}, pv = L.preview || { periods: [], duty: [] }, out = [];
+    (pv.periods || []).forEach(function (x) { var b = bell[String(x.p)] || {}; out.push({ a: hm2m(b.a), e: hm2m(b.b), icon: '📘', kind: 'حصة', title: 'الحصة ' + x.p + ' – فصل ' + x.c, sub: x.s, c: x.c, p: x.p }); });
+    ((S && S.list) || []).forEach(function (r) { var b = bell[String(r.p)] || {}; out.push({ a: hm2m(b.a), e: hm2m(b.b), icon: '🔄', kind: 'حصة انتظار', title: 'انتظار الحصة ' + r.p + ' – فصل ' + r.c, sub: r.s + ' بدلاً من أ. ' + r.t, c: r.c, p: r.p }); });
+    (pv.duty || []).forEach(function (x) {
+      var a = hm2m(x.time); if (a == null) return;
+      var e = x.type === 'إشراف الفسحة' ? Math.max(a + 30, hm2m(brk.b) || 0) : a + (x.type === 'المناوبة الصباحية' ? 20 : 30);
+      out.push({ a: a, e: e, icon: '🛡️', kind: 'مناوبة وإشراف', title: x.type, sub: [x.place && x.place !== 'جميع المراحل' ? x.place : '', x.task || ''].filter(Boolean).join(' – ') });
+    });
+    out = out.filter(function (x) { return x.a != null; }).sort(function (p, q) { return p.a - q.a; });
+    var slot = ''; var n = riyadhMins();
+    (L.bell || []).forEach(function (b) { var a = hm2m(b.a), e = hm2m(b.b); if (a != null && e != null && a <= n && n < e) slot = /^\d+$/.test(String(b.p)) ? 'الحصة ' + b.p : String(b.p); });
+    return { items: out, slot: slot, now: n };
+  }
+  function nowCardHtml(D, opt) {
+    opt = opt || {};
+    var n = D.now, it = D.items, cur = it.filter(function (x) { return x.a <= n && n < (x.e || x.a + 45); }), next = it.filter(function (x) { return x.a > n; })[0];
+    var last = it.length ? Math.max.apply(null, it.map(function (x) { return x.e || x.a; })) : 0;
+    var line = function (x) { return x.icon + ' <b>' + esc(x.title) + '</b>' + (x.sub ? ' <small class="muted">' + esc(x.sub) + '</small>' : ''); };
+    var html = '<div class="card nowcard"><div class="nowhd"><b>⏰ الآن ' + m2hm(n) + '</b>' + (D.slot ? '<span class="chip">' + esc(D.slot) + '</span>' : '') + '</div>';
+    if (cur.length) html += cur.map(function (x) { return '<div class="nowcur">📍 أنت الآن في: ' + line(x) + '<br><small>حتى ' + m2hm(x.e || x.a + 45) + ' · بقي ' + ((x.e || x.a + 45) - n) + ' دقيقة</small>' +
+      (x.c && opt.rec ? ' <button class="btn small" data-nowabs="' + esc(JSON.stringify({ c: String(x.c).split(/\s*\/\s*/)[0], p: x.p, t: '' })) + '">📝 رصد غياب ' + esc(x.c) + '</button>' : '') + '</div>'; }).join('');
+    else if (!it.length) html += '<div class="muted">لا توجد لك حصص ولا مناوبة في جدول اليوم.</div>';
+    else if (n >= last) html += '<div class="nowok">✓ انتهت حصصك ومناوباتك لهذا اليوم.</div>';
+    else html += '<div class="muted">لا حصة ولا مناوبة لك الآن' + (D.slot ? ' (' + esc(D.slot) + ')' : '') + '.</div>';
+    if (next) html += '<div class="nownext">⏭️ التالي ' + m2hm(next.a) + ' (بعد ' + (next.a - n) + ' دقيقة): ' + line(next) + '</div>';
+    if (opt.list && it.length) html += '<div class="nowlist">' + it.map(function (x) {
+      var st = (x.e || x.a + 45) <= n ? 'done' : x.a <= n ? 'on' : '';
+      return '<div class="' + st + '"><span>' + m2hm(x.a) + '</span> ' + x.icon + ' ' + esc(x.title) + (st === 'done' ? ' ✓' : st === 'on' ? ' ◀ الآن' : '') + '</div>';
+    }).join('') + '</div>';
+    if (opt.extra) html += opt.extra;
+    if (opt.link) html += '<a class="btn small" href="#/mytasks" style="margin-top:8px">📋 كل مهامي اليوم (تمكين والتكليفات والخطة)</a>';
+    return html + '</div>';
+  }
+  var nowData = null;
+  function loadMyNow() {
+    var box = document.getElementById('mynow'); if (!box || !state.token) return;
+    var today = todayISO(), d = new Date(today + 'T12:00:00').getDay();
+    if (d === 5 || d === 6) { box.innerHTML = '<div class="card nowcard"><b>🌴 إجازة نهاية الأسبوع</b><div class="muted">اضغط «مهامي اليوم» لترى مهام يوم الدراسة القادم.</div></div>'; return; }
+    Promise.all([
+      api('lvMine', { date: today, from: '05:00', to: '23:00', kind: 'ret' }).catch(function (e) { return { err: e.message }; }),
+      api('subMine').catch(function () { return { list: [] }; }),
+      api('asgMine', { date: today }).catch(function () { return null; })
+    ]).then(function (R) {
+      var L = R[0] || {}, A = R[2];
+      if (L.previewErr) { box.innerHTML = '<div class="card nowcard"><b>📅 اليوم</b><div class="muted">' + esc(L.previewErr) + '</div></div>'; return; }
+      if (L.err) { box.innerHTML = ''; return; }
+      var todo = A ? (A.list || []).filter(function (x) { return !x.done; }) : [];
+      nowData = { L: L, S: R[1], extra: todo.length ? '<div class="nowtodo"><b>📌 تكليفات اليوم (' + todo.length + '):</b> ' + todo.map(function (x) { return esc(x.title) + (x.time ? ' <small>' + esc(x.time) + '</small>' : ''); }).join(' · ') + '</div>' : '' };
+      renderMyNow();
+    });
+  }
+  function renderMyNow() {
+    var box = document.getElementById('mynow'); if (!box || !nowData) return;
+    box.innerHTML = nowCardHtml(dayTimeline(nowData.L, nowData.S), { list: true, link: true, rec: true, extra: nowData.extra });
+    box.querySelectorAll('[data-nowabs]').forEach(function (x) { x.onclick = function () { set('preset_absence', JSON.parse(x.dataset.nowabs)); location.hash = '#/form/absence'; }; });
+  }
+  setInterval(function () { if (document.visibilityState === 'visible' && document.getElementById('mynow')) renderMyNow(); }, 60000);
+  // ---------- شاشة العمليات: كل فصل الآن – الحصة والمادة والمعلم والوقت المتبقي ----------
+  var opsTimer = null, opsData = null, opsAt = 0;
+  function viewOps() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h('<div class="opsw">' + back + '<div class="opsbar"><h1>🖥️ شاشة العمليات</h1><button class="btn small ghost" id="opsfs">⛶ ملء الشاشة</button></div><div id="opshd"></div><div id="opsb"><div class="loading">جارٍ تحميل الجدول…</div></div></div>');
+    document.body.classList.add('wide');
+    document.getElementById('opsfs').onclick = function () { var el = document.documentElement; try { document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen(); } catch (e) {} };
+    var load = function () {
+      return api('opsBoard', {}, 60000).then(function (j) { opsData = j; opsAt = Date.now(); renderOps(); }).catch(function (e) {
+        var b = document.getElementById('opsb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+      });
+    };
+    if (opsData && Date.now() - opsAt < 300000) renderOps();
+    load();
+    clearInterval(opsTimer);
+    opsTimer = setInterval(function () {
+      if (!document.getElementById('opsb')) { clearInterval(opsTimer); return; }
+      if (Date.now() - opsAt > 300000) load(); else renderOps();
+    }, 20000);
+  }
+  function renderOps() {
+    var j = opsData, b = document.getElementById('opsb'), hd = document.getElementById('opshd'); if (!j || !b) return;
+    var n = riyadhMins(), bell = (j.bell || []).map(function (x) { return { p: String(x.p), a: hm2m(x.a), e: hm2m(x.b), ta: x.a, tb: x.b }; }).filter(function (x) { return x.a != null && x.e != null; });
+    var per = bell.filter(function (x) { return /^\d+$/.test(x.p); });
+    var cur = bell.filter(function (x) { return x.a <= n && n < x.e; })[0], nextP = per.filter(function (x) { return x.a > n; })[0];
+    var head;
+    if (j.holiday) head = '<div class="opsnow">🌴 اليوم إجازة – لا توجد حصص</div>';
+    else if (cur) head = '<div class="opsnow"><b>' + (/^\d+$/.test(cur.p) ? 'الحصة ' + cur.p : esc(cur.p)) + '</b> <span>' + cur.ta + ' – ' + cur.tb + '</span> · بقي <b>' + (cur.e - n) + ' د</b>' +
+      (nextP ? ' · ' + (/^\d+$/.test(cur.p) ? 'الحصة ' + nextP.p + ' بعد ' : 'تبدأ الحصة ' + nextP.p + ' بعد ') + '<b>' + (nextP.a - n) + ' د</b>' : ' · آخر حصة اليوم') + '</div>';
+    else if (nextP) head = '<div class="opsnow">⏳ ' + (nextP.p === (per[0] || {}).p ? 'يبدأ اليوم الدراسي' : 'تبدأ الحصة ' + nextP.p) + ' بعد <b>' + (nextP.a - n) + ' د</b> (' + nextP.ta + ')</div>';
+    else head = '<div class="opsnow">✓ انتهى اليوم الدراسي</div>';
+    hd.innerHTML = '<div class="opshead"><div class="opsclock">' + m2hm(n) + '</div><div>' + esc(j.day || '') + ' ' + esc(dualDate(j.date).g) + head + '</div></div>';
+    if (j.holiday) { b.innerHTML = ''; return; }
+    var pNow = cur && /^\d+$/.test(cur.p) ? cur : null, pShow = pNow || nextP;
+    if (!pShow) { b.innerHTML = '<div class="infoline">لا توجد حصص متبقية اليوم.</div>'; return; }
+    var key = function (p, c) { return p + '|' + c; }, R = {}, SB = {};
+    (j.rows || []).forEach(function (x) { R[key(x.p, x.c)] = x; });
+    (j.subs || []).forEach(function (x) { String(x.c).split(/\s*\/\s*/).forEach(function (c) { SB[key(x.p, c.trim())] = x; }); });
+    var onLeave = function (t) { return (j.leaves || []).some(function (l) { var f = hm2m(l.from), e = l.to ? hm2m(l.to) : 24 * 60; return l.t === t && f != null && f <= n && n < e; }); };
+    var pIdx = function (p) { for (var i = 0; i < per.length; i++) if (per[i].p === String(p)) return i; return -1; };
+    var nx = per[pIdx(pShow.p) + 1];
+    var pct = pNow ? Math.round(100 * (n - pNow.a) / (pNow.e - pNow.a)) : 0;
+    var cards = (j.classes || []).map(function (c) {
+      var x = R[key(pShow.p, c)], sb = SB[key(pShow.p, c)], nxt = nx ? R[key(nx.p, c)] : null, st = '', body;
+      if (sb) { st = 'sub'; body = '<div class="opss">' + esc(sb.s || (x && x.s) || '') + '</div><div class="opst">🔄 انتظار: أ. ' + esc(sb.sub) + '</div><small>بدلاً من أ. ' + esc(sb.t) + '</small>'; }
+      else if (x) {
+        st = onLeave(x.t) ? 'bad' : '';
+        body = '<div class="opss">' + esc(x.s) + '</div><div class="opst">أ. ' + esc(x.t) + '</div>' + (st ? '<small>⚠️ المعلم مستأذن الآن</small>' : '');
+      } else { st = 'free'; body = '<div class="opss muted">لا حصة</div>'; }
+      return '<div class="opsc ' + st + '"><div class="opscl">' + esc(c) + '</div>' + body +
+        (pNow ? '<div class="opsbar2"><i style="width:' + pct + '%"></i></div><div class="opsrem">' + (x || sb ? 'بقي ' + (pNow.e - n) + ' د' : '') + '</div>' : '<div class="opsrem">تبدأ ' + pShow.ta + '</div>') +
+        (nxt ? '<div class="opsnx">التالي: ' + esc(nxt.s) + ' – ' + esc(nxt.t) + '</div>' : '') + '</div>';
+    }).join('');
+    b.innerHTML = '<div class="muted" style="font-size:13px;margin:4px 0 8px">' + (pNow ? 'الحصة ' + pNow.p + ' الآن' : 'الحصة ' + pShow.p + ' القادمة') + ' · 🔄 انتظار · ⚠️ معلم مستأذن · يتحدث تلقائياً</div><div class="opsg">' + cards + '</div>';
+  }
+  // ---------- الإدارة: يوم معلم محدد ----------
+  var tdayT = '';
+  function viewTDay() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>👨‍🏫 يوم المعلم الآن</h1><div class="card"><label>المعلم <select id="tdt"><option value="">— اختر المعلم —</option></select></label></div><div id="tdb"></div>');
+    var sel = document.getElementById('tdt'), box = document.getElementById('tdb');
+    var show = function (t) {
+      tdayT = t; if (!t) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
+      api('tchDay', { t: t }, 60000).then(function (j) {
+        if (tdayT !== t) return;
+        if (sel.options.length < 2) fill(j.teachers);
+        if (j.previewErr) { box.innerHTML = '<div class="infoline">' + esc(j.previewErr) + '</div>'; return; }
+        box.innerHTML = nowCardHtml(dayTimeline(j, { list: j.subs || [] }), { list: true });
+      }).catch(function (e) { box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+    };
+    var fill = function (L) { sel.innerHTML = '<option value="">— اختر المعلم —</option>' + (L || []).map(function (t) { return '<option' + (t === tdayT ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join(''); };
+    sel.onchange = function () { show(sel.value); };
+    api('opsBoard', {}, 60000).then(function (j) { var T = {}; (j.rows || []).forEach(function (x) { T[x.t] = 1; }); if (sel.options.length < 2) fill(Object.keys(T).sort(function (a, b) { return a.localeCompare(b); })); if (tdayT) show(tdayT); }).catch(function () {});
   }
   var homeSeq = 0;
   var SEEN = { abs_daily: 1 }; // خانات يختفي إشعارها بمجرد فتحها
@@ -577,6 +747,10 @@
         if (sm) sm.textContent = n + ' ' + b[k].label;
         items.push('<a href="' + (b[k].href || '#/view/' + k) + '"><span class="badge in">' + n + '</span> ' + esc(b[k].label) + '</a>');
       } else if (sm) sm.textContent = 'لا يوجد ما يحتاج متابعة ✓';
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.homesec'), function (sec) {
+      var n = 0; Array.prototype.forEach.call(sec.querySelectorAll('.tile .badge'), function (x) { n += parseInt(x.textContent, 10) || 0; });
+      var el = document.getElementById('sbn_' + sec.dataset.hs); if (el) el.textContent = n ? (n > 99 ? '99+' : n) : '';
     });
     var box = document.getElementById('alerts');
     if (box) box.innerHTML = total ? '<div class="card alerts"><b>' + ic('bell') + ' يحتاج متابعتك (' + total + ')</b>' + items.join('') + '</div>' : '';
@@ -1823,10 +1997,13 @@
       if (R[4]) html += recWarn(R[4]);
       if (leave.length) html += leave.map(function (x) { return '<div class="warnbox">🚪 لديك استئذان ' + esc(x.st) + ': ' + esc(x.kind === 'بدون عودة' ? 'خروج بدون عودة ' + x.from : 'من ' + x.from + ' إلى ' + x.to) + '</div>'; }).join('');
       if (!isToday) html += '<div class="muted" style="font-size:13px;margin-bottom:6px">حصص الانتظار تُوزَّع صباح اليوم نفسه، فتظهر هنا في يومها.</div>';
+      var DT = isToday ? dayTimeline(L, S) : null;
+      if (DT) html = nowCardHtml(DT) + html;
       if (!items.length) html += '<div class="infoline">لا توجد مهام مسجلة لك في هذا اليوم.</div>';
       else html += '<div class="tablewrap pro"><table class="sheet pro"><thead><tr><th>الوقت</th><th>المهمة</th><th>النوع</th><th></th></tr></thead><tbody>' +
         items.map(function (x) {
-          return '<tr class="data"><td data-label="الوقت"><b>' + esc(x.time) + '</b></td><td data-label="المهمة">' + x.icon + ' <b>' + esc(x.title) + '</b>' +
+          var ts = DT && x.t < 9000 ? (function () { var e = hm2m(String(x.time).split('–')[1]) || x.t + 30; return e <= DT.now ? ' past' : x.t <= DT.now ? ' nowrow' : ''; })() : '';
+          return '<tr class="data' + ts + '"><td data-label="الوقت"><b>' + esc(x.time) + '</b>' + (ts === ' nowrow' ? ' <span class="chip ok">الآن</span>' : '') + '</td><td data-label="المهمة">' + x.icon + ' <b>' + esc(x.title) + '</b>' +
             (x.sub ? '<br><small class="muted">' + (x.raw ? x.sub : esc(x.sub)) + '</small>' : '') + '</td><td data-label="النوع"><span class="chip ' + x.cls + '">' + esc(x.kind) + '</span></td><td>' + (x.act || '') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
       if (evt.length) html += '<div class="card" style="border-inline-start:4px solid #8DB56B"><b>🏆 فعالية الأسبوع مع مجموعتك:</b> ' +
@@ -3267,7 +3444,7 @@
 
   function route() {
     renderNetbar();
-    document.body.classList.toggle('wide', /^#\/(view|report|subs)\b/.test(location.hash || ''));
+    document.body.classList.toggle('wide', /^#\/(view|report|subs|ops)\b/.test(location.hash || ''));
     var hash = location.hash || '#/home';
     if (!state.token) { return viewLogin('email'); }
     menu();
@@ -3289,6 +3466,8 @@
     if (m[1] === 'abswarn') return viewAbsWarn();
     if (m[1] === 'parents') return viewParents();
     if (m[1] === 'mytasks') return viewMyTasks();
+    if (m[1] === 'ops') return viewOps();
+    if (m[1] === 'tday') return viewTDay();
     if (m[1] === 'asg') return viewAsg();
     if (m[1] === 'tmkswap') return viewTmkSwap();
     if (m[1] === 'myleave') return viewMyLeave();

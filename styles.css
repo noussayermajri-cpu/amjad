@@ -283,3 +283,48 @@ html[dir=ltr] h2.sec::after{background:linear-gradient(to right,var(--line),tran
 .chip{padding:3px 10px}
 .badgecard{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
 @media (max-width:380px){.quick .qi{width:52px;height:52px;border-radius:17px}.quick a{font-size:11.5px}}
+/* أقسام الرئيسية: الإدارة / المعلم / الطالب / البرامج */
+.secbar{margin:6px 0 10px;padding:10px 6px;background:#fff;border:1px solid var(--line);border-radius:18px}
+.secbar a{cursor:pointer;opacity:.62;transition:opacity .15s}
+.secbar a.on{opacity:1;color:var(--blue-d)}
+.secbar a.on .qi{outline:3px solid #1A9BD7;outline-offset:3px}
+.secbar .qi{position:relative}
+.secbar .sbn{position:absolute;top:-6px;inset-inline-end:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e53935;color:#fff;font:700 11px/20px system-ui;font-style:normal;display:none}
+.secbar .sbn:not(:empty){display:block}
+.homesec[hidden]{display:none!important}
+/* يومي الآن */
+.nowcard{border-inline-start:5px solid #1A9BD7}
+.nowcard .nowhd{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nowcur{background:#e8f6fd;border-radius:12px;padding:9px 10px;margin:6px 0;font-size:14.5px;line-height:1.6}
+.nowcur small{color:#137aab}
+.nownext{background:#f3f8ee;border-radius:12px;padding:8px 10px;margin:6px 0;font-size:13.5px}
+.nowok{color:#4f8a2e;font-weight:700}
+.nowlist{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px;font-size:13px}
+.nowlist>div{padding:3px 0}
+.nowlist>div span{display:inline-block;min-width:42px;font-weight:700;color:var(--blue-d)}
+.nowlist>div.done{opacity:.5;text-decoration:line-through}
+.nowlist>div.on{font-weight:800;color:#137aab}
+.nowtodo{margin-top:8px;font-size:13px;background:#fff8e6;border-radius:10px;padding:7px 9px}
+tr.data.nowrow td{background:#e8f6fd!important}
+tr.data.past td{opacity:.55}
+/* شاشة العمليات */
+.opsbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.opshead{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#1A9BD7,#137aab);color:#fff;border-radius:18px;padding:12px 16px;margin:6px 0 10px}
+.opsclock{font:800 40px/1 system-ui;letter-spacing:1px;direction:ltr}
+.opsnow{font-size:15px;margin-top:4px}
+.opsnow b{font-size:17px}
+.opsg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.opsc{background:#fff;border:1px solid var(--line);border-top:5px solid #8DB56B;border-radius:14px;padding:10px;text-align:center;box-shadow:0 2px 6px rgba(16,40,60,.06)}
+.opsc.sub{border-top-color:#f0a020;background:#fffaf0}
+.opsc.bad{border-top-color:#e53935;background:#fff4f4}
+.opsc.free{opacity:.55}
+.opscl{font:800 22px/1.1 system-ui;color:var(--blue-d)}
+.opss{font-weight:800;margin-top:6px;font-size:15px}
+.opst{font-size:13.5px;margin-top:2px}
+.opsc small{display:block;font-size:12px;color:#a35d00}
+.opsbar2{height:6px;background:#eef3f6;border-radius:4px;margin-top:8px;overflow:hidden}
+.opsbar2 i{display:block;height:100%;background:linear-gradient(90deg,#8DB56B,#1A9BD7)}
+.opsrem{font-size:12.5px;font-weight:700;color:#137aab;margin-top:4px}
+.opsnx{font-size:11.5px;color:#777;margin-top:4px;border-top:1px dashed var(--line);padding-top:4px}
+:fullscreen .opsw{padding:10px}
+:fullscreen .opsg{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}

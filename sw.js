@@ -1,5 +1,5 @@
 // عامل الخدمة: يفتح واجهة التطبيق فوراً من الجهاز ويحدّثها في الخلفية. لا يخزن أي بيانات طلاب أو معلمين.
-var CACHE = 'amjad-shell-v64', BADGE = 'amjad-badge';
+var CACHE = 'amjad-shell-v65', BADGE = 'amjad-badge';
 var SHELL = ['./', 'index.html', 'styles.css', 'i18n.js', 'app.js', 'ios.js', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/logo.png'];
 
