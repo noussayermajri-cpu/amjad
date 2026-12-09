@@ -532,7 +532,7 @@
         tile('#/parents', 'users', 'روابط أولياء الأمور وتذكير كلاسيرا', 'رابط متابعة خاص لكل طالب، ورسالة تذكير شهرية بالدخول على كلاسيرا', 'tool')]) : '') +
       vGroups('stu') + (mgr ? '' : '<div id="kpis"></div>');
     // الإدارة
-    S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT, deptT]) + '<div id="kpis"></div>' +
+    S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT, deptT, tile('#/bells', 'cal', 'التوقيت الزمني للحصص', 'التوقيت الشتوي والصيفي والطارئ: اختيار المعمول به وتعديل أوقات الحصص', 'tool')]) + '<div id="kpis"></div>' +
       grid('الإدخال', 'upload', m.forms.filter(function (f) { return !/^(absence|behavior)$/.test(f.key); }).map(fTile)) +
       grid('المعلمون: الانضباط والمساءلة', 'shield', [
         tile('#/duty', 'shield', 'الحضور والمناوبة والطابور', 'غياب وتأخر المعلمين، المناوبة والإشراف والطابور، ومساءلة مباشرة بالبريد', 'tool'),
@@ -588,12 +588,15 @@
   }
   function hm2m(s) { var m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; }
   function m2hm(n) { return Math.floor(n / 60) + ':' + ('0' + (n % 60)).slice(-2); }
+  /** المرحلة من اسم الفصل: حتى السادس ابتدائي (p)، وما بعده متوسط وثانوي (s) */
+  function stageOf(c) { var m = String(c || '').match(/(\d+)/); return m && +m[1] <= 6 ? 'p' : 's'; }
+  function bellMapFor(L, c) { var arr = (L && L.bells && L.bells[stageOf(c)]) || (L && L.bell) || [], o = {}; arr.forEach(function (x) { o[String(x.p)] = x; }); return o; }
   /** خط اليوم الزمني من الجدول: الحصص + الانتظار + المناوبة والإشراف والطابور (بداية ونهاية كل منها) */
   function dayTimeline(L, S) {
     var bell = {}; (L.bell || []).forEach(function (x) { bell[String(x.p)] = x; });
     var brk = bell['الفسحة'] || {}, pv = L.preview || { periods: [], duty: [] }, out = [];
-    (pv.periods || []).forEach(function (x) { var b = bell[String(x.p)] || {}; out.push({ a: hm2m(b.a), e: hm2m(b.b), icon: '📘', kind: 'حصة', title: 'الحصة ' + x.p + ' – فصل ' + x.c, sub: x.s, c: x.c, p: x.p }); });
-    ((S && S.list) || []).forEach(function (r) { var b = bell[String(r.p)] || {}; out.push({ a: hm2m(b.a), e: hm2m(b.b), icon: '🔄', kind: 'حصة انتظار', title: 'انتظار الحصة ' + r.p + ' – فصل ' + r.c, sub: r.s + ' بدلاً من أ. ' + r.t, c: r.c, p: r.p }); });
+    (pv.periods || []).forEach(function (x) { var b = bell[String(x.p)] || {}, tm = String(x.time || '').split('–'); out.push({ a: hm2m(tm[0]) != null ? hm2m(tm[0]) : hm2m(b.a), e: hm2m(tm[1]) != null ? hm2m(tm[1]) : hm2m(b.b), icon: '📘', kind: 'حصة', title: 'الحصة ' + x.p + ' – فصل ' + x.c, sub: x.s, c: x.c, p: x.p }); });
+    ((S && S.list) || []).forEach(function (r) { var b = bellMapFor(L, r.c)[String(r.p)] || bell[String(r.p)] || {}; out.push({ a: hm2m(b.a), e: hm2m(b.b), icon: '🔄', kind: 'حصة انتظار', title: 'انتظار الحصة ' + r.p + ' – فصل ' + r.c, sub: r.s + ' بدلاً من أ. ' + r.t, c: r.c, p: r.p }); });
     (pv.duty || []).forEach(function (x) {
       var a = hm2m(x.time); if (a == null) return;
       var e = x.type === 'إشراف الفسحة' ? Math.max(a + 30, hm2m(brk.b) || 0) : a + (x.type === 'المناوبة الصباحية' ? 20 : 30);
@@ -670,38 +673,43 @@
   }
   function renderOps() {
     var j = opsData, b = document.getElementById('opsb'), hd = document.getElementById('opshd'); if (!j || !b) return;
-    var n = riyadhMins(), bell = (j.bell || []).map(function (x) { return { p: String(x.p), a: hm2m(x.a), e: hm2m(x.b), ta: x.a, tb: x.b }; }).filter(function (x) { return x.a != null && x.e != null; });
-    var per = bell.filter(function (x) { return /^\d+$/.test(x.p); });
-    var cur = bell.filter(function (x) { return x.a <= n && n < x.e; })[0], nextP = per.filter(function (x) { return x.a > n; })[0];
-    var head;
-    if (j.holiday) head = '<div class="opsnow">🌴 اليوم إجازة – لا توجد حصص</div>';
-    else if (cur) head = '<div class="opsnow"><b>' + (/^\d+$/.test(cur.p) ? 'الحصة ' + cur.p : esc(cur.p)) + '</b> <span>' + cur.ta + ' – ' + cur.tb + '</span> · بقي <b>' + (cur.e - n) + ' د</b>' +
-      (nextP ? ' · ' + (/^\d+$/.test(cur.p) ? 'الحصة ' + nextP.p + ' بعد ' : 'تبدأ الحصة ' + nextP.p + ' بعد ') + '<b>' + (nextP.a - n) + ' د</b>' : ' · آخر حصة اليوم') + '</div>';
-    else if (nextP) head = '<div class="opsnow">⏳ ' + (nextP.p === (per[0] || {}).p ? 'يبدأ اليوم الدراسي' : 'تبدأ الحصة ' + nextP.p) + ' بعد <b>' + (nextP.a - n) + ' د</b> (' + nextP.ta + ')</div>';
-    else head = '<div class="opsnow">✓ انتهى اليوم الدراسي</div>';
-    hd.innerHTML = '<div class="opshead"><div class="opsclock">' + m2hm(n) + '</div><div>' + esc(dualDate(j.date).g) + head + '</div></div>';
+    var n = riyadhMins();
+    var mk = function (arr) { return (arr || []).map(function (x) { return { p: String(x.p), a: hm2m(x.a), e: hm2m(x.b), ta: x.a, tb: x.b }; }).filter(function (x) { return x.a != null && x.e != null; }); };
+    var B = { s: mk((j.bells && j.bells.s) || j.bell), p: mk((j.bells && j.bells.p) || j.bell) };
+    var state_ = function (bell) {
+      var per = bell.filter(function (x) { return /^\d+$/.test(x.p); });
+      var cur = bell.filter(function (x) { return x.a <= n && n < x.e; })[0], nx = per.filter(function (x) { return x.a > n; })[0];
+      return { per: per, cur: cur, pNow: cur && /^\d+$/.test(cur.p) ? cur : null, next: nx };
+    };
+    var line = function (lbl, st) {
+      if (st.cur) return '<div class="opsnow"><b>' + lbl + ':</b> ' + (/^\d+$/.test(st.cur.p) ? 'الحصة ' + st.cur.p : esc(st.cur.p)) + ' <span>' + st.cur.ta + '–' + st.cur.tb + '</span> · بقي <b>' + (st.cur.e - n) + ' د</b>' + (st.next ? ' · الحصة ' + st.next.p + ' بعد <b>' + (st.next.a - n) + ' د</b>' : ' · آخر حصة') + '</div>';
+      if (st.next) return '<div class="opsnow"><b>' + lbl + ':</b> ' + (st.next.p === (st.per[0] || {}).p ? 'يبدأ اليوم' : 'بين الحصص – تبدأ الحصة ' + st.next.p) + ' بعد <b>' + (st.next.a - n) + ' د</b> (' + st.next.ta + ')</div>';
+      return '<div class="opsnow"><b>' + lbl + ':</b> ✓ انتهى اليوم الدراسي</div>';
+    };
+    var SS = { s: state_(B.s), p: state_(B.p) };
+    var same = JSON.stringify(B.s) === JSON.stringify(B.p);
+    var modeTxt = j.bells && j.bells.mode ? ' · التوقيت: ' + esc(j.bells.mode) : '';
+    var head = j.holiday ? '<div class="opsnow">🌴 اليوم إجازة – لا توجد حصص</div>' : same ? line('المدرسة', SS.s) : line('المتوسط والثانوي', SS.s) + line('الابتدائي', SS.p);
+    hd.innerHTML = '<div class="opshead"><div class="opsclock">' + m2hm(n) + '</div><div>' + esc(dualDate(j.date).g) + modeTxt + head + '</div></div>';
     if (j.holiday) { b.innerHTML = ''; return; }
-    var pNow = cur && /^\d+$/.test(cur.p) ? cur : null, pShow = pNow || nextP;
-    if (!pShow) { b.innerHTML = '<div class="infoline">لا توجد حصص متبقية اليوم.</div>'; return; }
     var key = function (p, c) { return p + '|' + c; }, R = {}, SB = {};
     (j.rows || []).forEach(function (x) { R[key(x.p, x.c)] = x; });
     (j.subs || []).forEach(function (x) { String(x.c).split(/\s*\/\s*/).forEach(function (c) { SB[key(x.p, c.trim())] = x; }); });
     var onLeave = function (t) { return (j.leaves || []).some(function (l) { var f = hm2m(l.from), e = l.to ? hm2m(l.to) : 24 * 60; return l.t === t && f != null && f <= n && n < e; }); };
-    var pIdx = function (p) { for (var i = 0; i < per.length; i++) if (per[i].p === String(p)) return i; return -1; };
-    var nx = per[pIdx(pShow.p) + 1];
-    var pct = pNow ? Math.round(100 * (n - pNow.a) / (pNow.e - pNow.a)) : 0;
     var cards = (j.classes || []).map(function (c) {
-      var x = R[key(pShow.p, c)], sb = SB[key(pShow.p, c)], nxt = nx ? R[key(nx.p, c)] : null, st = '', body;
-      if (sb) { st = 'sub'; body = '<div class="opss">' + esc(sb.s || (x && x.s) || '') + '</div><div class="opst">🔄 انتظار: أ. ' + esc(sb.sub) + '</div><small>بدلاً من أ. ' + esc(sb.t) + '</small>'; }
-      else if (x) {
-        st = onLeave(x.t) ? 'bad' : '';
-        body = '<div class="opss">' + esc(x.s) + '</div><div class="opst">أ. ' + esc(x.t) + '</div>' + (st ? '<small>⚠️ المعلم مستأذن الآن</small>' : '');
-      } else { st = 'free'; body = '<div class="opss muted">لا حصة</div>'; }
-      return '<div class="opsc ' + st + '"><div class="opscl">' + esc(c) + '</div>' + body +
-        (pNow ? '<div class="opsbar2"><i style="width:' + pct + '%"></i></div><div class="opsrem">' + (x || sb ? 'بقي ' + (pNow.e - n) + ' د' : '') + '</div>' : '<div class="opsrem">تبدأ ' + pShow.ta + '</div>') +
+      var st = SS[stageOf(c)], pNow = st.pNow, pShow = pNow || st.next;
+      if (!pShow) return '<div class="opsc free"><div class="opscl">' + esc(c) + '</div><div class="opss muted">انتهى اليوم</div></div>';
+      var idx = -1; st.per.forEach(function (x, i) { if (x.p === pShow.p) idx = i; });
+      var nx = st.per[idx + 1], x = R[key(pShow.p, c)], sb = SB[key(pShow.p, c)], nxt = nx ? R[key(nx.p, c)] : null, cls = '', body;
+      if (sb) { cls = 'sub'; body = '<div class="opss">' + esc(sb.s || (x && x.s) || '') + '</div><div class="opst">🔄 انتظار: أ. ' + esc(sb.sub) + '</div><small>بدلاً من أ. ' + esc(sb.t) + '</small>'; }
+      else if (x) { cls = onLeave(x.t) ? 'bad' : ''; body = '<div class="opss">' + esc(x.s) + '</div><div class="opst">أ. ' + esc(x.t) + '</div>' + (cls ? '<small>⚠️ المعلم مستأذن الآن</small>' : ''); }
+      else { cls = 'free'; body = '<div class="opss muted">لا حصة</div>'; }
+      var pct = pNow ? Math.round(100 * (n - pNow.a) / (pNow.e - pNow.a)) : 0;
+      return '<div class="opsc ' + cls + '"><div class="opscl">' + esc(c) + '</div><div class="opsp">' + (pNow ? 'الحصة ' + pNow.p : 'القادمة: الحصة ' + pShow.p) + (stageOf(c) === 'p' && !same ? ' · عن بُعد' : '') + '</div>' + body +
+        (pNow ? '<div class="opsbar2"><i style="width:' + pct + '%"></i></div><div class="opsrem">' + (x || sb ? 'بقي ' + (pNow.e - n) + ' د' : '') + '</div>' : '<div class="opsrem">تبدأ ' + pShow.ta + ' (بعد ' + (pShow.a - n) + ' د)</div>') +
         (nxt ? '<div class="opsnx">التالي: ' + esc(nxt.s) + ' – ' + esc(nxt.t) + '</div>' : '') + '</div>';
     }).join('');
-    b.innerHTML = '<div class="muted" style="font-size:13px;margin:4px 0 8px">' + (pNow ? 'الحصة ' + pNow.p + ' الآن' : 'الحصة ' + pShow.p + ' القادمة') + ' · 🔄 انتظار · ⚠️ معلم مستأذن · يتحدث تلقائياً</div><div class="opsg">' + cards + '</div>';
+    b.innerHTML = '<div class="muted" style="font-size:13px;margin:4px 0 8px">🔄 انتظار · ⚠️ معلم مستأذن · كل فصل حسب توقيت مرحلته · يتحدث تلقائياً</div><div class="opsg">' + cards + '</div>';
   }
   // ---------- الإدارة: يوم معلم محدد ----------
   var tdayT = '';
@@ -766,7 +774,7 @@
     var keys = DEPTS.map(function (d) { return d.k; }).concat(D.other.tch.length ? ['other'] : []).filter(function (k) { return D[k].tch.length; });
     if (!deptCur || keys.indexOf(deptCur) < 0) { deptCur = keys[0]; keys.forEach(function (k) { if (D[k].tch.some(function (x) { return x.t === me; })) deptCur = k; }); }
     var n = riyadhMins(), bell = {}; (j.bell || []).forEach(function (x) { bell[String(x.p)] = x; });
-    var curP = ''; (j.bell || []).forEach(function (x) { var a = hm2m(x.a), e = hm2m(x.b); if (/^\d+$/.test(String(x.p)) && a <= n && n < e) curP = String(x.p); });
+    var curOf = function (c) { var cp = ''; ((j.bells && j.bells[stageOf(c)]) || j.bell || []).forEach(function (x) { var a = hm2m(x.a), e = hm2m(x.b); if (/^\d+$/.test(String(x.p)) && a <= n && n < e) cp = String(x.p); }); return cp; };
     var maxP = 0; (j.sch || []).forEach(function (r) { if (+r[2] > maxP) maxP = +r[2]; });
     var X = D[deptCur], d = X.d;
     var subjPer = {}; X.tch.forEach(function (t) { t.rows.forEach(function (r) { subjPer[r.s] = (subjPer[r.s] || 0) + 1; }); });
@@ -782,11 +790,11 @@
         [1, 2, 3, 4, 5].map(function (wd) {
           return '<tr' + (wd === j.wd && !j.holiday ? ' class="td"' : '') + '><th>' + DAYN[wd] + '</th>' + [1, 2, 3, 4, 5, 6, 7].slice(0, maxP).map(function (p) {
             var r = t.rows.filter(function (y) { return y.wd === wd && y.p === p; })[0];
-            var on = wd === j.wd && String(p) === curP && !j.holiday;
+            var on = r && wd === j.wd && String(p) === curOf(r.c) && !j.holiday;
             return '<td class="' + (r ? 'f' : '') + (on ? ' on' : '') + '" title="' + (r ? esc(r.s + ' – ' + r.c) : '') + '">' + (r ? esc(r.c) : '') + '</td>';
           }).join('') + '</tr>';
         }).join('') + '</table>';
-      var nowR = today.filter(function (r) { return String(r.p) === curP; })[0];
+      var nowR = today.filter(function (r) { return String(r.p) === curOf(r.c); })[0];
       return '<div class="card dpt' + (t.t === me ? ' me' : '') + '"><div class="dpth"><b>أ. ' + esc(t.t) + '</b><span class="chip">' + t.rows.length + ' حصة/أسبوع</span></div>' + subj +
         '<div class="dptoday">' + (j.holiday ? 'اليوم إجازة' : nowR ? '📍 الآن: الحصة ' + nowR.p + ' – ' + esc(nowR.s) + ' – فصل ' + esc(nowR.c) : today.length ? 'اليوم: ' + today.map(function (r) { return 'ح' + r.p + ' ' + esc(r.c); }).join(' · ') : 'لا حصص له اليوم') + '</div>' +
         '<details><summary>الجدول الأسبوعي</summary>' + grid + '</details></div>';
@@ -794,6 +802,58 @@
     html += '<div class="muted" style="font-size:12.5px;margin-top:8px">يُنسب المعلم للقسم الذي يدرّس فيه أكثر حصصه، وتظهر كل مواده تحت اسمه. المصدر: جدول المعلمين المعتمد.</div>';
     b.innerHTML = html;
     b.querySelectorAll('[data-dp]').forEach(function (x) { x.onclick = function () { deptCur = x.dataset.dp; renderDepts(); }; });
+  }
+  // ---------- الإدارة: التوقيت (شتوي / صيفي / طوارئ) ----------
+  var bellD = null, bellEdit = '';
+  function viewBells() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>⏰ التوقيت الزمني للحصص</h1><div id="blb"><div class="loading">جارٍ التحميل…</div></div>');
+    api('bellGet', {}, 60000).then(function (j) { bellD = j; drawBells(); }).catch(function (e) { var b = document.getElementById('blb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  function drawBells() {
+    var b = document.getElementById('blb'); if (!b || !bellD) return;
+    var j = bellD, mgr = (menu().subs || /admin|director|supervisor/.test(((state.user || {}).roles || []).join(',')));
+    var DESC = { 'شتوي': 'التوقيت الشتوي المعتاد', 'صيفي': 'يبدأ 6:30 · الحصة ساعة · فسحة نصف ساعة بعد الثالثة', 'طوارئ': 'الابتدائي عن بُعد (كلاسيرا) · المتوسط والثانوي حضوري' };
+    var html = '<div class="card"><b>التوقيت المعمول به الآن</b><div class="bmodes">' + j.modes.map(function (m) {
+      return '<button class="bmode' + (m === j.mode ? ' on' : '') + '" data-mode="' + esc(m) + '"' + (mgr ? '' : ' disabled') + '><b>' + (m === 'شتوي' ? '❄️' : m === 'صيفي' ? '☀️' : '🚨') + ' التوقيت ' + (m === 'طوارئ' ? 'الطارئ' : esc(m)) + '</b><small>' + esc(DESC[m] || '') + '</small>' + (m === j.mode ? '<i>✓ المعمول به</i>' : '') + '</button>';
+    }).join('') + '</div><div class="muted" style="font-size:12.5px">في الشتوي والصيفي: يومَي الأربعاء والخميس تنقص كل حصة بعد الفسحة 10 دقائق تلقائياً. يتغير التوقيت في التطبيق كله فوراً (شاشة العمليات، يومي، المهام، الاستئذان، الرصد).</div></div>';
+    var today = j.today || {}, same = JSON.stringify(today.p) === JSON.stringify(today.s);
+    var tbl = function (arr) { return '<table class="btbl"><tr><th>الحصة</th><th>من</th><th>إلى</th><th>المدة</th></tr>' + (arr || []).map(function (x) { var d = hm2m(x.b) - hm2m(x.a); return '<tr' + (/^\d+$/.test(x.p) ? '' : ' class="brk"') + '><td>' + (/^\d+$/.test(x.p) ? 'الحصة ' + esc(x.p) : esc(x.p)) + '</td><td>' + esc(x.a) + '</td><td>' + esc(x.b) + '</td><td>' + d + ' د</td></tr>'; }).join('') + '</table>'; };
+    html += '<div class="card"><b>📅 توقيت اليوم (' + esc(j.mode) + ')</b>' + (same ? tbl(today.s) : '<div class="bcols"><div><div class="bst">المتوسط والثانوي</div>' + tbl(today.s) + '</div><div><div class="bst">الابتدائي</div>' + tbl(today.p) + '</div></div>') + '</div>';
+    // الجداول الثلاثة
+    j.modes.forEach(function (m) {
+      var rows = j.rows.filter(function (r) { return r.m === m; }), stages = [];
+      rows.forEach(function (r) { if (stages.indexOf(r.st) < 0) stages.push(r.st); });
+      var ed = bellEdit === m;
+      html += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b>' + (m === 'شتوي' ? '❄️' : m === 'صيفي' ? '☀️' : '🚨') + ' التوقيت ' + (m === 'طوارئ' ? 'الطارئ' : esc(m)) + (m === j.mode ? ' <span class="chip ok">المعمول به</span>' : '') + '</b>' +
+        (mgr ? (ed ? '<span><button class="btn small" data-bsave="' + esc(m) + '">💾 حفظ</button> <button class="btn small ghost" data-bcancel="1">إلغاء</button></span>' : '<button class="btn small ghost" data-bedit="' + esc(m) + '">✏️ تعديل الأوقات</button>') : '') + '</div>';
+      html += '<div class="bcols">' + stages.map(function (st) {
+        var rs = rows.filter(function (r) { return r.st === st; });
+        return '<div>' + (stages.length > 1 || st !== 'الكل' ? '<div class="bst">' + esc(st === 'الكل' ? 'جميع المراحل' : st) + '</div>' : '') + '<table class="btbl"><tr><th>الحصة</th><th>من</th><th>إلى</th></tr>' + rs.map(function (r) {
+          var k = j.rows.indexOf(r);
+          return '<tr' + (/^\d+$/.test(r.p) ? '' : ' class="brk"') + '><td>' + (/^\d+$/.test(r.p) ? 'الحصة ' + esc(r.p) : esc(r.p)) + '</td>' +
+            (ed ? '<td><input class="bin" data-k="' + k + '" data-f="a" value="' + esc(r.a) + '" inputmode="numeric"></td><td><input class="bin" data-k="' + k + '" data-f="b" value="' + esc(r.b) + '" inputmode="numeric"></td>' : '<td>' + esc(r.a) + '</td><td>' + esc(r.b) + '</td>') + '</tr>';
+        }).join('') + '</table></div>';
+      }).join('') + '</div>' + (m !== 'طوارئ' ? '<div class="muted" style="font-size:12px;margin-top:4px">الأربعاء والخميس: كل حصة بعد الفسحة أقصر 10 دقائق (تُحسب تلقائياً).</div>' : '') + '</div>';
+    });
+    if (j.url) html += '<div class="muted" style="font-size:12.5px">يمكن أيضاً تعديل الأوقات أو إضافة صفوف من ورقة <a href="' + esc(j.url) + '" target="_blank" rel="noopener">«جداول التوقيت»</a>.</div>';
+    b.innerHTML = html;
+    b.querySelectorAll('[data-mode]').forEach(function (x) {
+      x.onclick = function () {
+        var m = x.dataset.mode; if (m === j.mode) return;
+        if (!confirm('تغيير التوقيت المعمول به إلى «' + m + '»؟ سيتغير في التطبيق لجميع المستخدمين.')) return;
+        x.disabled = true; api('bellSet', { mode: m }, 60000).then(function (r) { bellD = r; opsData = null; ttData = null; drawBells(); toast('✓ صار التوقيت المعمول به: ' + m); }).catch(function (e) { x.disabled = false; toast(e.message, 6000); });
+      };
+    });
+    b.querySelectorAll('[data-bedit]').forEach(function (x) { x.onclick = function () { bellEdit = x.dataset.bedit; drawBells(); }; });
+    b.querySelectorAll('[data-bcancel]').forEach(function (x) { x.onclick = function () { bellEdit = ''; drawBells(); }; });
+    b.querySelectorAll('[data-bsave]').forEach(function (x) {
+      x.onclick = function () {
+        var rows = j.rows.map(function (r) { return { m: r.m, st: r.st, p: r.p, a: r.a, b: r.b }; });
+        b.querySelectorAll('.bin').forEach(function (inp) { rows[+inp.dataset.k][inp.dataset.f] = inp.value.trim().replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[.٫]/g, ':'); });
+        x.disabled = true; api('bellSet', { rows: rows }, 60000).then(function (r) { bellD = r; bellEdit = ''; opsData = null; ttData = null; drawBells(); toast('✓ حُفظت الأوقات'); }).catch(function (e) { x.disabled = false; toast(e.message, 7000); });
+      };
+    });
   }
   var homeSeq = 0;
   var SEEN = { abs_daily: 1 }; // خانات يختفي إشعارها بمجرد فتحها
@@ -1534,11 +1594,26 @@
       var j = D.data, b = document.getElementById('dub');
       if (j.sheetUrl) document.getElementById('dus').href = j.sheetUrl;
       if (j.weekend || !j.groups.length) { b.innerHTML = '<div class="infoline">' + esc(j.day) + ' – لا توجد مناوبات في هذا اليوم.</div>'; return; }
+      // الأجزاء الخمسة بالترتيب، كل جزء في تبويب مستقل
+      var PARTS = [['المناوبة الصباحية', '🌅 المناوبة الصباحية'], ['الطابور الصباحي', '🧍 الطابور الصباحي'], ['حضور الدوام', '🕕 الحضور والغياب والتأخر'], ['إشراف الفسحة', '☕ إشراف الفسح'], ['المناوبة المسائية', '🌇 المناوبة المسائية']];
+      var known = PARTS.map(function (x) { return x[0]; });
+      j.groups.forEach(function (g) { if (known.indexOf(g.type) < 0) { known.push(g.type); PARTS.push([g.type, '• ' + g.type]); } });
+      var pst = function (k) { var t = 0, d = 0, bad = 0; j.groups.forEach(function (g) { if (g.type !== k) return; g.slots.forEach(function (s) { t++; if (s.status) d++; if (s.status && s.status !== 'موجود') bad++; }); }); return { t: t, d: d, bad: bad }; };
+      var avail = PARTS.filter(function (x) { return pst(x[0]).t; });
+      if (!D.tab || !avail.some(function (x) { return x[0] === D.tab; })) { var firstOpen = avail.filter(function (x) { var q = pst(x[0]); return q.d < q.t; })[0]; D.tab = (firstOpen || avail[0] || [''])[0]; }
       var left = j.sum.total - j.sum.here - j.sum.absent;
       var html = '<div class="card" style="text-align:center"><div style="font-size:15px">' + esc(j.day + ' ' + j.date.split('-').reverse().join('/')) + '</div>' +
         '<div class="kpis" style="margin-top:8px"><div class="kpi"><b style="color:var(--green)">' + j.sum.here + '</b><span>موجود</span></div>' +
         '<div class="kpi"><b style="color:#c0392b">' + j.sum.absent + '</b><span>غير موجود / متأخر</span></div><div class="kpi"><b>' + left + '</b><span>لم يُرصد</span></div></div></div>';
+      html += '<div class="dutabs">' + avail.map(function (x, i) {
+        var q = pst(x[0]), done = q.d >= q.t;
+        return '<button class="dutab' + (x[0] === D.tab ? ' on' : '') + (done ? ' done' : '') + '" data-tab="' + esc(x[0]) + '"><span class="dun">' + (i + 1) + '</span>' + esc(x[1]) +
+          '<small>' + (done ? '✓ ' : '') + q.d + ' / ' + q.t + (q.bad ? ' · ✗ ' + q.bad : '') + '</small></button>';
+      }).join('') + '</div>';
+      var cur = PARTS.filter(function (x) { return x[0] === D.tab; })[0] || ['', ''];
+      html += '<div class="duhead">' + esc(cur[1]) + '</div>';
       j.groups.forEach(function (g, gi) {
+        if (g.type !== D.tab) return;
         html += '<h2 class="sec">' + (TIC[g.type] || '•') + ' ' + esc(g.type) + (g.place && g.place !== 'جميع المراحل' ? ' – ' + esc(g.place) : '') + (g.type === 'الطابور الصباحي' || g.type === 'حضور الدوام' ? ' <small class="muted">' + g.slots.length + ' معلم</small>' : '') +
           (g.time ? ' <small class="muted">(' + esc(g.time) + ')</small>' : '') + '</h2>';
         g.slots.forEach(function (s, si) {
@@ -1557,7 +1632,11 @@
             '</div>' + (!s.inList ? '<div class="muted" style="font-size:12px;margin-top:4px">ليس في قائمة المعلمين، فلا تصدر له مساءلة من التطبيق.</div>' : '') + '</div>';
         });
       });
+      var ix = -1; avail.forEach(function (x, i) { if (x[0] === D.tab) ix = i; });
+      if (ix >= 0) html += '<div class="dunav">' + (ix > 0 ? '<button class="btn small ghost" data-tab="' + esc(avail[ix - 1][0]) + '">→ ' + esc(avail[ix - 1][1]) + '</button>' : '<span></span>') +
+        (ix < avail.length - 1 ? '<button class="btn small" data-tab="' + esc(avail[ix + 1][0]) + '">' + esc(avail[ix + 1][1]) + ' ←</button>' : '') + '</div>';
       b.innerHTML = html;
+      Array.prototype.forEach.call(b.querySelectorAll('[data-tab]'), function (x) { x.onclick = function () { D.tab = x.dataset.tab; draw(); var t = b.querySelector('.dutabs'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }; });
       Array.prototype.forEach.call(b.querySelectorAll('[data-m]'), function (x) {
         x.onclick = function () { var s = j.groups[+x.dataset.g].slots[+x.dataset.s], st = x.dataset.m; if (st === s.status && st) return; if (st === 'موجود' || st === '') mark(x, s, st, false, ''); else ask(s, st); };
       });
@@ -2033,7 +2112,7 @@
       // حصص الانتظار (اليوم)
       var subs = S.list || [];
       subs.forEach(function (r) {
-        var bt = bell[String(r.p)] || {};
+        var bt = bellMapFor(L, r.c)[String(r.p)] || bell[String(r.p)] || {};
         items.push({ t: mins(bt.a), time: bt.a ? bt.a + '–' + bt.b : 'الحصة ' + r.p, icon: '🔄', kind: 'حصة انتظار', cls: 'bad', title: 'انتظار الحصة ' + r.p + ' – فصل ' + r.c,
           sub: esc(r.s) + ' بدلاً من أ. ' + esc(r.t), raw: true,
           act: '<button class="btn small" data-subabs="' + esc(JSON.stringify({ c: r.c, p: r.p, t: r.t })) + '">📝 رصد غياب ' + esc(r.c) + '</button>' });
@@ -3547,6 +3626,7 @@
     if (m[1] === 'parents') return viewParents();
     if (m[1] === 'mytasks') return viewMyTasks();
     if (m[1] === 'ops') return viewOps();
+    if (m[1] === 'bells') return viewBells();
     if (m[1] === 'depts') return viewDepts();
     if (m[1] === 'tday') return viewTDay();
     if (m[1] === 'asg') return viewAsg();
