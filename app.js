@@ -4,6 +4,8 @@
   var API = window.AMJAD_API_URL;
   var $app = document.getElementById('app');
   var LS = window.localStorage;
+  // برنامج تمكين موقوف مؤقتاً (إعادة تهيئة الروزنامة) — اجعلها false لإعادته
+  var TMK_OFF = true;
 
   // ---------- تخزين محلي ----------
   function get(k, d) { try { var v = LS.getItem('amjad_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
@@ -519,11 +521,11 @@
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
     var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div>' +
-      grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار وتمكين والتكليفات والخطة الأسبوعية', 'form'),
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div>' +
+      grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'),
         hasForm('absence') ? fTile(m.forms.filter(function (f) { return f.key === 'absence'; })[0]) : '']) +
       grid('طلباتي', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form')]) +
-      grid('المدرسة الآن', 'monitor', [opsT, tdayT_, deptT]) +
+      (mgr ? grid('المدرسة الآن', 'monitor', [opsT, tdayT_, deptT]) : '') +
       (mgr ? '' : vGroups('tch'));
     // الطالب
     S.stu = grid('رصد الطلاب', 'upload', m.forms.filter(function (f) { return f.key === 'behavior' || (f.key === 'absence' && !isT); }).map(fTile)) +
@@ -538,8 +540,10 @@
         tile('#/duty', 'shield', 'الحضور والمناوبة والطابور', 'غياب وتأخر المعلمين، المناوبة والإشراف والطابور، ومساءلة مباشرة بالبريد', 'tool'),
         m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '',
         tile('#/leave', 'cal', 'استئذان المعلمين', 'اعتماد طلبات الاستئذان مع الحصص والمناوبة وقت الخروج والحد الشهري', 'tool', 't_leave'),
+        tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل، مع تنبيه للمعلم ومساءلة تلقائية عند تأخره مرتين في الأسبوع', 'tool'),
         tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool'),
-        tile('#/teacher', 'users', 'ملف المعلم الشامل', 'حضوره ومناوباته ومساءلاته وزياراته وكلاسيرا في صفحة واحدة', 'tool')]) +
+        tile('#/teacher', 'users', 'ملف المعلم الشامل', 'حضوره ومناوباته ومساءلاته وزياراته وكلاسيرا في صفحة واحدة', 'tool'),
+        tile('#/gm', 'file', 'قرار المدير العام في المساءلات', 'رأي المدير العام للمجمع وقراره النهائي وتوقيعه بعد قرار الإدارة', 'tool', 't_gm')]) +
       grid('التشغيل اليومي والأداء', 'brief', [
         tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool'),
         tile('#/asg', 'clip', 'مهام المعلمين والخطة الأسبوعية', 'تكليف المعلمين باجتماعات ولجان وتسليمات، ومتابعة من سلّم الخطة الأسبوعية', 'tool'),
@@ -548,7 +552,7 @@
         tile('#/report', 'chart', 'تقارير الأداء (أسبوعي / شهري)', 'قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة', 'tool')]) +
       vGroups('adm') + waSetCard() : '';
     // البرامج
-    S.prg = '<div id="mytmk"></div>' + grid('برنامج تمكين', 'award', [
+    S.prg = TMK_OFF ? vGroups('prg') : '<div id="mytmk"></div>' + grid('برنامج تمكين', 'award', [
         tile('#/tamkeen', 'award', mgr ? 'برنامج تمكين' : 'تمكين – روزنامتي', mgr ? 'روزنامة المجموعات والمعلمين المشرفين وفعاليات كل أسبوع' : 'الإذاعة وكلمة بعد الصلاة وبرنامج الاثنين وفعالية الأسبوع', 'tool'),
         mgr ? tile('#/tmkswap', 'repeat', 'تأجيل تمكين لغياب مشرف', 'تبديل الإذاعة أو الكلمة مع مجموعة اليوم التالي وإبلاغ المشرفَين', 'tool') : '']) +
       vGroups('prg');
@@ -577,6 +581,7 @@
     var cached = get('home', null); if (cached) renderKpis(cached);
     refreshHome();
     loadMySubs();
+    loadMyMirror();
     loadMyRec();
     loadMyLeave();
     loadMyTmk();
@@ -625,7 +630,7 @@
       return '<div class="' + st + '"><span>' + m2hm(x.a) + '</span> ' + x.icon + ' ' + esc(x.title) + (st === 'done' ? ' ✓' : st === 'on' ? ' ◀ الآن' : '') + '</div>';
     }).join('') + '</div>';
     if (opt.extra) html += opt.extra;
-    if (opt.link) html += '<a class="btn small" href="#/mytasks" style="margin-top:8px">📋 كل مهامي اليوم (تمكين والتكليفات والخطة)</a>';
+    if (opt.link) html += '<a class="btn small" href="#/mytasks" style="margin-top:8px">📋 كل مهامي اليوم (التكليفات والخطة)</a>';
     return html + '</div>';
   }
   var nowData = null;
@@ -652,6 +657,125 @@
     box.querySelectorAll('[data-nowabs]').forEach(function (x) { x.onclick = function () { set('preset_absence', JSON.parse(x.dataset.nowabs)); location.hash = '#/form/absence'; }; });
   }
   setInterval(function () { if (document.visibilityState === 'visible' && document.getElementById('mynow')) renderMyNow(); }, 60000);
+  // ---------- مراية المعلم: رصد الغياب في كل حصة + أداء الحصص + دخوله الفصل ----------
+  function loadMyMirror() {
+    var box = document.getElementById('mymirror'); if (!box || !state.token || !/teacher/.test(((state.user || {}).roles || []).join(','))) return;
+    api('myMirror', {}, 60000).then(function (j) { box.innerHTML = mirrorHtml(j); }).catch(function () {});
+  }
+  function mirrorHtml(j) {
+    if (!j || j.holiday || (!(j.list || []).length && !(j.week || []).length)) return '';
+    var C = { ok: ['#e7f4e1', '#5a9b3c', '✓ رصدت'], late: ['#fff1e0', '#e67e22', '⏱ تأخر الرصد'], miss: ['#fdeaea', '#c0392b', '✗ لم ترصد'], now: ['#eaf6fc', '#1A9BD7', '◀ جارية – ارصد الآن'], soon: ['#f1f3f5', '#9aa5ad', 'لم تبدأ'] };
+    var cell = function (c, inner) { return '<div style="flex:1 1 92px;min-width:92px;background:' + c[0] + ';border:2px solid ' + c[1] + ';border-radius:10px;padding:6px;text-align:center;font-size:12.5px">' + inner + '</div>'; };
+    var html = '<div class="card" style="border-inline-start:4px solid #1A9BD7"><b>🪞 مرآتي اليوم</b>';
+    if (j.list.length) {
+      html += '<div style="font-size:13px;margin:8px 0 4px"><b>رصد الغياب في كل حصة</b></div><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+        j.list.map(function (x) { var c = C[x.rec] || C.soon; return cell(c, '<b>ح' + x.p + ' · ' + esc(x.c) + '</b><br><span style="color:' + c[1] + ';font-weight:700">' + c[2] + '</span>' + (x.recAt ? '<br><small>' + esc(x.recAt) + '</small>' : '')); }).join('') + '</div>';
+      html += '<div style="font-size:13px;margin:10px 0 4px"><b>حصصي اليوم</b></div>' + j.list.map(function (x) {
+        var don = x.rec === 'ok' || x.rec === 'late', miss = x.rec === 'miss', c = don ? C.ok : miss ? C.miss : x.rec === 'now' ? C.now : C.soon, e = x.ent;
+        var en = !e ? '' : e.st === 'في وقته' ? ' <span class="chip ok">دخلت في وقتك</span>' : e.st === 'متأخر' ? ' <span class="chip warn">تأخرت ' + e.late + ' دقيقة (دخلت ' + esc(e.inT) + ')</span>' : ' <span class="chip bad">لم تدخل الحصة</span>';
+        return '<div style="background:' + c[0] + ';border-inline-start:5px solid ' + c[1] + ';border-radius:8px;padding:6px 10px;margin:4px 0;font-size:13.5px"><b>الحصة ' + x.p + '</b> <small>' + esc(x.a) + '–' + esc(x.b) + '</small> · فصل <b>' + esc(x.c) + '</b> · ' + esc(x.s) +
+          (x.orig ? ' <small>(انتظار بدل أ. ' + esc(x.orig) + ')</small>' : '') + ' · <b style="color:' + c[1] + '">' + (don ? 'أدّيتها ✓' : miss ? 'لم تؤدّها ✗' : x.rec === 'now' ? 'جارية' : 'لم تبدأ') + '</b>' + en + '</div>';
+      }).join('');
+    }
+    if (j.week.length) html += '<div class="warnbox" style="margin-top:8px"><b>🔔 تنبيهات دخول الحصص هذا الأسبوع:</b>' + j.week.map(function (w) {
+      return '<div style="margin-top:3px">' + esc(w.day) + ' ' + esc(String(w.date).split('-').reverse().join('/')) + ' – الحصة ' + w.p + ' فصل ' + esc(w.c) + ': ' +
+        (w.st === 'متأخر' ? 'تأخرت ' + w.late + ' دقيقة (بداية الحصة ' + esc(w.from) + '، دخلت ' + esc(w.inT) + ')' : 'لم تدخل الحصة') + (w.viol && w.viol !== 'قيد الإصدار' ? ' – 📄 مساءلة ' + esc(w.viol) : '') + '</div>';
+    }).join('') + '<div class="muted" style="font-size:12.5px;margin-top:4px">إجمالي مرات التأخر عن الحصص منذ بداية العام: ' + j.total + '. التأخر عن الحصة مرتين في الأسبوع تترتب عليه مساءلة.</div></div>';
+    return html + '</div>';
+  }
+  // ---------- رصد دخول المعلمين الحصص (للإدارة) ----------
+  var ENT = { d: null, p: null };
+  function viewEnt() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>🚪 رصد دخول المعلمين الحصص</h1><div id="entb"><div class="loading">جارٍ تحميل حصص اليوم…</div></div>');
+    api('entBoard', {}, 60000).then(function (j) { ENT.d = j; if (ENT.p == null || !j.list.some(function (x) { return x.p === ENT.p; })) ENT.p = entCur(j); drawEnt(); })
+      .catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('entb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  function entCur(j) {
+    var n = riyadhMins(), cur = null, next = null;
+    j.list.forEach(function (x) { if (x.from == null) return; if (cur == null && x.from <= n && n < x.to) cur = x.p; if (next == null && x.from > n) next = x.p; });
+    return cur != null ? cur : next != null ? next : (j.list[j.list.length - 1] || {}).p;
+  }
+  function drawEnt() {
+    var j = ENT.d, b = document.getElementById('entb'); if (!b || !j) return;
+    if (j.holiday) { b.innerHTML = '<div class="infoline">اليوم إجازة.</div>'; return; }
+    var ps = [], n = riyadhMins(); j.list.forEach(function (x) { if (ps.indexOf(x.p) < 0) ps.push(x.p); });
+    var rows = j.list.filter(function (x) { return x.p === ENT.p; });
+    var cnt = function (p) { var a = j.list.filter(function (x) { return x.p === p; }); return a.filter(function (x) { return x.m; }).length + '/' + a.length; };
+    var hm = function (m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); };
+    var html = '<div class="card muted" style="font-size:13px">' + esc(j.day) + ' ' + esc(String(j.date).split('-').reverse().join('/')) + ' · يُعتبر المعلم متأخراً إذا دخل الفصل بعد ' + j.late + ' دقائق من بداية الحصة، ويصله تنبيه في مرآته. تأخره مرتين في الأسبوع يُصدر له مساءلة «التأخر عن بداية الحصة» تلقائياً.</div>' +
+      '<div class="ptabs">' + ps.map(function (p) { return '<button class="btn small ' + (p === ENT.p ? '' : 'ghost') + '" data-ep="' + p + '">الحصة ' + p + ' <small>(' + cnt(p) + ')</small></button>'; }).join('') + '</div>';
+    rows.forEach(function (x, i) {
+      var m = x.m, live = x.from != null && x.from <= n && n < x.to;
+      var chip = !m ? '<span class="chip">لم يُرصد</span>' : m.st === 'في وقته' ? '<span class="chip ok">✓ في وقته' + (m.inT ? ' ' + esc(m.inT) : '') + '</span>' : m.st === 'متأخر' ? '<span class="chip warn">⏱ متأخر ' + m.late + ' د – دخل ' + esc(m.inT) + '</span>' : '<span class="chip bad">✗ لم يدخل</span>';
+      html += '<div class="card" style="border-inline-start:5px solid ' + (!m ? '#bbb' : m.st === 'في وقته' ? '#5a9b3c' : m.st === 'متأخر' ? '#e67e22' : '#c0392b') + '">' +
+        '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center"><b>فصل ' + esc(x.c) + ' · ' + esc(x.s) + '</b>' + chip + '</div>' +
+        '<div class="muted" style="font-size:13px;margin:3px 0 6px">أ. ' + esc(x.t) + (x.orig ? ' (انتظار بدل أ. ' + esc(x.orig) + ')' : '') + ' · ' + esc(x.a) + '–' + esc(x.b) + (live ? ' · <b style="color:#1A9BD7">جارية الآن</b>' : '') + (m && m.viol ? ' · 📄 مساءلة ' + esc(m.viol) : '') + '</div>' +
+        '<div class="vbtns" style="gap:6px;flex-wrap:wrap"><button class="btn small green" data-em="' + i + '" data-st="في وقته">✓ دخل في وقته</button><button class="btn small" style="background:#e67e22;border-color:#e67e22" data-el="' + i + '">⏱ تأخر</button><button class="btn small" style="background:#c0392b;border-color:#c0392b" data-em="' + i + '" data-st="لم يدخل">✗ لم يدخل</button></div>' +
+        '<div id="elate' + i + '" hidden style="margin-top:8px"><label>وقت دخوله الفصل <input type="time" id="eat' + i + '" value="' + hm(n) + '"></label> <button class="btn small" data-em="' + i + '" data-st="متأخر">حفظ التأخر</button></div></div>';
+    });
+    if (!rows.length) html += '<div class="infoline">لا حصص في هذه الفترة.</div>';
+    b.innerHTML = html;
+    Array.prototype.forEach.call(b.querySelectorAll('[data-ep]'), function (x) { x.onclick = function () { ENT.p = +x.dataset.ep; drawEnt(); }; });
+    Array.prototype.forEach.call(b.querySelectorAll('[data-el]'), function (x) { x.onclick = function () { var d = document.getElementById('elate' + x.dataset.el); d.hidden = !d.hidden; }; });
+    Array.prototype.forEach.call(b.querySelectorAll('[data-em]'), function (x) {
+      x.onclick = function () {
+        var r = rows[+x.dataset.em], st = x.dataset.st, at = st === 'متأخر' ? (document.getElementById('eat' + x.dataset.em) || {}).value : '';
+        if (st === 'متأخر' && !at) return toast('اكتب وقت دخوله الفصل');
+        x.disabled = true; toast(st === 'متأخر' ? '⏳ جارٍ الحفظ… (حتى 30 ثانية إن صدرت مساءلة)' : '⏳ جارٍ الحفظ…', 5000);
+        api('entMark', { p: r.p, c: r.c, st: st, at: at }, 120000).then(function (res) {
+          var msg = '✓ ' + res.st + (res.late ? ' (' + res.late + ' دقيقة)' : '') + ' – أ. ' + res.t;
+          if (st === 'متأخر' && res.st === 'في وقته') msg += ' · التأخر ' + j.late + ' دقائق أو أقل لا يُحتسب';
+          if (res.viol) msg += ' · 📄 صدرت مساءلة رقم ' + res.viol + ' (التأخر الثاني هذا الأسبوع)';
+          else if (res.violPending) msg += ' · المساءلة قيد الإصدار، تظهر في «رصد المخالفات» خلال دقيقة';
+          else if (res.violErr) msg += ' · تعذر إصدار المساءلة: ' + res.violErr;
+          else if (res.weekLates) msg += ' · تأخره رقم ' + res.weekLates + ' هذا الأسبوع';
+          toast(msg, 8000); viewEnt();
+        }).catch(function (e) { x.disabled = false; if (e.auth) return logout(true); toast(e.message, 6000); });
+      };
+    });
+  }
+  // ---------- قرار المدير العام للمجمع في المساءلات (آخر مسار للمساءلة) ----------
+  function viewGm() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>', T = '<h1>⚖️ قرار المدير العام في المساءلات</h1>';
+    var f = get('gmFilter', 'pend');
+    h(back + T + '<div class="loading">جارٍ التحميل…</div>');
+    api('gmList', {}, 60000).then(function (j) {
+      var draw = function () {
+        var pend = j.list.filter(function (x) { return !x.gm; }), done = j.list.filter(function (x) { return x.gm; }), shown = f === 'done' ? done : pend;
+        var html = back + T + '<div class="card muted" style="font-size:13px">بعد أن تتخذ الإدارة قرارها في المساءلة تُحال تلقائياً إلى المدير العام للمجمع أ. ' + esc(j.gmName) + '، فيبدي رأيه ويتخذ القرار النهائي ويوقّع. هذا آخر مسار للمساءلة.' + (j.isGm ? '' : ' <b>(للعرض فقط – القرار والتوقيع من حساب المدير العام)</b>') + '</div>' +
+          '<div class="ptabs"><button class="btn small ' + (f === 'pend' ? '' : 'ghost') + '" data-gf="pend">بانتظار القرار النهائي (' + pend.length + ')</button><button class="btn small ' + (f === 'done' ? '' : 'ghost') + '" data-gf="done">صدر القرار النهائي (' + done.length + ')</button></div>';
+        if (!shown.length) html += '<div class="infoline">لا توجد مساءلات هنا ✓</div>';
+        shown.forEach(function (x) {
+          var i = j.list.indexOf(x);
+          html += '<div class="card" style="border-inline-start:5px solid ' + (x.gm ? 'var(--green)' : x.sent ? '#e67e22' : '#bbb') + '">' +
+            '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>رقم ' + esc(x.no) + ' · أ. ' + esc(x.t) + '</b><small class="muted">' + esc(x.date) + (x.sent ? ' · أُحيلت ' + esc(x.sent) : '') + '</small></div>' +
+            '<div style="font-size:14px;margin-top:4px"><b>المخالفة:</b> ' + esc(x.vio) + '</div>' +
+            (x.desc ? '<div style="font-size:13px;white-space:pre-line"><b>الوصف:</b> ' + esc(x.desc) + '</div>' : '') +
+            '<div style="font-size:13px;white-space:pre-line"><b>إفادة المعلم:</b> ' + (x.reply ? esc(x.reply) : '<span class="muted">لم يرد</span>') + '</div>' +
+            '<div style="font-size:14px;margin-top:4px"><b>قرار الإدارة:</b> ' + esc(x.dec) + (x.decDate ? ' <small class="muted">(' + esc(x.decDate) + ')</small>' : '') + '</div>' +
+            (x.gm ? '<div style="background:#e7f4e1;border-radius:8px;padding:8px;margin-top:6px;font-size:14px"><b>رأي المدير العام:</b> ' + esc(x.gm.op || '—') + '<br><b>القرار النهائي:</b> ' + esc(x.gm.dec) + ' <small>(' + esc(x.gm.date) + ')</small></div>' : '') +
+            (j.isGm ? '<div style="margin-top:8px"><label>رأي المدير العام<textarea id="gop' + i + '" rows="2">' + esc(x.gm ? x.gm.op : '') + '</textarea></label><label>القرار النهائي<input id="gdc' + i + '" value="' + esc(x.gm ? x.gm.dec : x.dec) + '"></label>' +
+              '<div class="vbtns" style="gap:6px;margin-top:6px"><button class="btn small" data-gs="' + i + '">' + (x.gm ? '💾 تعديل القرار' : '✓ اعتماد القرار النهائي') + '</button><button class="btn small ghost" data-gsg="' + i + '">✍️ التوقيع</button></div></div>' : '') +
+            '</div>';
+        });
+        h(html);
+        var sign = function (x) { sigPad('توقيع المدير العام للمجمع – ' + j.gmName + ' (المساءلة ' + x.no + ')', function (img) { return api('sigSave', { doc: 'viol', id: x.no, role: 'gm', name: j.gmName, img: img }, 90000).then(function () { toast('✓ حُفظ توقيع المدير العام'); }); }); };
+        Array.prototype.forEach.call($app.querySelectorAll('[data-gf]'), function (b) { b.onclick = function () { f = b.dataset.gf; set('gmFilter', f); draw(); }; });
+        Array.prototype.forEach.call($app.querySelectorAll('[data-gsg]'), function (b) { b.onclick = function () { sign(j.list[+b.dataset.gsg]); }; });
+        Array.prototype.forEach.call($app.querySelectorAll('[data-gs]'), function (b) {
+          b.onclick = function () {
+            var i = +b.dataset.gs, x = j.list[i], op = document.getElementById('gop' + i).value, dc = document.getElementById('gdc' + i).value.trim();
+            if (!dc) return toast('اكتب القرار النهائي');
+            b.disabled = true;
+            api('gmSave', { no: x.no, op: op, dec: dc }, 60000).then(function (r) { x.gm = { op: op, dec: dc, date: r.date }; toast('✓ اعتُمد القرار النهائي – وقّع الآن', 5000); draw(); sign(x); })
+              .catch(function (e) { b.disabled = false; if (e.auth) return logout(true); toast(e.message, 6000); });
+          };
+        });
+      };
+      draw();
+    }).catch(function (e) { if (e.auth) return logout(true); h(back + T + '<div class="err">' + esc(e.message) + '</div>'); });
+  }
   // ---------- شاشة العمليات: كل فصل الآن – الحصة والمادة والمعلم والوقت المتبقي ----------
   var opsTimer = null, opsData = null, opsAt = 0;
   function viewOps() {
@@ -1671,7 +1795,8 @@
       '<tr><td class="k">القرار</td><td colspan="3"><b>' + (dec ? esc(dec) : '&nbsp;') + '</b></td></tr>' +
       '<tr><td class="k">ملاحظات</td><td colspan="3">' + (note ? esc(note) : '&nbsp;') + '</td></tr>' +
       '<tr>' + td('تاريخ القرار', decD || (dec ? today : '')) + '<td class="k">الحالة</td><td>' + esc(clean(g(/^الحالة$/))) + '</td></tr></table>' +
-      '<div class="sig"' + (violAcad(vio) ? '' : ' style="grid-template-columns:repeat(2,1fr)"') + '><div><b>وكيل شؤون المعلمين</b>نصير الماجري<small>التوقيع: <span data-sig="admin" data-dots="................">................</span></small></div>' + (violAcad(vio) ? '<div><b>المشرف التعليمي</b>محمد صابر رمضان<small>التوقيع: <span data-sig="sup" data-dots="................">................</span></small></div>' : '') + '<div><b>مدير المدرسة</b>سعد سعود العتيبي<small>التوقيع: <span data-sig="dir" data-dots="................">................</span></small></div></div>' +
+      '<div class="sig"' + (violAcad(vio) ? '' : ' style="grid-template-columns:repeat(2,1fr)"') + '><div><b>وكيل شؤون المعلمين</b>نصير الماجري<small>التوقيع: <span data-sig="admin" data-dots="................">................</span></small></div>' + (violAcad(vio) ? '<div><b>المشرف التعليمي</b>محمد صابر رمضان<small>التوقيع: <span data-sig="sup" data-dots="................">................</span></small></div>' : '') + '<div><b>مدير الأقسام</b>سعد سعود العتيبي<small>التوقيع: <span data-sig="dir" data-dots="................">................</span></small></div></div>' +
+      '<div style="border:2px solid #1A9BD7;border-radius:8px;padding:6px 10px;margin-top:10px"><div class="sec">سادساً: رأي وقرار المدير العام للمجمع (القرار النهائي)</div><table class="mt"><tr><td class="k">الرأي</td><td colspan="3" data-gm="op">&nbsp;</td></tr><tr><td class="k">القرار النهائي</td><td colspan="3"><b data-gm="dec">&nbsp;</b></td></tr><tr><td class="k">التاريخ</td><td data-gm="date">&nbsp;</td><td class="k">التوقيع</td><td><span data-sig="gm" data-dots="................">................</span></td></tr></table><div style="text-align:center;font-size:12px"><b>المدير العام للمجمع</b> – سعيد آل درعان</div></div>' +
       '<div class="box" style="margin-top:12px"><b>العلم بالجزاء (المادة 72 من نظام العمل):</b> أقرّ أنا الموقع أدناه بعلمي بالقرار المتخذ بحقي.\nاسم المعلم: ' + esc(tch) + '          التوقيع: <span data-sig="t" data-dots="........................">........................</span></div>' +
       '<div class="ft">سري – يُحفظ أصل هذا النموذج في الملف الخاص بالمعلم</div></div>';
   }
@@ -1691,7 +1816,8 @@
       }).catch(function () {});
     };
     fillSig();
-    document.getElementById('dsg').onclick = function () { ready = null; sigManager('viol', no, { admin: 'نصير الماجري', sup: 'محمد صابر رمضان', dir: 'سعد سعود العتيبي', t: tch }, function () { ready = null; fillSig(); }); };
+    api('gmList', {}, 60000).then(function (g) { var x = (g.list || []).filter(function (y) { return String(y.no) === String(no); })[0]; if (x && x.gm) ['op', 'dec', 'date'].forEach(function (k) { var el = ov.querySelector('[data-gm="' + k + '"]'); if (el) el.textContent = x.gm[k] || ''; }); }).catch(function () {});
+    document.getElementById('dsg').onclick = function () { ready = null; sigManager('viol', no, { admin: 'نصير الماجري', sup: 'محمد صابر رمضان', dir: 'سعد سعود العتيبي', gm: 'سعيد آل درعان', t: tch }, function () { ready = null; fillSig(); }); };
     // ملف PDF يُنشأ في خادم المدرسة (Google) فيظهر الخط العربي سليماً، وتُحفظ نسخة سرية في درايف
     var make = function (btn) {
       var t = btn.textContent; btn.disabled = true; btn.textContent = '⏳ جارٍ إنشاء PDF…';
@@ -1979,6 +2105,7 @@
     return it;
   }
   function loadMyTmk() {
+    if (TMK_OFF) return;
     var box = document.getElementById('mytmk'); if (!box || !state.token) return;
     api('tmkMine').then(function (j) {
       if (!j.groups || !j.groups.length || !j.week) { box.innerHTML = j.canFollow ? '<div class="card" style="border-inline-start:4px solid #8DB56B"><b>⭐ تمكين – رئيس البرنامج</b><div class="muted" style="font-size:13px">تابع من نفّذ مهامه ومن لم ينفّذ، وذكّر أو وجّه بالمساءلة.</div><a class="btn small" href="#/tmkfollow" style="margin-top:6px">📊 متابعة التنفيذ</a> <a class="btn small ghost" href="#/tamkeen" style="margin-top:6px">الروزنامة</a></div>' : j.canView ? '<div class="card" style="border-inline-start:4px solid #1A9BD7"><b>⭐ تمكين – لوحة المتابعة</b> <span class="chip">👁️ مشاهدة فقط</span><div class="muted" style="font-size:13px">اطّلع على تنفيذ المجموعات والمعلمين المشرفين أسبوعاً بأسبوع.</div><a class="btn small" href="#/tmkfollow" style="margin-top:6px">📊 لوحة تمكين</a></div>' : ''; return; }
@@ -2243,7 +2370,7 @@
     var b = document.getElementById('myb');
     var pLv = api('lvMine', { date: date, from: '05:00', to: '23:00', kind: 'ret' }).catch(function (e) { return { err: e.message }; });
     var pSub = isToday ? api('subMine').catch(function () { return { list: [] }; }) : Promise.resolve({ list: [] });
-    var pTmk = api('tmkMine', { w: '', t: '' }, 60000).then(function (j) {
+    var pTmk = TMK_OFF ? Promise.resolve(null) : api('tmkMine', { w: '', t: '' }, 60000).then(function (j) {
       var wk = j.week || {};
       if (j.weeks && wk.to && date > wk.to) {
         var i = j.weeks.indexOf(j.w);
@@ -2311,7 +2438,7 @@
         '<span class="chip">📘 ' + cnt('حصة') + ' حصص</span>' +
         '<span class="chip warn">🛡️ ' + cnt('مناوبة وإشراف') + ' مناوبة وإشراف</span>' +
         '<span class="chip bad">🔄 ' + cnt('حصة انتظار') + ' انتظار</span>' +
-        '<span class="chip ok">⭐ ' + cnt('تمكين') + ' تمكين</span>' +
+        (TMK_OFF ? '' : '<span class="chip ok">⭐ ' + cnt('تمكين') + ' تمكين</span>') +
         '<span class="chip">📌 ' + (cnt('تكليف') + cnt('الخطة الأسبوعية')) + ' تكليفات</span></div>';
       if (A && A.late && A.late.length) html += '<div class="warnbox"><b>⚠️ مهام انتهى موعدها ولم تُسجَّل:</b>' + A.late.map(function (x) { return '<div style="margin-top:4px">' + (ASGI[x.type] || '📌') + ' ' + esc(x.title) + ' <small>(' + tmkD(x.date) + ')</small> ' + asgAct(x) + '</div>'; }).join('') + '</div>';
       if (R[4]) html += recWarn(R[4]);
@@ -3778,6 +3905,8 @@
     if (m[1] === 'report') return viewReport();
     if (m[1] === 'subs') return viewSubs();
     if (m[1] === 'visits') return viewVisits(m[2]);
+    if (m[1] === 'ent') return isMgr() ? viewEnt() : viewHome();
+    if (m[1] === 'gm') return isMgr() ? viewGm() : viewHome();
     if (m[1] === 'viol') return viewViol();
     if (m[1] === 'violq') return viewViolQ();
     if (m[1] === 'recmiss') return viewRecMiss();
@@ -3786,12 +3915,14 @@
     if (m[1] === 'abswarn') return viewAbsWarn();
     if (m[1] === 'parents') return viewParents();
     if (m[1] === 'mytasks') return viewMyTasks();
+    if (/^(ops|depts|tday)$/.test(m[1]) && !isMgr()) return viewHome();
     if (m[1] === 'ops') return viewOps();
     if (m[1] === 'clean') return viewClean();
     if (m[1] === 'bells') return viewBells();
     if (m[1] === 'depts') return viewDepts();
     if (m[1] === 'tday') return viewTDay();
     if (m[1] === 'asg') return viewAsg();
+    if (TMK_OFF && /^tmk|^tamkeen$/.test(m[1])) return viewHome();
     if (m[1] === 'tmkswap') return viewTmkSwap();
     if (m[1] === 'myleave') return viewMyLeave();
     if (m[1] === 'leave') return viewLeave();
