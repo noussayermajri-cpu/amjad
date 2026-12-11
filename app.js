@@ -531,9 +531,11 @@
     S.stu = grid('رصد الطلاب', 'upload', m.forms.filter(function (f) { return f.key === 'behavior' || (f.key === 'absence' && !isT); }).map(fTile)) +
       (mgr ? grid('متابعة الطلاب وأولياء الأمور', 'users', [
         tile('#/pass', 'users', 'الطلاب خارج الفصول الآن', 'من خرج إلى دورة المياه أو المقصف أو الإدارة ومنذ كم دقيقة، وسجل خروج كل طالب', 'tool', 't_pass'),
+        tile('#/stdleave', 'cal', 'سجل استئذان الطلاب', 'خروج الطالب أثناء الدوام مع المستلم وتوقيعه، وإشعار ولي الأمر، وطباعة السجل للهيئة', 'tool'),
         tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'المتأخرون عن الطابور وعن الحصة الأولى (يرصدهم المناوب رقم 1)، مع رسالة واتساب لولي الأمر', 'tool'),
         tile('#/abswarn', 'alert', 'إنذارات الغياب المتكرر', 'طلاب بلغ غيابهم 3 أو 5 أو 10 أيام بدون عذر، وإنذار ولي الأمر بضغطة', 'tool', 't_abswarn'),
         tile('#/parents', 'users', 'روابط أولياء الأمور وتذكير كلاسيرا', 'رابط متابعة خاص لكل طالب، ورسالة تذكير شهرية بالدخول على كلاسيرا', 'tool')]) : '') +
+      (!mgr && canSlv() ? grid('سجلات الطلاب', 'users', [tile('#/stdleave', 'cal', 'سجل استئذان الطلاب', 'خروج الطالب أثناء الدوام مع المستلم وتوقيعه، وطباعة السجل للهيئة', 'tool')]) : '') +
       vGroups('stu') + (mgr ? '' : '<div id="kpis"></div>');
     // الإدارة
     S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT, deptT, tile('#/bells', 'cal', 'التوقيت الزمني للحصص', 'التوقيت الشتوي والصيفي والطارئ: اختيار المعمول به وتعديل أوقات الحصص', 'tool')]) + '<div id="kpis"></div>' +
@@ -1590,6 +1592,7 @@
       var ap = function () { var q = f.value.trim(); F.filters.__abs = q; $app.querySelectorAll('.absrow').forEach(function (r) { r.style.display = !q || names[+r.dataset.r].indexOf(q) >= 0 ? '' : 'none'; }); };
       f.addEventListener('input', ap); ap();
     }
+    slvMarkAbs(cols, names);
   }
   // صفحة صف في نموذج الغياب: فيها قوائم طلاب (اختيار متعدد)
   function isAbsPage(page) {
@@ -2210,6 +2213,124 @@
   }
 
   // إنذارات الغياب المتكرر (3 / 5 / 10 أيام بدون عذر) – تُجهَّز وتُرسل بعد اعتماد الوكيل
+  // ===== سجل استئذان الطلاب (الوكيل والمدير والموجه) =====
+  function canSlv() { return !!state.token && /admin|director|counselor/.test(((state.user || {}).roles || []).join(',')); }
+  function viewStdLeave() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>🚸 سجل استئذان الطلاب</h1><div class="card muted" style="font-size:13px">يُسجَّل هنا كل طالب يخرج أثناء الدوام: الصف والطالب، السبب، المستلم وصلته وهويته وجواله، ومن أذن بالخروج، مع توقيع المستلم على الشاشة. يظهر الطالب للمعلم «مستأذن» تلقائياً عند رصد الغياب. يطّلع على السجل الوكيل والمدير والموجه الطلابي، ويُطبع سجلاً رسمياً لأي فترة.</div>' +
+      '<div class="card"><h2 class="sec" style="margin-top:0">➕ استئذان جديد</h2><div id="slf"><div class="loading">جارٍ التحميل…</div></div></div>' +
+      '<div class="toolbar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">من <input type="date" id="sf"> إلى <input type="date" id="st"><button class="btn small ghost" id="sgo" type="button">عرض</button><button class="btn small ghost" id="sprint" type="button">🖨️ طباعة السجل</button><a class="btn small ghost" id="ssheet" target="_blank" rel="noopener" href="#">📄 الورقة</a></div>' +
+      '<div id="slb"><div class="loading">جارٍ التحميل…</div></div>');
+    var M = null, J = null, $ = function (id) { return document.getElementById(id); };
+    var opt = function (L, ph) { return (ph ? '<option value="">' + ph + '</option>' : '') + L.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join(''); };
+    function nowHm() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+    function form() {
+      $('slf').innerHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+        '<label>الصف<select id="scl">' + opt(M.classes, '— الصف —') + '</select></label><label>الطالب<select id="snm"><option value="">— اختر الصف أولاً —</option></select></label>' +
+        '<label>السبب<select id="srs">' + opt(M.reasons, '— السبب —') + '</select></label><label>وقت الخروج<input type="time" id="stm" value="' + nowHm() + '"></label></div>' +
+        '<label>تفاصيل السبب <small class="muted">(إلزامية عند «أخرى»)</small><input id="sdt" maxlength="200"></label>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label>اسم المستلم الكامل<input id="src" maxlength="80"></label><label>صلته بالطالب<select id="srl">' + opt(M.rel, '— الصلة —') + '</select></label>' +
+        '<label>هوية المستلم<input id="sid" inputmode="numeric" maxlength="10"></label><label>جوال المستلم<input id="sph" inputmode="tel" maxlength="14" placeholder="05xxxxxxxx"></label></div>' +
+        '<div id="serr" class="err" style="display:none"></div><button class="btn" id="ssave" type="button" style="margin-top:8px;width:100%">حفظ ثم توقيع المستلم ✍️</button>';
+      $('scl').onchange = function () { $('snm').innerHTML = opt(M.roster[this.value] || [], '— الطالب —'); };
+      $('ssave').onclick = function () { save(false); };
+    }
+    function save(force) {
+      var e = $('serr'); e.style.display = 'none';
+      var d = { cls: $('scl').value, name: $('snm').value, reason: $('srs').value, det: $('sdt').value, tout: $('stm').value, rec: $('src').value, rel: $('srl').value, rid: $('sid').value, rph: $('sph').value, force: force };
+      var b = $('ssave'); b.disabled = true;
+      api('slvAdd', { d: d }).then(function (j) {
+        b.disabled = false;
+        if (!j.ok && j.dup) { if (confirm(j.error + '\nتسجيل استئذان آخر له؟')) save(true); return; }
+        toast('✓ سُجّل الاستئذان ' + j.no); form(); sign(j.no, d.rec);
+      }).catch(function (x) { b.disabled = false; if (x.auth) return logout(true); e.textContent = x.message; e.style.display = 'block'; });
+    }
+    function sign(no, rec) {
+      sigPad('توقيع المستلم: ' + rec + ' (استئذان ' + no + ')', function (img) {
+        return api('slvSet', { no: no, op: 'sig', img: img }).then(function () { toast('✓ حُفظ التوقيع'); load(); });
+      });
+      load();
+    }
+    function parentMsg(x) {
+      return 'السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب: ' + x.name + ' – الصف ' + x.cls + '\nنفيدكم بأنه تم استئذان ابنكم من المدرسة اليوم ' + x.day + ' ' + x.date.split('-').reverse().join('/') + ' الساعة ' + x.tout +
+        '\nالسبب: ' + x.reason + (x.det ? ' – ' + x.det : '') + '\nالمستلم: ' + x.rec + ' (' + x.rel + ')\n\nوكالة شؤون الطلاب – مدارس الأمجاد العالمية (قسم البنين)';
+    }
+    function render() {
+      var b = $('slb'); if (!b || !J) return;
+      if (!J.list.length) { b.innerHTML = '<div class="infoline">لا توجد استئذانات في هذه الفترة.</div>'; return; }
+      var admin = /admin/.test(((state.user || {}).roles || []).join(','));
+      b.innerHTML = '<div class="tcount"><span class="tc">' + J.list.length + '</span> استئذان</div>' + J.list.map(function (x, i) {
+        return '<div class="card" style="border-inline-start:5px solid ' + (x.sig ? 'var(--green)' : '#e67e22') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">' +
+          '<b>' + esc(x.name) + ' <small class="muted">' + esc(x.cls) + ' · #' + esc(x.no) + '</small></b><span class="chip' + (x.month >= 3 ? ' warn' : '') + '">' + x.month + ' هذا الشهر</span></div>' +
+          '<div style="font-size:14px;line-height:1.9;margin-top:4px">🕘 ' + esc(x.day + ' ' + x.date.split('-').reverse().join('/')) + ' – خرج ' + esc(x.tout) + (x.back ? ' · عاد ' + esc(x.back) : '') +
+          '<br>📝 ' + esc(x.reason + (x.det ? ' – ' + x.det : '')) + '<br>👤 المستلم: <b>' + esc(x.rec) + '</b> (' + esc(x.rel) + ') · 🪪 ' + esc(x.rid) + ' · 📞 <a href="tel:' + esc(x.rph) + '">' + esc(x.rph) + '</a>' +
+          '<br>✅ أذن بالخروج: ' + esc(x.by) + (x.note ? '<br>🗒 ' + esc(x.note) : '') + '</div>' +
+          (x.sig ? '<img src="' + x.sig + '" alt="توقيع" style="max-height:60px;background:#fff;border:1px solid #ddd;border-radius:6px;margin-top:4px">' : '<div class="chip warn" style="margin-top:4px">بلا توقيع</div>') +
+          '<div class="vbtns" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
+          (x.sig ? '' : '<button class="btn small" data-op="sig" data-i="' + i + '">✍️ توقيع المستلم</button>') +
+          x.parents.map(function (p, k) { return '<a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/' + esc(p) + '?text=' + encodeURIComponent(parentMsg(x)) + '">📲 إشعار ولي الأمر ' + (x.parents.length > 1 ? k + 1 : '') + '</a>'; }).join('') +
+          (x.back ? '' : '<button class="btn small ghost" data-op="back" data-i="' + i + '">↩️ عاد إلى المدرسة</button>') +
+          '<button class="btn small ghost" data-op="note" data-i="' + i + '">🗒 ملاحظة</button>' + (admin ? '<button class="btn small ghost" data-op="del" data-i="' + i + '">🗑 حذف</button>' : '') + '</div></div>';
+      }).join('');
+      Array.prototype.forEach.call(b.querySelectorAll('button[data-op]'), function (btn) {
+        btn.onclick = function () {
+          var x = J.list[+btn.dataset.i], op = btn.dataset.op, p = { no: x.no, op: op };
+          if (op === 'sig') return sign(x.no, x.rec);
+          if (op === 'note') { var n = prompt('ملاحظة على استئذان ' + x.name, x.note || ''); if (n == null) return; p.note = n; }
+          if (op === 'del' && !confirm('حذف استئذان ' + x.name + ' نهائياً؟')) return;
+          btn.disabled = true;
+          api('slvSet', p).then(function () { toast('✓ تم'); load(); }).catch(function (e) { btn.disabled = false; if (e.auth) return logout(true); toast(e.message, 6000); });
+        };
+      });
+    }
+    function load() {
+      api('slvList', { from: $('sf').value, to: $('st').value }, 60000).then(function (j) { J = j; if (!$('sf').value) $('sf').value = j.from; if (!$('st').value) $('st').value = j.to; render(); })
+        .catch(function (e) { if (e.auth) return logout(true); var b = $('slb'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
+    }
+    function printReg() {
+      if (!J) return;
+      var w = window.open('', '_blank'); if (!w) return toast('اسمح بالنوافذ المنبثقة للطباعة', 6000);
+      var base = location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, ''), f = function (d) { return d.split('-').reverse().join('/'); };
+      var td = 'border:1px solid #9aa;padding:4px 5px;font-size:11px;vertical-align:middle';
+      var rows = J.list.slice().reverse().map(function (x, i) {
+        return '<tr><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '">' + esc(x.day) + '<br>' + esc(f(x.date)) + '</td><td style="' + td + '">' + esc(x.name) + '</td><td style="' + td + '">' + esc(x.cls) + '</td><td style="' + td + '">' + esc(x.tout) +
+          '</td><td style="' + td + '">' + esc(x.reason + (x.det ? ' – ' + x.det : '')) + '</td><td style="' + td + '">' + esc(x.rec) + '</td><td style="' + td + '">' + esc(x.rel) + '</td><td style="' + td + '">' + esc(x.rid) +
+          '</td><td style="' + td + '">' + esc(x.rph) + '</td><td style="' + td + '">' + esc(x.by) + '</td><td style="' + td + ';width:90px">' + (x.sig ? '<img src="' + x.sig + '" style="max-width:85px;max-height:38px">' : '') + '</td></tr>';
+      }).join('');
+      var th = 'border:1px solid #9aa;padding:5px;background:#8DB56B;color:#fff;font-size:11px';
+      w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>سجل استئذان الطلاب</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;color:#1f2a33;margin:0}' +
+        '.hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #1A9BD7;padding-bottom:8px}.hd img{width:64px;height:64px;object-fit:contain}.ar{color:#1A9BD7;font-weight:bold;font-size:19px}.en{color:#1A9BD7;font-size:11px;font-family:Arial}' +
+        '.box{background:#8DB56B;color:#fff;font-weight:bold;padding:1px 6px;border-radius:3px}.tg{color:#8DB56B;font-style:italic;font-family:Arial;font-size:11px}h1{text-align:center;color:#0b4f72;font-size:20px;margin:10px 0 2px}' +
+        '.sub{text-align:center;font-size:12px;margin-bottom:8px}table{border-collapse:collapse;width:100%}thead{display:table-header-group}tr{page-break-inside:avoid}.sg{display:flex;justify-content:space-around;margin-top:26px;font-size:13px}</style></head><body>' +
+        '<div class="hd"><img src="' + base + 'icons/logo.png" alt=""><div><div class="ar">مدارس الأمجاد العالمية – قسم البنين</div><div class="en"><span class="box">AL-AMJAD</span> AL-AMJAD INTERNATIONAL SCHOOLS</div><div class="tg">Learning for the life</div></div>' +
+        '<div style="margin-inline-start:auto;font-size:12px;color:#3d6b22;font-weight:bold">وكالة شؤون الطلاب</div></div>' +
+        '<h1>سجل استئذان الطلاب</h1><div class="sub">الفترة: من ' + esc(f(J.from)) + ' إلى ' + esc(f(J.to)) + ' · عدد الاستئذانات: ' + J.list.length + '</div>' +
+        '<table><thead><tr>' + ['م', 'اليوم والتاريخ', 'اسم الطالب', 'الصف', 'وقت الخروج', 'سبب الاستئذان', 'اسم المستلم', 'الصلة', 'هوية المستلم', 'الجوال', 'أذن بالخروج', 'توقيع المستلم'].map(function (t) { return '<th style="' + th + '">' + t + '</th>'; }).join('') +
+        '</tr></thead><tbody>' + (rows || '<tr><td colspan="12" style="' + td + ';text-align:center">لا توجد استئذانات</td></tr>') + '</tbody></table>' +
+        '<div class="sg"><div>وكيل شؤون الطلاب<br><br>..........................</div><div>الموجه الطلابي<br><br>..........................</div><div>مدير المدرسة<br><br>..........................</div></div></body></html>');
+      w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 1200);
+    }
+    $('sgo').onclick = load; $('sprint').onclick = printReg;
+    api('slvMeta', {}, 60000).then(function (j) { M = j; $('ssheet').href = j.sheet; form(); })
+      .catch(function (e) { if (e.auth) return logout(true); $('slf').innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
+    load();
+  }
+  // ربط رصد الغياب بسجل الاستئذان: الطالب المستأذن اليوم يُحدَّد «مستأذن» تلقائياً مع وقت خروجه
+  function slvMarkAbs(cols, names) {
+    var ei = -1; cols.forEach(function (c, i) { if (c.k === 'e' && ei < 0) ei = i; }); if (ei < 0) return;
+    var nn = function (s) { return String(s || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim(); };
+    api('slvToday', {}, 30000).then(function (j) {
+      var L = j.list || []; if (!L.length) return;
+      F.slvDone = F.slvDone || {};
+      $app.querySelectorAll('.absrow').forEach(function (row) {
+        var n = names[+row.dataset.r], x = L.filter(function (y) { return nn(y.name) === nn(n); })[0]; if (!x) return;
+        var nm = row.querySelector('.absname');
+        if (nm && !nm.querySelector('.slvtag')) nm.insertAdjacentHTML('beforeend', ' <span class="slvtag chip warn" style="font-size:12px">🚸 مستأذن منذ ' + esc(x.tout) + (x.back ? ' · عاد ' + esc(x.back) : '') + '</span>');
+        if (!x.back && !F.slvDone[n] && absState(cols, n) < 0) { F.slvDone[n] = 1; var b = row.querySelector('.absb[data-c="' + ei + '"]'); if (b) b.click(); }
+      });
+    }).catch(function () {});
+  }
+
   // ===== سجل زوار المدرسة (الزائر يسجّل بنفسه من رمز QR عند البوابة) =====
   var GST_QR = 'M2 2.5h7m4 0h1m1 0h1m2 0h2m3 0h1m3 0h1m1 0h2m1 0h1m2 0h1m2 0h1m1 0h7m-45 1h1m5 0h1m2 0h1m5 0h1m1 0h2m3 0h3m3 0h1m2 0h1m3 0h1m2 0h1m5 0h1m-45 1h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h1m2 0h3m3 0h1m2 0h2m3 0h3m1 0h1m2 0h1m1 0h3m1 0h1m-45 1h1m1 0h3m1 0h1m1 0h3m6 0h2m1 0h2m1 0h1m5 0h2m2 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-45 1h1m1 0h3m1 0h1m1 0h3m1 0h14m1 0h1m1 0h3m2 0h3m1 0h1m1 0h3m1 0h1m-45 1h1m5 0h1m1 0h1m2 0h1m1 0h2m2 0h1m2 0h1m3 0h1m1 0h2m2 0h2m6 0h1m5 0h1m-45 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-37 1h7m1 0h5m3 0h7m1 0h2m1 0h1m-36 1h1m1 0h5m2 0h2m1 0h1m1 0h3m1 0h1m1 0h5m5 0h2m2 0h2m2 0h5m-43 1h3m1 0h1m2 0h1m1 0h4m2 0h1m1 0h1m7 0h1m2 0h5m3 0h1m3 0h1m1 0h3m-43 1h2m2 0h1m1 0h3m1 0h1m1 0h3m1 0h3m2 0h2m1 0h1m6 0h3m1 0h3m1 0h1m1 0h1m-36 1h1m1 0h1m1 0h1m4 0h1m10 0h1m1 0h4m1 0h2m3 0h1m1 0h1m-42 1h3m1 0h2m1 0h1m1 0h4m1 0h4m2 0h1m1 0h2m1 0h1m2 0h1m1 0h1m2 0h1m2 0h1m1 0h1m4 0h1m-41 1h2m6 0h1m3 0h2m1 0h1m1 0h5m4 0h1m4 0h3m-38 1h1m2 0h2m1 0h2m2 0h2m2 0h2m2 0h2m3 0h2m4 0h1m2 0h5m6 0h1m-43 1h3m1 0h1m1 0h2m2 0h9m3 0h1m2 0h4m1 0h3m3 0h7m-40 1h3m3 0h1m1 0h1m1 0h1m2 0h2m1 0h1m1 0h2m2 0h1m4 0h1m1 0h1m1 0h1m1 0h2m2 0h2m-40 1h3m1 0h3m1 0h1m2 0h5m3 0h2m1 0h1m3 0h2m2 0h1m1 0h2m2 0h3m2 0h1m-45 1h1m2 0h5m3 0h1m5 0h4m2 0h3m8 0h2m1 0h2m1 0h1m2 0h1m-42 1h2m1 0h1m2 0h1m1 0h4m3 0h1m1 0h1m1 0h1m3 0h1m3 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m-43 1h2m1 0h7m1 0h1m3 0h1m2 0h8m3 0h1m1 0h1m1 0h2m1 0h5m2 0h1m-43 1h4m3 0h2m2 0h1m2 0h1m1 0h1m1 0h2m3 0h2m1 0h5m3 0h2m3 0h5m-44 1h1m2 0h1m1 0h1m1 0h5m2 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h2m3 0h6m1 0h1m1 0h1m1 0h2m-43 1h1m2 0h1m3 0h1m1 0h1m4 0h4m1 0h1m3 0h2m1 0h2m1 0h4m2 0h1m3 0h5m-45 1h1m1 0h1m1 0h5m1 0h5m3 0h1m1 0h6m3 0h1m1 0h1m2 0h1m1 0h6m1 0h2m-42 1h3m2 0h1m1 0h1m1 0h1m2 0h1m2 0h7m3 0h5m2 0h2m1 0h1m2 0h1m2 0h1m-42 1h1m1 0h6m2 0h1m6 0h1m5 0h1m1 0h2m4 0h1m2 0h1m2 0h2m1 0h1m-43 1h4m3 0h10m2 0h2m1 0h3m1 0h7m1 0h1m2 0h1m1 0h3m1 0h1m-41 1h3m1 0h1m1 0h2m2 0h3m1 0h3m2 0h1m1 0h1m5 0h1m1 0h2m1 0h1m1 0h1m1 0h2m2 0h1m-45 1h1m1 0h2m1 0h1m2 0h1m2 0h1m1 0h1m5 0h2m1 0h1m1 0h2m2 0h4m3 0h2m1 0h1m4 0h2m-45 1h2m1 0h5m3 0h3m1 0h1m1 0h1m2 0h4m2 0h1m1 0h2m2 0h1m1 0h1m4 0h1m2 0h1m-43 1h1m2 0h1m3 0h3m2 0h1m2 0h3m5 0h3m2 0h5m2 0h1m2 0h2m1 0h3m-44 1h2m4 0h1m2 0h5m1 0h3m1 0h1m3 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h5m-43 1h1m1 0h1m4 0h3m4 0h3m1 0h4m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m1 0h1m1 0h2m5 0h1m-41 1h1m1 0h1m3 0h3m1 0h1m1 0h2m3 0h1m2 0h1m1 0h2m4 0h1m1 0h1m1 0h2m1 0h2m2 0h1m-43 1h4m3 0h3m1 0h4m1 0h2m3 0h3m4 0h2m1 0h5m1 0h1m1 0h4m-44 1h1m2 0h2m1 0h4m2 0h3m1 0h2m1 0h8m3 0h2m2 0h1m1 0h5m1 0h2m-36 1h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h2m3 0h1m2 0h4m2 0h1m1 0h2m3 0h3m1 0h1m-45 1h7m2 0h1m3 0h1m1 0h1m2 0h3m1 0h1m1 0h3m2 0h1m4 0h3m1 0h1m1 0h1m1 0h2m-44 1h1m5 0h1m1 0h2m2 0h2m1 0h1m4 0h1m3 0h10m1 0h2m3 0h3m1 0h1m-45 1h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h1m1 0h1m1 0h1m1 0h5m1 0h1m2 0h2m2 0h9m-42 1h1m1 0h3m1 0h1m1 0h2m6 0h1m1 0h1m4 0h3m2 0h3m6 0h1m1 0h1m2 0h3m-45 1h1m1 0h3m1 0h1m1 0h2m2 0h2m1 0h3m3 0h2m1 0h1m1 0h1m1 0h3m2 0h4m4 0h1m1 0h1m-44 1h1m5 0h1m4 0h5m4 0h1m1 0h2m2 0h6m1 0h5m4 0h1m-43 1h7m1 0h1m1 0h2m3 0h5m2 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h4m1 0h1m4 0h1';
   function viewVisitors() {
@@ -4196,6 +4317,7 @@
     if (m[1] === 'teacher') return viewTeacher();
     if (m[1] === 'abswarn') return viewAbsWarn();
     if (m[1] === 'visitors') return isMgr() ? viewVisitors() : viewHome();
+    if (m[1] === 'stdleave') return canSlv() ? viewStdLeave() : viewHome();
     if (m[1] === 'parents') return viewParents();
     if (m[1] === 'mytasks') return viewMyTasks();
     if (/^(ops|depts|tday)$/.test(m[1]) && !isMgr()) return viewHome();
