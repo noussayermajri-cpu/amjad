@@ -499,7 +499,7 @@
     var html = '<div class="hero"><div class="row"><span class="avatar">' + esc(String(u.name || u.email || '?').trim().charAt(0)) + '</span><div style="min-width:0">' +
       '<div class="hi">' + (hr < 12 ? 'صباح الخير' : 'مساء الخير') + ' 👋</div><div class="nm">' + esc(u.name || u.email) + '</div></div>' +
       '<button id="out" class="out" title="خروج">' + ic('logout') + ' خروج</button></div>' +
-      '<div class="meta">' + (u.roleLabel ? '<span>' + esc(u.roleLabel) + '</span>' : '') + (dg ? '<span>📅 ' + esc(dg) + '</span>' : '') + (dh ? '<span>🌙 ' + esc(dh) + '</span>' : '') + '</div></div>';
+      '<div class="meta">' + (u.roleLabel ? '<span>' + esc(u.roleLabel) + '</span>' : '') + (dg ? '<span>📅 ' + esc(dg) + '</span>' : '') + (dh ? '<span>🌙 ' + esc(dh) + '</span>' : '') + '</div></div><div id="passlive"></div>';
     // ===== الأقسام: الإدارة / المعلم / الطالب / البرامج =====
     var hasForm = function (k) { return m.forms.some(function (f) { return f.key === k; }); };
     var FIC = { absence: 'userx', behavior: 'flag', violation: 'alert' };
@@ -585,6 +585,7 @@
     loadMySubs();
     loadMyLate();
     loadMyPass();
+    loadPassLive();
     loadMyMirror();
     loadMyRec();
     loadMyLeave();
@@ -722,6 +723,21 @@
       box.innerHTML = o;
     }).catch(function () {});
   }
+  // شريط مباشر في الرئيسية (الإدارة والموجه والمناوب): الفصل · الطالب · الوجهة · منذ كم دقيقة
+  function passLiveHtml(open, link) {
+    if (!open || !open.length) return '';
+    var L = open.slice().sort(function (a, c) { return String(a.c).localeCompare(String(c.c), undefined, { numeric: true }) || c.mins - a.mins; });
+    return '<a href="#/pass" class="card" style="display:block;text-decoration:none;color:inherit;border:2px solid ' + passColor(Math.max.apply(null, L.map(function (x) { return x.mins; }))) + '"><b>🚻 الطلاب خارج الفصول الآن (' + L.length + ')</b>' +
+      L.map(function (x) {
+        return '<div data-pcard="1" style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin-top:5px;padding:5px 8px;border-radius:8px;background:#f7f9fa;border-inline-start:5px solid ' + passColor(x.mins) + ';font-size:13.5px">' +
+          '<span>' + (x.emg ? '🚨' : (PASS_IC[x.dest] || '🚪')) + ' <b>' + esc(x.c) + '</b> – ' + esc(x.name) + ' – ' + esc(x.dest) + (x.emg ? ' (طارئ)' : '') + '</span><b style="white-space:nowrap">' + passClock(x.mins) + '</b></div>';
+      }).join('') + '</a>';
+  }
+  function loadPassLive() {
+    var box = document.getElementById('passlive'); if (!box || !state.token) return;
+    api('passGet', { lite: 1 }, 45000).then(function (j) { box.innerHTML = j.role === 'mgr' || j.role === 'board' ? passLiveHtml(j.open) : ''; }).catch(function () {});
+  }
+  setInterval(function () { if (document.visibilityState === 'visible' && document.getElementById('passlive')) loadPassLive(); }, 30000);
   function viewPass() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
     h(back + '<h1>🚻 خروج الطلاب من الفصل</h1><div id="passb"><div class="loading">جارٍ التحميل…</div></div>');
@@ -964,7 +980,8 @@
     }).catch(function (e) { if (e.auth) return logout(true); h(back + T + '<div class="err">' + esc(e.message) + '</div>'); });
   }
   // ---------- شاشة العمليات: كل فصل الآن – الحصة والمادة والمعلم والوقت المتبقي ----------
-  var opsTimer = null, opsData = null, opsAt = 0;
+  var opsTimer = null, opsData = null, opsAt = 0, opsPass = [], opsPassAt = 0;
+  function opsPassLoad() { opsPassAt = Date.now(); api('passGet', { lite: 1 }, 45000).then(function (j) { opsPass = j.open || []; renderOps(); }).catch(function () {}); }
   function viewOps() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
     h('<div class="opsw">' + back + '<div class="opsbar"><h1>🖥️ شاشة العمليات</h1><button class="btn small ghost" id="opsfs">⛶ ملء الشاشة</button></div><div id="opshd"></div><div id="opsb"><div class="loading">جارٍ تحميل الجدول…</div></div></div>');
@@ -976,10 +993,11 @@
       });
     };
     if (opsData && Date.now() - opsAt < 300000) renderOps();
-    load();
+    load(); opsPassLoad();
     clearInterval(opsTimer);
     opsTimer = setInterval(function () {
       if (!document.getElementById('opsb')) { clearInterval(opsTimer); return; }
+      if (Date.now() - opsPassAt > 30000) opsPassLoad();
       if (Date.now() - opsAt > 300000) load(); else renderOps();
     }, 20000);
   }
@@ -1019,9 +1037,10 @@
       var pct = pNow ? Math.round(100 * (n - pNow.a) / (pNow.e - pNow.a)) : 0;
       return '<div class="opsc ' + cls + '"><div class="opscl">' + esc(c) + '</div><div class="opsp">' + (pNow ? 'الحصة ' + pNow.p : 'القادمة: الحصة ' + pShow.p) + (stageOf(c) === 'p' && !same ? ' · عن بُعد' : '') + '</div>' + body +
         (pNow ? '<div class="opsbar2"><i style="width:' + pct + '%"></i></div><div class="opsrem">' + (x || sb ? 'بقي ' + (pNow.e - n) + ' د' : '') + '</div>' : '<div class="opsrem">تبدأ ' + pShow.ta + ' (بعد ' + (pShow.a - n) + ' د)</div>') +
-        (nxt ? '<div class="opsnx">التالي: ' + esc(nxt.s) + ' – ' + esc(nxt.t) + '</div>' : '') + '</div>';
+        (nxt ? '<div class="opsnx">التالي: ' + esc(nxt.s) + ' – ' + esc(nxt.t) + '</div>' : '') +
+        opsPass.filter(function (o) { return o.c === c; }).map(function (o) { return '<div style="margin-top:4px;padding:3px 6px;border-radius:6px;background:#fff;border-inline-start:4px solid ' + passColor(o.mins) + ';font-size:12.5px">' + (o.emg ? '🚨' : (PASS_IC[o.dest] || '🚪')) + ' ' + esc(o.name) + ' · ' + passClock(o.mins) + '</div>'; }).join('') + '</div>';
     }).join('');
-    b.innerHTML = '<div class="muted" style="font-size:13px;margin:4px 0 8px">🔄 انتظار · ⚠️ معلم مستأذن · كل فصل حسب توقيت مرحلته · يتحدث تلقائياً</div><div class="opsg">' + cards + '</div>';
+    b.innerHTML = '<div class="muted" style="font-size:13px;margin:4px 0 8px">🔄 انتظار · ⚠️ معلم مستأذن · 🚻 طالب خارج الفصل · كل فصل حسب توقيت مرحلته · يتحدث تلقائياً</div><div class="opsg">' + cards + '</div>';
   }
   // ---------- الإدارة: يوم معلم محدد ----------
   var tdayT = '';
