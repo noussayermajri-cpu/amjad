@@ -521,7 +521,7 @@
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
     var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div>' +
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'),
         hasForm('absence') ? fTile(m.forms.filter(function (f) { return f.key === 'absence'; })[0]) : '']) +
       grid('طلباتي', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form')]) +
@@ -530,6 +530,7 @@
     // الطالب
     S.stu = grid('رصد الطلاب', 'upload', m.forms.filter(function (f) { return f.key === 'behavior' || (f.key === 'absence' && !isT); }).map(fTile)) +
       (mgr ? grid('متابعة الطلاب وأولياء الأمور', 'users', [
+        tile('#/pass', 'users', 'الطلاب خارج الفصول الآن', 'من خرج إلى دورة المياه أو المقصف أو الإدارة ومنذ كم دقيقة، وسجل خروج كل طالب', 'tool', 't_pass'),
         tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'المتأخرون عن الطابور وعن الحصة الأولى (يرصدهم المناوب رقم 1)، مع رسالة واتساب لولي الأمر', 'tool'),
         tile('#/abswarn', 'alert', 'إنذارات الغياب المتكرر', 'طلاب بلغ غيابهم 3 أو 5 أو 10 أيام بدون عذر، وإنذار ولي الأمر بضغطة', 'tool', 't_abswarn'),
         tile('#/parents', 'users', 'روابط أولياء الأمور وتذكير كلاسيرا', 'رابط متابعة خاص لكل طالب، ورسالة تذكير شهرية بالدخول على كلاسيرا', 'tool')]) : '') +
@@ -583,6 +584,7 @@
     refreshHome();
     loadMySubs();
     loadMyLate();
+    loadMyPass();
     loadMyMirror();
     loadMyRec();
     loadMyLeave();
@@ -684,6 +686,136 @@
         (w.st === 'متأخر' ? 'تأخرت ' + w.late + ' دقيقة (بداية الحصة ' + esc(w.from) + '، دخلت ' + esc(w.inT) + ')' : 'لم تدخل الحصة') + (w.viol && w.viol !== 'قيد الإصدار' ? ' – 📄 مساءلة ' + esc(w.viol) : '') + '</div>';
     }).join('') + '<div class="muted" style="font-size:12.5px;margin-top:4px">إجمالي مرات التأخر عن الحصص منذ بداية العام: ' + j.total + '. التأخر عن الحصة مرتين في الأسبوع تترتب عليه مساءلة.</div></div>';
     return html + '</div>';
+  }
+  // ---------- خروج الطلاب من الفصل (دورة المياه / المقصف / الإدارة) ----------
+  var PASS = { dest: 'دورة المياه', c: '', q: '', emg: null, j: null, timer: null };
+  function pnorm(s) { return String(s || '').replace(/\s+/g, ' ').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim(); }
+  var PASS_IC = { 'دورة المياه': '🚻', 'المقصف': '🥤', 'الإدارة': '🏢' };
+  function passClock(mins) { var t0 = Date.now() - (Number(mins) || 0) * 60000; return '<span class="pclk" data-t0="' + t0 + '">' + (Number(mins) || 0) + ' د</span>'; }
+  function passColor(m) { return m >= 10 ? '#c0392b' : m >= 5 ? '#e67e22' : '#5a9b3c'; }
+  setInterval(function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.pclk'), function (x) {
+      var m = Math.floor((Date.now() - Number(x.dataset.t0)) / 60000); x.textContent = m + ' د';
+      var card = x.closest('[data-pcard]'); if (card) card.style.borderInlineStartColor = passColor(m);
+    });
+  }, 15000);
+  function passOpenCard(x, canBack, mine) {
+    return '<div data-pcard="1" class="card" style="border-inline-start:6px solid ' + passColor(x.mins) + ';padding:8px 10px;margin:6px 0">' +
+      '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center"><b>' + (PASS_IC[x.dest] || '🚪') + ' ' + esc(x.name) + ' <small class="muted">(' + esc(x.c) + ')</small></b>' +
+      '<span style="font-weight:700">⏱ ' + passClock(x.mins) + '</span></div>' +
+      '<div class="muted" style="font-size:12.5px">' + esc(x.dest) + ' · خرج ' + esc(x.out) + (x.p ? ' · الحصة ' + esc(x.p) : '') + ' · أ. ' + esc(x.t) + (x.emg ? ' · <b style="color:#c0392b">🚨 طارئ: ' + esc(x.why) + '</b>' : '') + '</div>' +
+      (canBack ? '<div class="vbtns" style="gap:6px;margin-top:6px"><button class="btn small green" data-pback="' + esc(x.no) + '">✓ عاد الطالب</button>' +
+        (mine && x.mins <= 3 ? '<button class="btn small ghost" data-pundo="' + esc(x.no) + '">✕ إلغاء (ضغطة خاطئة)</button>' : '') + '</div>' : '') + '</div>';
+  }
+  function loadMyPass() {
+    var box = document.getElementById('mypass'); if (!box || !state.token) return;
+    api('passGet', { lite: 1 }, 45000).then(function (j) {
+      if (j.holiday || j.role === 'mgr') { box.innerHTML = ''; return; }
+      var mine = (j.cur || []).map(function (x) { return x.c; }), o = '';
+      if (mine.length) {
+        var op = j.open.filter(function (x) { return mine.indexOf(x.c) >= 0; });
+        o += '<a class="card" href="#/pass" style="display:block;border-inline-start:5px solid #1A9BD7;text-decoration:none;color:inherit"><b>🚻 خروج طالب من الفصل</b> <small class="muted">الحصة ' + j.cur[0].p + ' · ' + esc(mine.join(' / ')) + '</small>' +
+          (op.length ? op.map(function (x) { return '<div style="font-size:13px;margin-top:4px">' + (PASS_IC[x.dest] || '') + ' <b>' + esc(x.name) + '</b> خارج الفصل منذ ' + passClock(x.mins) + '</div>'; }).join('')
+            : '<div class="muted" style="font-size:13px">لا يوجد طالب خارج الفصل · اضغط لتسجيل خروج طالب</div>') + '</a>';
+      }
+      if (j.role === 'board') o += '<a class="card" href="#/pass" style="display:block;border-inline-start:5px solid #e67e22;text-decoration:none;color:inherit"><b>👀 الطلاب خارج الفصول الآن: ' + j.n + '</b><div class="muted" style="font-size:13px">اضغط لعرض اللوحة وسجل خروج الطلاب</div></a>';
+      box.innerHTML = o;
+    }).catch(function () {});
+  }
+  function viewPass() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>🚻 خروج الطلاب من الفصل</h1><div id="passb"><div class="loading">جارٍ التحميل…</div></div>');
+    if (PASS.timer) clearInterval(PASS.timer);
+    PASS.timer = setInterval(function () {
+      if (!document.getElementById('passb')) { clearInterval(PASS.timer); PASS.timer = null; return; }
+      if (document.visibilityState === 'visible' && !PASS.emg && PASS.j && PASS.j.role !== 'teacher') passLoad(true);
+    }, 30000);
+    passLoad();
+  }
+  function passLoad(quiet) {
+    api('passGet', {}, 60000).then(function (j) { PASS.j = j; passDraw(); })
+      .catch(function (e) { if (e.auth) return logout(true); if (quiet) return; var b = document.getElementById('passb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  function passDraw() {
+    var b = document.getElementById('passb'), j = PASS.j; if (!b || !j) return;
+    if (j.holiday) { b.innerHTML = '<div class="infoline">اليوم إجازة.</div>'; return; }
+    var html = '', cls = (j.cur || []).map(function (x) { return x.c; }), board = j.role !== 'teacher';
+    if (cls.length) {
+      if (cls.indexOf(PASS.c) < 0) PASS.c = cls[0];
+      var L = j.cur.filter(function (x) { return x.c === PASS.c; })[0], open = j.open.filter(function (x) { return x.c === PASS.c; });
+      html += '<div class="card" style="border-inline-start:5px solid #1A9BD7"><b>الحصة ' + L.p + ' · فصل ' + esc(L.c) + '</b> <small class="muted">' + esc(L.s) + ' · ' + esc(L.a) + '–' + esc(L.b) + '</small>' +
+        (cls.length > 1 ? '<div class="ptabs">' + cls.map(function (c) { return '<button class="btn small ' + (c === PASS.c ? '' : 'ghost') + '" data-pc="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+      html += open.length ? open.map(function (x) { return passOpenCard(x, true, pnorm(x.t) === pnorm((state.user || {}).name)); }).join('')
+        : '<div class="infoline">✓ لا يوجد طالب خارج الفصل الآن</div>';
+      if (PASS.emg) {
+        html += '<div class="card" style="border:2px solid #c0392b"><b>🚨 يوجد طالب خارج الفصل الآن</b><div style="font-size:13px;margin:4px 0">لخروج <b>' + esc(PASS.emg.name) + '</b> كحالة طارئة اختر السبب:</div>' +
+          '<div class="vbtns" style="gap:6px;flex-wrap:wrap">' + ['حالة صحية', 'حاجة ضرورية لدورة المياه', 'استدعاء من الإدارة'].map(function (r) { return '<button class="btn small ghost" data-pwhy="' + esc(r) + '">' + esc(r) + '</button>'; }).join('') + '</div>' +
+          '<input id="pwhy" placeholder="أو اكتب السبب…" style="width:100%;margin-top:6px" value="' + esc(PASS.emg.why || '') + '">' +
+          '<div class="vbtns" style="gap:6px;margin-top:8px"><button class="btn" id="pemgok" style="background:#c0392b">🚨 سماح طارئ</button><button class="btn ghost" id="pemgno">رجوع</button></div></div>';
+      } else if (open.length >= 2) {
+        html += '<div class="warnbox">يوجد طالبان خارج الفصل. لا يمكن خروج طالب آخر حتى يعود أحدهما.</div>';
+      } else {
+        html += '<div class="ptabs">' + j.dest.map(function (d) { return '<button class="btn small ' + (d === PASS.dest ? '' : 'ghost') + '" data-pd="' + esc(d) + '">' + (PASS_IC[d] || '') + ' ' + esc(d) + '</button>'; }).join('') + '</div>' +
+          '<div class="muted" style="font-size:12.5px;margin:2px 0 6px">' + (open.length ? '⚠️ يوجد طالب خارج الفصل؛ الطالب الثاني يُسمح له في حالة طارئة فقط.' : 'اضغط اسم الطالب ليُسجَّل خروجه فوراً.') + '</div>' +
+          '<div class="toolbar"><input type="search" id="pq" placeholder="🔎 ابحث باسم الطالب…" value="' + esc(PASS.q) + '"></div>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px">' + ((j.roster || {})[PASS.c] || []).map(function (s) {
+            return '<button class="btn ghost prow" data-pn="' + esc(s.n) + '" style="text-align:start;justify-content:space-between;display:flex;gap:4px"><span>' + esc(s.n) + '</span>' + (s.k ? '<small class="chip warn">' + s.k + '×</small>' : '') + '</button>';
+          }).join('') + '</div>';
+      }
+    } else if (!board) {
+      html += '<div class="infoline">لا توجد لديك حصة الآن. يُسجَّل خروج الطالب أثناء حصتك فقط.</div>';
+      html += j.open.length ? j.open.map(function (x) { return passOpenCard(x, true, true); }).join('') : '';
+    }
+    if (board) {
+      html += '<h2 class="sec">👀 الطلاب خارج الفصول الآن (' + j.open.length + ')</h2>' + (j.open.length ? j.open.slice().sort(function (a, c) { return c.mins - a.mins; }).map(function (x) { return passOpenCard(x, true, false); }).join('') : '<div class="infoline">✓ لا يوجد طالب خارج الفصول الآن</div>');
+      html += '<div class="vbtns" style="margin:8px 0"><button class="btn ghost" id="pstat">📊 سجل خروج الطلاب (يوم / أسبوع / شهر)</button></div>';
+      var td = j.today || [];
+      html += '<h2 class="sec">عادوا اليوم (' + td.length + ')</h2>' + (td.length ? '<div class="card" style="font-size:13px">' + td.map(function (x) {
+        return '<div style="padding:4px 0;border-bottom:1px solid #eee">' + (PASS_IC[x.dest] || '') + ' <b>' + esc(x.name) + '</b> (' + esc(x.c) + ') · ' + esc(x.out) + '–' + esc(x.back) + ' · <b style="color:' + passColor(x.mins) + '">' + x.mins + ' د</b>' + (x.emg ? ' · 🚨' : '') + ' · أ. ' + esc(x.t) + '</div>';
+      }).join('') + '</div>' : '<div class="infoline">لا يوجد.</div>');
+    }
+    b.innerHTML = html;
+    var on = function (sel, fn) { Array.prototype.forEach.call(b.querySelectorAll(sel), function (x) { x.onclick = function () { fn(x); }; }); };
+    on('[data-pc]', function (x) { PASS.c = x.dataset.pc; PASS.emg = null; passDraw(); });
+    on('[data-pd]', function (x) { PASS.dest = x.dataset.pd; passDraw(); });
+    on('[data-pn]', function (x) { passGo(x.dataset.pn, false, '', x); });
+    on('[data-pwhy]', function (x) { var i = document.getElementById('pwhy'); if (i) i.value = x.dataset.pwhy; });
+    on('[data-pback]', function (x) { x.disabled = true; api('passBack', { no: x.dataset.pback }, 60000).then(function (r) { toast('✓ عاد الطالب بعد ' + r.mins + ' دقيقة'); passLoad(); }).catch(function (e) { x.disabled = false; toast(e.message, 5000); }); });
+    on('[data-pundo]', function (x) { x.disabled = true; api('passBack', { no: x.dataset.pundo, undo: 1 }, 60000).then(function () { toast('✓ أُلغي التسجيل'); passLoad(); }).catch(function (e) { x.disabled = false; toast(e.message, 5000); }); });
+    var pq = document.getElementById('pq');
+    if (pq) { pq.oninput = function () { PASS.q = pq.value.trim(); Array.prototype.forEach.call(b.querySelectorAll('.prow'), function (r) { r.style.display = !PASS.q || r.dataset.pn.indexOf(PASS.q) >= 0 ? '' : 'none'; }); }; if (PASS.q) pq.oninput(); }
+    var ok = document.getElementById('pemgok'); if (ok) ok.onclick = function () { var w = (document.getElementById('pwhy') || {}).value || ''; if (w.trim().length < 3) return toast('اختر أو اكتب سبب الحالة الطارئة'); PASS.emg.why = w; passGo(PASS.emg.name, true, w.trim(), ok); };
+    var no = document.getElementById('pemgno'); if (no) no.onclick = function () { PASS.emg = null; passDraw(); };
+    var st = document.getElementById('pstat'); if (st) st.onclick = function () { passStats(''); };
+  }
+  function passGo(name, emg, why, btn) {
+    if (btn) btn.disabled = true;
+    api('passOut', { c: PASS.c, name: name, dest: PASS.dest, emg: emg ? 1 : 0, why: why }, 60000).then(function (r) {
+      if (r.need === 'emg') { PASS.emg = { name: name, why: '' }; passDraw(); return; }
+      PASS.emg = null; PASS.q = ''; toast('✓ خرج ' + name + ' إلى ' + PASS.dest + ' الساعة ' + r.at, 3500); passLoad();
+    }).catch(function (e) { if (btn) btn.disabled = false; if (e.auth) return logout(true); toast(e.message, 6000); });
+  }
+  function passStats(c, name) {
+    var b = document.getElementById('passb'); if (!b) return;
+    b.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
+    api('passStats', { c: c, name: name || '' }, 60000).then(function (j) {
+      var html = '<div class="vbtns" style="margin-bottom:6px"><button class="btn small ghost" id="pbk">→ لوحة الخروج</button></div>' +
+        '<div class="ptabs" style="flex-wrap:wrap"><button class="btn small ' + (c ? 'ghost' : '') + '" data-sc="">الأكثر خروجاً هذا الشهر</button>' +
+        j.classes.map(function (k) { return '<button class="btn small ' + (k === c ? '' : 'ghost') + '" data-sc="' + esc(k) + '">' + esc(k) + '</button>'; }).join('') + '</div>';
+      if (j.detail) {
+        html += '<div class="card"><b>' + esc(name) + ' (' + esc(c) + ')</b>' + (j.detail.length ? j.detail.map(function (x) {
+          return '<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee">' + esc(x.day) + ' ' + esc(String(x.date).split('-').reverse().join('/')) + ' · الحصة ' + esc(x.p || '—') + ' · ' + (PASS_IC[x.dest] || '') + ' ' + esc(x.dest) + ' · ' + esc(x.out) + '–' + esc(x.back || '؟') + (x.back ? ' (' + esc(x.mins) + ' د)' : '') + (x.emg ? ' · 🚨 ' + esc(x.why) : '') + ' · أ. ' + esc(x.t) + '</div>';
+        }).join('') : '<div class="muted">لا يوجد خروج مسجل.</div>') + '</div>';
+      }
+      html += '<div class="card" style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><tr style="background:#f3f7ef"><th style="text-align:start;padding:4px">الطالب</th><th>اليوم</th><th>الأسبوع</th><th>الشهر</th><th>العام</th><th>طارئ</th></tr>' +
+        (j.list.length ? j.list.map(function (o) {
+          return '<tr data-sn="' + esc(o.name) + '" data-scc="' + esc(o.c) + '" style="border-bottom:1px solid #eee;cursor:pointer"><td style="padding:4px">' + esc(o.name) + (c ? '' : ' <small class="muted">' + esc(o.c) + '</small>') + '</td><td style="text-align:center">' + o.d + '</td><td style="text-align:center">' + o.w + '</td><td style="text-align:center"><b style="color:' + (o.m >= 8 ? '#c0392b' : '#222') + '">' + o.m + '</b></td><td style="text-align:center">' + o.y + '</td><td style="text-align:center">' + (o.emg || '') + '</td></tr>';
+        }).join('') : '<tr><td colspan="6" class="muted" style="padding:6px">لا يوجد خروج مسجل.</td></tr>') + '</table><div class="muted" style="font-size:12px;margin-top:4px">اضغط اسم الطالب لعرض تفاصيل كل خروج.</div></div>';
+      b.innerHTML = html;
+      document.getElementById('pbk').onclick = function () { passDraw(); };
+      Array.prototype.forEach.call(b.querySelectorAll('[data-sc]'), function (x) { x.onclick = function () { passStats(x.dataset.sc); }; });
+      Array.prototype.forEach.call(b.querySelectorAll('[data-sn]'), function (x) { x.onclick = function () { passStats(x.dataset.scc, x.dataset.sn); }; });
+    }).catch(function (e) { b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
   }
   // ---------- سجل المتأخرين الصباحي (المناوب رقم 1 + الإدارة) ----------
   function loadMyLate() {
@@ -3961,6 +4093,7 @@
     if (m[1] === 'subs') return viewSubs();
     if (m[1] === 'visits') return viewVisits(m[2]);
     if (m[1] === 'late') return viewLate();
+    if (m[1] === 'pass') return viewPass();
     if (m[1] === 'ent') return isMgr() ? viewEnt() : viewHome();
     if (m[1] === 'gm') return isMgr() ? viewGm() : viewHome();
     if (m[1] === 'viol') return viewViol();
