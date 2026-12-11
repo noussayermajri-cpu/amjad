@@ -521,7 +521,7 @@
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
     var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div>' +
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'),
         hasForm('absence') ? fTile(m.forms.filter(function (f) { return f.key === 'absence'; })[0]) : '']) +
       grid('طلباتي', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form')]) +
@@ -530,6 +530,7 @@
     // الطالب
     S.stu = grid('رصد الطلاب', 'upload', m.forms.filter(function (f) { return f.key === 'behavior' || (f.key === 'absence' && !isT); }).map(fTile)) +
       (mgr ? grid('متابعة الطلاب وأولياء الأمور', 'users', [
+        tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'المتأخرون عن الطابور وعن الحصة الأولى (يرصدهم المناوب رقم 1)، مع رسالة واتساب لولي الأمر', 'tool'),
         tile('#/abswarn', 'alert', 'إنذارات الغياب المتكرر', 'طلاب بلغ غيابهم 3 أو 5 أو 10 أيام بدون عذر، وإنذار ولي الأمر بضغطة', 'tool', 't_abswarn'),
         tile('#/parents', 'users', 'روابط أولياء الأمور وتذكير كلاسيرا', 'رابط متابعة خاص لكل طالب، ورسالة تذكير شهرية بالدخول على كلاسيرا', 'tool')]) : '') +
       vGroups('stu') + (mgr ? '' : '<div id="kpis"></div>');
@@ -581,6 +582,7 @@
     var cached = get('home', null); if (cached) renderKpis(cached);
     refreshHome();
     loadMySubs();
+    loadMyLate();
     loadMyMirror();
     loadMyRec();
     loadMyLeave();
@@ -682,6 +684,59 @@
         (w.st === 'متأخر' ? 'تأخرت ' + w.late + ' دقيقة (بداية الحصة ' + esc(w.from) + '، دخلت ' + esc(w.inT) + ')' : 'لم تدخل الحصة') + (w.viol && w.viol !== 'قيد الإصدار' ? ' – 📄 مساءلة ' + esc(w.viol) : '') + '</div>';
     }).join('') + '<div class="muted" style="font-size:12.5px;margin-top:4px">إجمالي مرات التأخر عن الحصص منذ بداية العام: ' + j.total + '. التأخر عن الحصة مرتين في الأسبوع تترتب عليه مساءلة.</div></div>';
     return html + '</div>';
+  }
+  // ---------- سجل المتأخرين الصباحي (المناوب رقم 1 + الإدارة) ----------
+  function loadMyLate() {
+    var box = document.getElementById('mylate'); if (!box || !state.token) return;
+    api('lateGet', { lite: 1 }, 45000).then(function (j) {
+      if (!j.can || j.holiday || j.mgr) { box.innerHTML = ''; return; }
+      box.innerHTML = '<a class="card" href="#/late" style="display:block;border-inline-start:5px solid #e67e22;text-decoration:none;color:inherit"><b>🕗 أنت المناوب رقم 1 اليوم</b><div class="muted" style="font-size:13px">اضغط هنا لرصد الطلاب المتأخرين عن الطابور الصباحي وعن الحصة الأولى</div></a>';
+    }).catch(function () {});
+  }
+  var LATE = { type: 'a', c: '', sel: {} };
+  function viewLate() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>', T = '<h1>🕗 سجل المتأخرين الصباحي</h1>';
+    h(back + T + '<div id="lateb"><div class="loading">جارٍ التحميل…</div></div>');
+    api('lateGet', {}, 60000).then(function (j) {
+      var b = document.getElementById('lateb'); if (!b) return;
+      if (j.holiday) { b.innerHTML = '<div class="infoline">اليوم إجازة.</div>'; return; }
+      var cls = Object.keys(j.classes).sort(function (x, y) { return (parseInt(x, 10) - parseInt(y, 10)) || x.localeCompare(y); });
+      if (!LATE.c || !j.classes[LATE.c]) LATE.c = cls[0];
+      var done = {}; j.today.forEach(function (x) { done[x.c + '|' + x.name] = x; });
+      var draw = function () {
+        var list = j.classes[LATE.c] || [], q = (document.getElementById('lq') || {}).value || '';
+        var html = '<div class="card muted" style="font-size:13px">' + esc(j.day) + ' ' + esc(String(j.date).split('-').reverse().join('/')) + ' · المناوب رقم 1 اليوم: <b>أ. ' + esc(j.duty1 || '—') + '</b>. يظهر التأخر في التقرير اليومي ورصيد المواظبة.</div>' +
+          '<div class="ptabs"><button class="btn small ' + (LATE.type === 'a' ? '' : 'ghost') + '" data-lt="a">🧍 تأخر عن الطابور</button><button class="btn small ' + (LATE.type === 'p1' ? '' : 'ghost') + '" data-lt="p1">📘 تأخر عن الحصة الأولى</button></div>' +
+          '<div class="ptabs" style="flex-wrap:wrap">' + cls.map(function (c) { var n = j.today.filter(function (x) { return x.c === c; }).length; return '<button class="btn small ' + (c === LATE.c ? '' : 'ghost') + '" data-lc="' + esc(c) + '">' + esc(c) + (n ? ' <small>(' + n + ')</small>' : '') + '</button>'; }).join('') + '</div>' +
+          '<div class="toolbar"><input type="search" id="lq" placeholder="🔎 ابحث باسم الطالب…" value="' + esc(q) + '"></div><div class="card">' +
+          list.map(function (n, i) { var d = done[LATE.c + '|' + n]; return '<label class="lrow" data-n="' + esc(n) + '" style="display:flex;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid #eee"><input type="checkbox" data-li="' + i + '"' + (LATE.sel[LATE.c + '|' + n] ? ' checked' : '') + (d ? ' disabled' : '') + '> <span>' + esc(n) + '</span>' + (d ? ' <span class="chip warn" style="margin-inline-start:auto">' + esc(d.note) + '</span>' : '') + '</label>'; }).join('') +
+          '</div><button class="btn" id="lsave" style="width:100%">💾 حفظ المتأخرين (' + (LATE.type === 'a' ? 'الطابور' : 'الحصة الأولى') + ')</button>';
+        html += '<h2 class="sec">متأخرو اليوم (' + j.today.length + ')</h2>' + (j.today.length ? j.today.map(function (x, i) {
+          return '<div class="card" style="border-inline-start:4px solid #e67e22;padding:8px 10px"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + esc(x.c) + ' · ' + esc(x.name) + '</b><small class="muted">' + esc(x.at) + ' · أ. ' + esc(x.by) + '</small></div><div style="font-size:13px">' + esc(x.note) + '</div>' +
+            '<div class="vbtns" style="gap:6px;margin-top:6px;flex-wrap:wrap">' + (x.wa || []).map(function (u, k) { return '<a class="btn small green" target="_blank" rel="noopener" href="' + safeUrl(u) + '">📲 واتساب ولي الأمر' + ((x.wa || []).length > 1 ? ' ' + (k + 1) : '') + '</a>'; }).join('') +
+            '<button class="btn small ghost" data-ld="' + i + '">✕ حذف (رصد خاطئ)</button></div></div>';
+        }).join('') : '<div class="infoline">لا متأخرين مسجلين اليوم.</div>');
+        b.innerHTML = html;
+        var lq = document.getElementById('lq'); lq.oninput = function () { var t = lq.value.trim(); Array.prototype.forEach.call(b.querySelectorAll('.lrow'), function (r) { r.style.display = !t || r.dataset.n.indexOf(t) >= 0 ? '' : 'none'; }); }; if (q) lq.oninput();
+        Array.prototype.forEach.call(b.querySelectorAll('[data-lt]'), function (x) { x.onclick = function () { LATE.type = x.dataset.lt; draw(); }; });
+        Array.prototype.forEach.call(b.querySelectorAll('[data-lc]'), function (x) { x.onclick = function () { LATE.c = x.dataset.lc; draw(); }; });
+        Array.prototype.forEach.call(b.querySelectorAll('[data-li]'), function (x) { x.onchange = function () { var k = LATE.c + '|' + list[+x.dataset.li]; if (x.checked) LATE.sel[k] = 1; else delete LATE.sel[k]; }; });
+        Array.prototype.forEach.call(b.querySelectorAll('[data-ld]'), function (x) {
+          x.onclick = function () { var r = j.today[+x.dataset.ld]; if (!confirm('حذف تأخر ' + r.name + ' من سجل اليوم؟')) return; x.disabled = true;
+            api('lateDel', { c: r.c, name: r.name }, 60000).then(function () { toast('✓ حُذف'); viewLate(); }).catch(function (e) { x.disabled = false; toast(e.message, 5000); }); };
+        });
+        document.getElementById('lsave').onclick = function () {
+          var names = Object.keys(LATE.sel).filter(function (k) { return k.indexOf(LATE.c + '|') === 0; }).map(function (k) { return k.slice(LATE.c.length + 1); });
+          if (!names.length) return toast('اختر الطلاب المتأخرين من فصل ' + LATE.c);
+          var btn = this; btn.disabled = true; btn.textContent = '⏳ جارٍ الحفظ…';
+          api('lateSave', { c: LATE.c, names: names, type: LATE.type }, 60000).then(function (r) {
+            names.forEach(function (n) { delete LATE.sel[LATE.c + '|' + n]; });
+            toast('✓ حُفظ ' + (r.added + r.updated) + ' طالب متأخر من ' + LATE.c, 4000); viewLate();
+          }).catch(function (e) { btn.disabled = false; btn.textContent = '💾 حفظ المتأخرين'; if (e.auth) return logout(true); toast(e.message, 6000); });
+        };
+      };
+      draw();
+    }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('lateb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
   }
   // ---------- رصد دخول المعلمين الحصص (للإدارة) ----------
   var ENT = { d: null, p: null };
@@ -3905,6 +3960,7 @@
     if (m[1] === 'report') return viewReport();
     if (m[1] === 'subs') return viewSubs();
     if (m[1] === 'visits') return viewVisits(m[2]);
+    if (m[1] === 'late') return viewLate();
     if (m[1] === 'ent') return isMgr() ? viewEnt() : viewHome();
     if (m[1] === 'gm') return isMgr() ? viewGm() : viewHome();
     if (m[1] === 'viol') return viewViol();
