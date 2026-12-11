@@ -547,6 +547,7 @@
         tile('#/teacher', 'users', 'ملف المعلم الشامل', 'حضوره ومناوباته ومساءلاته وزياراته وكلاسيرا في صفحة واحدة', 'tool'),
         tile('#/gm', 'file', 'قرار المدير العام في المساءلات', 'رأي المدير العام للمجمع وقراره النهائي وتوقيعه بعد قرار الإدارة', 'tool', 't_gm')]) +
       grid('التشغيل اليومي والأداء', 'brief', [
+        tile('#/visitors', 'users', 'سجل زوار المدرسة', 'من في المدرسة الآن من أولياء الأمور وزوار الشركة ولمن جاؤوا، مع إبلاغ المقصود وتسجيل الخروج وملصق QR للبوابة', 'tool', 't_gst'),
         tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool'),
         tile('#/asg', 'clip', 'مهام المعلمين والخطة الأسبوعية', 'تكليف المعلمين باجتماعات ولجان وتسليمات، ومتابعة من سلّم الخطة الأسبوعية', 'tool'),
         tile('#/clean', 'check', 'متابعة النظافة', 'جولات يومية وأسبوعية وشهرية لكل قسم وعامله، بالصور والفيديو، تُرسل للمشرف وتُحفظ شاهداً للمؤشر 4-2-1-3', 'tool'),
@@ -2209,6 +2210,79 @@
   }
 
   // إنذارات الغياب المتكرر (3 / 5 / 10 أيام بدون عذر) – تُجهَّز وتُرسل بعد اعتماد الوكيل
+  // ===== سجل زوار المدرسة (الزائر يسجّل بنفسه من رمز QR عند البوابة) =====
+  var GST_QR = 'M2 2.5h7m4 0h1m1 0h1m2 0h2m3 0h1m3 0h1m1 0h2m1 0h1m2 0h1m2 0h1m1 0h7m-45 1h1m5 0h1m2 0h1m5 0h1m1 0h2m3 0h3m3 0h1m2 0h1m3 0h1m2 0h1m5 0h1m-45 1h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h1m2 0h3m3 0h1m2 0h2m3 0h3m1 0h1m2 0h1m1 0h3m1 0h1m-45 1h1m1 0h3m1 0h1m1 0h3m6 0h2m1 0h2m1 0h1m5 0h2m2 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-45 1h1m1 0h3m1 0h1m1 0h3m1 0h14m1 0h1m1 0h3m2 0h3m1 0h1m1 0h3m1 0h1m-45 1h1m5 0h1m1 0h1m2 0h1m1 0h2m2 0h1m2 0h1m3 0h1m1 0h2m2 0h2m6 0h1m5 0h1m-45 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-37 1h7m1 0h5m3 0h7m1 0h2m1 0h1m-36 1h1m1 0h5m2 0h2m1 0h1m1 0h3m1 0h1m1 0h5m5 0h2m2 0h2m2 0h5m-43 1h3m1 0h1m2 0h1m1 0h4m2 0h1m1 0h1m7 0h1m2 0h5m3 0h1m3 0h1m1 0h3m-43 1h2m2 0h1m1 0h3m1 0h1m1 0h3m1 0h3m2 0h2m1 0h1m6 0h3m1 0h3m1 0h1m1 0h1m-36 1h1m1 0h1m1 0h1m4 0h1m10 0h1m1 0h4m1 0h2m3 0h1m1 0h1m-42 1h3m1 0h2m1 0h1m1 0h4m1 0h4m2 0h1m1 0h2m1 0h1m2 0h1m1 0h1m2 0h1m2 0h1m1 0h1m4 0h1m-41 1h2m6 0h1m3 0h2m1 0h1m1 0h5m4 0h1m4 0h3m-38 1h1m2 0h2m1 0h2m2 0h2m2 0h2m2 0h2m3 0h2m4 0h1m2 0h5m6 0h1m-43 1h3m1 0h1m1 0h2m2 0h9m3 0h1m2 0h4m1 0h3m3 0h7m-40 1h3m3 0h1m1 0h1m1 0h1m2 0h2m1 0h1m1 0h2m2 0h1m4 0h1m1 0h1m1 0h1m1 0h2m2 0h2m-40 1h3m1 0h3m1 0h1m2 0h5m3 0h2m1 0h1m3 0h2m2 0h1m1 0h2m2 0h3m2 0h1m-45 1h1m2 0h5m3 0h1m5 0h4m2 0h3m8 0h2m1 0h2m1 0h1m2 0h1m-42 1h2m1 0h1m2 0h1m1 0h4m3 0h1m1 0h1m1 0h1m3 0h1m3 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m-43 1h2m1 0h7m1 0h1m3 0h1m2 0h8m3 0h1m1 0h1m1 0h2m1 0h5m2 0h1m-43 1h4m3 0h2m2 0h1m2 0h1m1 0h1m1 0h2m3 0h2m1 0h5m3 0h2m3 0h5m-44 1h1m2 0h1m1 0h1m1 0h5m2 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h2m3 0h6m1 0h1m1 0h1m1 0h2m-43 1h1m2 0h1m3 0h1m1 0h1m4 0h4m1 0h1m3 0h2m1 0h2m1 0h4m2 0h1m3 0h5m-45 1h1m1 0h1m1 0h5m1 0h5m3 0h1m1 0h6m3 0h1m1 0h1m2 0h1m1 0h6m1 0h2m-42 1h3m2 0h1m1 0h1m1 0h1m2 0h1m2 0h7m3 0h5m2 0h2m1 0h1m2 0h1m2 0h1m-42 1h1m1 0h6m2 0h1m6 0h1m5 0h1m1 0h2m4 0h1m2 0h1m2 0h2m1 0h1m-43 1h4m3 0h10m2 0h2m1 0h3m1 0h7m1 0h1m2 0h1m1 0h3m1 0h1m-41 1h3m1 0h1m1 0h2m2 0h3m1 0h3m2 0h1m1 0h1m5 0h1m1 0h2m1 0h1m1 0h1m1 0h2m2 0h1m-45 1h1m1 0h2m1 0h1m2 0h1m2 0h1m1 0h1m5 0h2m1 0h1m1 0h2m2 0h4m3 0h2m1 0h1m4 0h2m-45 1h2m1 0h5m3 0h3m1 0h1m1 0h1m2 0h4m2 0h1m1 0h2m2 0h1m1 0h1m4 0h1m2 0h1m-43 1h1m2 0h1m3 0h3m2 0h1m2 0h3m5 0h3m2 0h5m2 0h1m2 0h2m1 0h3m-44 1h2m4 0h1m2 0h5m1 0h3m1 0h1m3 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h5m-43 1h1m1 0h1m4 0h3m4 0h3m1 0h4m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m1 0h1m1 0h2m5 0h1m-41 1h1m1 0h1m3 0h3m1 0h1m1 0h2m3 0h1m2 0h1m1 0h2m4 0h1m1 0h1m1 0h2m1 0h2m2 0h1m-43 1h4m3 0h3m1 0h4m1 0h2m3 0h3m4 0h2m1 0h5m1 0h1m1 0h4m-44 1h1m2 0h2m1 0h4m2 0h3m1 0h2m1 0h8m3 0h2m2 0h1m1 0h5m1 0h2m-36 1h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h2m3 0h1m2 0h4m2 0h1m1 0h2m3 0h3m1 0h1m-45 1h7m2 0h1m3 0h1m1 0h1m2 0h3m1 0h1m1 0h3m2 0h1m4 0h3m1 0h1m1 0h1m1 0h2m-44 1h1m5 0h1m1 0h2m2 0h2m1 0h1m4 0h1m3 0h10m1 0h2m3 0h3m1 0h1m-45 1h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h1m1 0h1m1 0h1m1 0h5m1 0h1m2 0h2m2 0h9m-42 1h1m1 0h3m1 0h1m1 0h2m6 0h1m1 0h1m4 0h3m2 0h3m6 0h1m1 0h1m2 0h3m-45 1h1m1 0h3m1 0h1m1 0h2m2 0h2m1 0h3m3 0h2m1 0h1m1 0h1m1 0h3m2 0h4m4 0h1m1 0h1m-44 1h1m5 0h1m4 0h5m4 0h1m1 0h2m2 0h6m1 0h5m4 0h1m-43 1h7m1 0h1m1 0h2m3 0h5m2 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h4m1 0h1m4 0h1';
+  function viewVisitors() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>🪪 سجل زوار المدرسة</h1><div class="card muted" style="font-size:13px">يسجّل الزائر دخوله بنفسه بمسح رمز QR عند البوابة: نوعه (ولي أمر، زائر من الشركة…)، اسمه، هويته، جواله، سبب الزيارة، ومن يريد مقابلته؛ فيصل بريد فوري لصاحب الشأن. من هنا تتابع من في المدرسة الآن، وتسجّل استقباله، وتُبلغ المقصود بواتساب، وتسجّل خروجه.</div>' +
+      '<div class="toolbar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="date" id="gd"><button class="btn small ghost" id="gtoday" type="button">اليوم</button><button class="btn small ghost" id="gpost" type="button">🖨️ ملصق البوابة (QR)</button><a class="btn small ghost" id="gsheet" target="_blank" rel="noopener" href="#">📄 الورقة</a></div><div id="gb"><div class="loading">جارٍ التحميل…</div></div>');
+    var cur = '', J = null, timer = null;
+    var CLR = { 'بالداخل': '#e67e22', 'استُقبل': '#1A9BD7', 'غادر': 'var(--green)' };
+    function hostTxt(x) { return x.host + (x.teacher ? ' – ' + x.teacher : ''); }
+    function waMsg(x) {
+      return 'السلام عليكم ورحمة الله\nزائر في الاستقبال يرغب في مقابلتكم:\nالاسم: ' + x.name + '\nنوع الزائر: ' + x.type + (x.org ? '\nالجهة: ' + x.org : '') +
+        (x.student ? '\nالطالب: ' + x.student + ' – ' + x.cls : '') + '\nسبب الزيارة: ' + x.reason + '\nوقت الدخول: ' + x.tin + ' (رقم الزيارة ' + x.no + ')\n\n' +
+        (x.type === 'ولي أمر' ? 'وكالة شؤون الطلاب' : 'إدارة المدرسة') + ' – مدارس الأمجاد العالمية';
+    }
+    function render() {
+      var b = document.getElementById('gb'); if (!b || !J) return;
+      var L = J.list, today = J.date === J.today, inside = L.filter(function (x) { return x.st !== 'غادر'; }).length, by = {};
+      L.forEach(function (x) { by[x.type] = (by[x.type] || 0) + 1; });
+      var sl = document.getElementById('gsheet'); if (sl) sl.href = J.sheet;
+      var head = '<div class="card"><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">' + L.length + ' زيارة' + (today ? ' اليوم' : '') + '</span>' +
+        (today ? '<span class="chip ' + (inside ? 'warn' : 'ok') + '">' + inside + ' داخل المدرسة الآن</span>' : '') +
+        Object.keys(by).map(function (k) { return '<span class="chip">' + esc(k) + ': ' + by[k] + '</span>'; }).join('') + '</div>' +
+        (J.stale ? '<div class="infoline" style="margin-top:8px">⚠ ' + J.stale + ' زيارة في أيام سابقة لم يُسجَّل خروجها (' + J.staleDates.map(esc).join('، ') + ')، افتح ذلك اليوم وسجّل خروجها.</div>' : '') + '</div>';
+      if (!L.length) { b.innerHTML = head + '<div class="infoline">لا توجد زيارات مسجّلة في هذا اليوم.</div>'; return; }
+      b.innerHTML = head + L.map(function (x, i) {
+        var wa = 'https://wa.me/' + (J.phones[x.host] || '') + '?text=' + encodeURIComponent(waMsg(x));
+        return '<div class="card" style="border-inline-start:5px solid ' + (CLR[x.st] || '#999') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">' +
+          '<b>' + esc(x.name) + ' <small class="muted">#' + esc(x.no) + '</small></b><span class="chip">' + esc(x.type) + '</span></div>' +
+          '<div style="font-size:14px;line-height:1.9;margin-top:4px">🕘 دخل ' + esc(x.tin) + (x.tout ? ' · خرج ' + esc(x.tout) : '') + ' · <b>' + esc(x.st) + '</b>' + (x.by ? ' <small class="muted">(استقبله ' + esc(x.by) + ')</small>' : '') +
+          '<br>👤 لمقابلة: <b>' + esc(hostTxt(x)) + '</b>' + (x.org ? '<br>🏢 ' + esc(x.org) : '') + (x.student ? '<br>🎒 الطالب: ' + esc(x.student) + ' – ' + esc(x.cls) : '') +
+          '<br>📝 ' + esc(x.reason) + '<br>🪪 ' + esc(x.nid) + ' · 📞 <a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + '</a>' + (x.note ? '<br>🗒 ' + esc(x.note) : '') + '</div>' +
+          '<div class="vbtns" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
+          (x.st === 'بالداخل' ? '<button class="btn small" data-op="seen" data-i="' + i + '">✅ استقبلته</button>' : '') +
+          (x.st !== 'غادر' ? '<a class="btn small ghost" target="_blank" rel="noopener" href="' + esc(wa) + '">📲 إبلاغ ' + esc(x.host) + ' واتساب</a><button class="btn small ghost" data-op="out" data-i="' + i + '">🚪 تسجيل الخروج</button>' : '') +
+          '<button class="btn small ghost" data-op="note" data-i="' + i + '">🗒 ملاحظة</button></div></div>';
+      }).join('');
+      Array.prototype.forEach.call(b.querySelectorAll('button[data-op]'), function (btn) {
+        btn.onclick = function () {
+          var x = J.list[+btn.dataset.i], op = btn.dataset.op, p = { no: x.no, op: op };
+          if (op === 'note') { var n = prompt('ملاحظة على زيارة ' + x.name, x.note || ''); if (n == null) return; p.note = n; }
+          if (op === 'out' && !confirm('تسجيل خروج ' + x.name + '؟')) return;
+          btn.disabled = true;
+          api('gstSet', p).then(function () { toast('✓ تم'); load(); }).catch(function (e) { btn.disabled = false; if (e.auth) return logout(true); toast(e.message, 6000); });
+        };
+      });
+    }
+    function load() {
+      api('gstList', { date: cur }, 60000).then(function (j) { J = j; var d = document.getElementById('gd'); if (d && !d.value) d.value = j.date; render(); })
+        .catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('gb'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
+    }
+    document.getElementById('gd').onchange = function () { cur = this.value; load(); };
+    document.getElementById('gtoday').onclick = function () { cur = ''; document.getElementById('gd').value = ''; load(); };
+    document.getElementById('gpost').onclick = function () { gstPoster(); };
+    load();
+    timer = setInterval(function () { if (location.hash !== '#/visitors') return clearInterval(timer); if (document.visibilityState === 'visible' && !cur) load(); }, 60000);
+  }
+  function gstPoster() {
+    var w = window.open('', '_blank'); if (!w) return toast('اسمح بالنوافذ المنبثقة لطباعة الملصق', 6000);
+    var base = location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, '');
+    var qr = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 49 49" width="100%" height="100%" shape-rendering="crispEdges"><rect width="49" height="49" fill="#fff"/><path stroke="#0b4f72" d="' + GST_QR + '"/></svg>';
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ملصق تسجيل الزوار – مدارس الأمجاد</title><style>@page{size:A4;margin:12mm}body{font-family:Tahoma,Arial,sans-serif;color:#1f2a33;text-align:center;margin:0}' +
+      '.hd{display:flex;align-items:center;justify-content:center;gap:14px;border-bottom:4px solid #1A9BD7;padding-bottom:10px}.hd img{width:90px;height:90px;object-fit:contain}.ar{color:#1A9BD7;font-weight:bold;font-size:26px}' +
+      '.en{color:#1A9BD7;font-size:13px;font-family:Arial}.box{background:#8DB56B;color:#fff;font-weight:bold;padding:2px 8px;border-radius:4px}.tg{color:#8DB56B;font-style:italic;font-family:Arial;font-size:13px}' +
+      'h1{font-size:38px;color:#0b4f72;margin:20px 0 4px}h2{font-size:20px;color:#3d6b22;margin:0 0 12px;font-family:Arial}.qr{width:100mm;height:100mm;margin:6px auto;border:6px solid #8DB56B;border-radius:18px;padding:8px;background:#fff}' +
+      'ol{text-align:right;display:inline-block;font-size:19px;line-height:2;margin:12px auto}.ft{margin-top:6px;font-size:13px;color:#555}</style></head><body>' +
+      '<div class="hd"><img src="' + base + 'icons/logo.png" alt=""><div><div class="ar">مدارس الأمجاد العالمية – قسم البنين</div><div class="en"><span class="box">AL-AMJAD</span> AL-AMJAD INTERNATIONAL SCHOOLS</div><div class="tg">Learning for the life</div></div></div>' +
+      '<h1>أهلاً بك، سجّل زيارتك</h1><h2>Welcome! Please register your visit</h2><div class="qr">' + qr + '</div>' +
+      '<ol><li>امسح الرمز بكاميرا جوالك.</li><li>اختر نوعك: ولي أمر، أو زائر من الشركة، أو غير ذلك.</li><li>اكتب اسمك ورقم هويتك وجوالك وسبب الزيارة ومن تريد مقابلته.</li><li>عند المغادرة امسح الرمز نفسه واختر «تسجيل الخروج».</li></ol>' +
+      '<div class="ft">Scan with your phone camera to check in, and again when you leave.</div><div class="ft">إدارة المدرسة – مدارس الأمجاد العالمية</div></body></html>');
+    w.document.close();
+    setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 1200);
+  }
+
   function viewAbsWarn() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
     h(back + '<h1>⚠️ إنذارات الغياب المتكرر</h1><div class="card muted" style="font-size:13px">من «رصيد المواظبة»: كل طالب بلغ غيابه بدون عذر 3 أو 5 أو 10 أيام، مع الإجراء المستحق وفق قواعد السلوك والمواظبة. اضغط زر ولي الأمر لفتح رسالة الإنذار في واتساب، ويُسجَّل الإرسال في ورقة «إنذارات الغياب».</div><div id="awb"><div class="loading">جارٍ التحميل…</div></div>');
@@ -4121,6 +4195,7 @@
     if (m[1] === 'duty') return viewDuty();
     if (m[1] === 'teacher') return viewTeacher();
     if (m[1] === 'abswarn') return viewAbsWarn();
+    if (m[1] === 'visitors') return isMgr() ? viewVisitors() : viewHome();
     if (m[1] === 'parents') return viewParents();
     if (m[1] === 'mytasks') return viewMyTasks();
     if (/^(ops|depts|tday)$/.test(m[1]) && !isMgr()) return viewHome();
