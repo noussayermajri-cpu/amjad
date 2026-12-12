@@ -1,0 +1,29 @@
+name: amjad-sync
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: 'name=driveId pairs separated by spaces'
+        required: true
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download files
+        run: |
+          API='https://script.google.com/macros/s/AKfycbzYxyOdvRPBEh6sDp3t1UdjXUNo4bw0403sdcuP5nJUaOUIHbUW11NjNe6ebm2k0mU36w/exec'
+          for p in ${{ github.event.inputs.files }}; do
+            n="${p%%=*}"; id="${p#*=}"
+            curl -sSL --fail "$API?stage=$id" -o "$n"
+            echo "$n $(wc -c < "$n")"
+          done
+      - name: Commit
+        run: |
+          git config user.name "amjad-sync"
+          git config user.email "amjad-sync@users.noreply.github.com"
+          git add -A
+          git commit -m "تحديث التطبيق" || echo nothing
+          git push
