@@ -499,7 +499,7 @@
     var html = '<div class="hero"><div class="row"><span class="avatar">' + esc(String(u.name || u.email || '?').trim().charAt(0)) + '</span><div style="min-width:0">' +
       '<div class="hi">' + (hr < 12 ? 'صباح الخير' : 'مساء الخير') + ' 👋</div><div class="nm">' + esc(u.name || u.email) + '</div></div>' +
       '<button id="out" class="out" title="خروج">' + ic('logout') + ' خروج</button></div>' +
-      '<div class="meta">' + (u.roleLabel ? '<span>' + esc(u.roleLabel) + '</span>' : '') + (dg ? '<span>📅 ' + esc(dg) + '</span>' : '') + (dh ? '<span>🌙 ' + esc(dh) + '</span>' : '') + '</div></div><div id="passlive"></div>';
+      '<div class="meta">' + (u.roleLabel ? '<span>' + esc(u.roleLabel) + '</span>' : '') + (dg ? '<span>📅 ' + esc(dg) + '</span>' : '') + (dh ? '<span>🌙 ' + esc(dh) + '</span>' : '') + '</div></div><div id="passlive"></div><div id="mislive"></div>';
     // ===== الأقسام: الإدارة / المعلم / الطالب / البرامج =====
     var hasForm = function (k) { return m.forms.some(function (f) { return f.key === k; }); };
     var FIC = { absence: 'userx', behavior: 'flag', violation: 'alert' };
@@ -530,12 +530,15 @@
     // الطالب
     S.stu = grid('رصد الطلاب', 'upload', m.forms.filter(function (f) { return f.key === 'behavior' || (f.key === 'absence' && !isT); }).map(fTile)) +
       (mgr ? grid('متابعة الطلاب وأولياء الأمور', 'users', [
+        tile('#/missing', 'alert', 'غير موجودين في الفصل', 'طلاب حاضرون في المدرسة ولم يُوجدوا في حصصهم، يبلّغ عنهم المعلم بضغطة من رصد الغياب', 'tool', 't_mis'),
         tile('#/pass', 'users', 'الطلاب خارج الفصول الآن', 'من خرج إلى دورة المياه أو المقصف أو الإدارة ومنذ كم دقيقة، وسجل خروج كل طالب', 'tool', 't_pass'),
         tile('#/stdleave', 'cal', 'سجل استئذان الطلاب', 'خروج الطالب أثناء الدوام مع المستلم وتوقيعه، وإشعار ولي الأمر، وطباعة السجل للهيئة', 'tool'),
         tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'المتأخرون عن الطابور وعن الحصة الأولى (يرصدهم المناوب رقم 1)، مع رسالة واتساب لولي الأمر', 'tool'),
         tile('#/abswarn', 'alert', 'إنذارات الغياب المتكرر', 'طلاب بلغ غيابهم 3 أو 5 أو 10 أيام بدون عذر، وإنذار ولي الأمر بضغطة', 'tool', 't_abswarn'),
+        tile('#/fam', 'users', 'حسابات أولياء الأمور (التطبيق)', 'إنشاء حساب لكل ولي أمر وإرسال رابطه الخاص ورمز التفعيل بالواتساب', 'tool'),
+        tile('#/parin', 'file', 'رسائل وطلبات أولياء الأمور', 'طلبات الاستئذان والمقترحات والشكاوى من تطبيق ولي الأمر', 'tool', 't_parin'),
         tile('#/parents', 'users', 'روابط أولياء الأمور وتذكير كلاسيرا', 'رابط متابعة خاص لكل طالب، ورسالة تذكير شهرية بالدخول على كلاسيرا', 'tool')]) : '') +
-      (!mgr && canSlv() ? grid('سجلات الطلاب', 'users', [tile('#/stdleave', 'cal', 'سجل استئذان الطلاب', 'خروج الطالب أثناء الدوام مع المستلم وتوقيعه، وطباعة السجل للهيئة', 'tool')]) : '') +
+      (!mgr && canSlv() ? grid('سجلات الطلاب', 'users', [tile('#/stdleave', 'cal', 'سجل استئذان الطلاب', 'خروج الطالب أثناء الدوام مع المستلم وتوقيعه، وطباعة السجل للهيئة', 'tool'), tile('#/parin', 'file', 'رسائل وطلبات أولياء الأمور', 'طلبات الاستئذان والمقترحات والشكاوى من تطبيق ولي الأمر', 'tool', 't_parin')]) : '') +
       vGroups('stu') + (mgr ? '' : '<div id="kpis"></div>');
     // الإدارة
     S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT, deptT, tile('#/bells', 'cal', 'التوقيت الزمني للحصص', 'التوقيت الشتوي والصيفي والطارئ: اختيار المعمول به وتعديل أوقات الحصص', 'tool')]) + '<div id="kpis"></div>' +
@@ -588,7 +591,7 @@
     loadMySubs();
     loadMyLate();
     loadMyPass();
-    loadPassLive();
+    loadPassLive(); loadMisLive();
     loadMyMirror();
     loadMyRec();
     loadMyLeave();
@@ -736,6 +739,68 @@
           '<span>' + (x.emg ? '🚨' : (PASS_IC[x.dest] || '🚪')) + ' <b>' + esc(x.c) + '</b> – ' + esc(x.name) + ' – ' + esc(x.dest) + (x.emg ? ' (طارئ)' : '') + '</span><b style="white-space:nowrap">' + passClock(x.mins) + '</b></div>';
       }).join('') + '</a>';
   }
+  // ===== طالب غير موجود في الفصل (المعلم يبلّغ، والإدارة فقط ترى) =====
+  function canMis() { return !!state.token && /admin|director|supervisor|counselor/.test(((state.user || {}).roles || []).join(',')); }
+  function absClass() {
+    if (F.preC) return F.preC;
+    var it = (F.def.pages[0].items || []).filter(function (x) { return x.choices && /الصف|الفصل/.test(String(x.title)) && F.answers[x.id]; })[0];
+    return it ? String(F.answers[it.id]) : '';
+  }
+  function bindAbsMis(names) {
+    Array.prototype.forEach.call($app.querySelectorAll('[data-mis]'), function (b) {
+      b.onclick = function () {
+        var n = names[+b.dataset.mis], c = absClass();
+        if (!confirm('إبلاغ الإدارة أن «' + n + '» غير موجود في الفصل رغم حضوره المدرسة؟')) return;
+        b.disabled = true;
+        api('misAdd', { c: c, name: n, p: F.preP || '' }).then(function (j) {
+          if (j.done) { b.textContent = '✓ أُبلغت الإدارة'; b.classList.add('on'); toast('✓ أُبلغت الإدارة عن ' + n.split(' ')[0]); }
+          else { b.disabled = false; toast(j.info, 7000); if (/سبق/.test(j.info || '')) { b.textContent = '✓ أُبلغت الإدارة'; b.classList.add('on'); } }
+        }).catch(function (e) { b.disabled = false; toast(e.net ? 'تعذر الاتصال' : e.message, 6000); });
+      };
+    });
+  }
+  function viewMissing() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>🔍 طلاب غير موجودين في الفصل</h1><div class="card muted" style="font-size:13px">يبلّغ المعلم بضغطة من شاشة رصد الغياب عن طالب حاضر في المدرسة لكنه غير موجود في حصته. تظهر البلاغات للإدارة فقط، ولا تظهر لولي الأمر. إذا كان الطالب خارج الفصل بإذن (دورة المياه…) أو مستأذناً، يُخبَر المعلم بذلك ولا يُسجَّل بلاغ.</div>' +
+      '<div class="toolbar" style="display:flex;gap:8px;align-items:center"><input type="date" id="md"><button class="btn small ghost" id="mtd" type="button">اليوم</button></div><div id="mb"><div class="loading">جارٍ التحميل…</div></div>');
+    var J = null, cur = '';
+    var CL = { 'لم يُعثر عليه بعد': '#c0392b', 'وُجد': '#e67e22', 'تم الإجراء': 'var(--green)' };
+    function render() {
+      var b = document.getElementById('mb'); if (!b || !J) return;
+      if (!J.list.length) { b.innerHTML = '<div class="infoline">✓ لا توجد بلاغات في هذا اليوم.</div>'; return; }
+      b.innerHTML = '<div class="card"><span class="chip ' + (J.open ? 'bad' : 'ok') + '">' + J.open + ' لم يُعثر عليه بعد</span> <span class="chip">' + J.list.length + ' بلاغ في اليوم</span></div>' + J.list.map(function (x, i) {
+        return '<div class="card" style="border-inline-start:5px solid ' + (CL[x.st] || '#999') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + esc(x.name) + ' <small class="muted">' + esc(x.c) + '</small></b>' +
+          '<span class="chip' + (x.month >= 2 ? ' bad' : '') + '">' + x.month + ' هذا الشهر</span></div>' +
+          '<div style="font-size:14px;line-height:1.9">🕘 ' + esc(x.at) + (x.p ? ' · الحصة ' + esc(x.p) : '') + ' · أبلغ: أ. ' + esc(x.t) + '<br><b style="color:' + (CL[x.st] || '#333') + '">' + esc(x.st) + '</b>' +
+          (x.note ? ' – ' + esc(x.note) : '') + (x.by ? ' <small class="muted">(' + esc(x.by) + ' ' + esc(x.byAt) + ')</small>' : '') + '</div>' +
+          '<div class="vbtns" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' +
+          (x.st === 'لم يُعثر عليه بعد' ? '<button class="btn small" data-op="found" data-i="' + i + '">✅ وُجد</button>' : '') +
+          (x.st !== 'تم الإجراء' ? '<button class="btn small ghost" data-op="done" data-i="' + i + '">📝 تم الإجراء</button>' : '') +
+          x.parents.map(function (p, k) { return '<a class="btn small ghost" href="tel:+' + esc(p) + '">📞 ولي الأمر ' + (x.parents.length > 1 ? k + 1 : '') + '</a>'; }).join('') +
+          '<a class="btn small ghost" href="#/form/behavior">⚠️ ملاحظة سلوكية</a></div></div>';
+      }).join('');
+      Array.prototype.forEach.call(b.querySelectorAll('button[data-op]'), function (btn) {
+        btn.onclick = function () {
+          var x = J.list[+btn.dataset.i], op = btn.dataset.op;
+          var note = prompt(op === 'found' ? 'أين وُجد الطالب؟' : 'ما الإجراء الذي اتُّخذ؟', x.note || ''); if (note == null) return;
+          btn.disabled = true; api('misSet', { no: x.no, op: op, note: note }).then(function () { toast('✓ تم'); load(); }).catch(function (e) { btn.disabled = false; toast(e.message, 6000); });
+        };
+      });
+    }
+    function load() { api('misList', { date: cur }, 60000).then(function (j) { J = j; var d = document.getElementById('md'); if (d && !d.value) d.value = j.date; render(); }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('mb'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; }); }
+    document.getElementById('md').onchange = function () { cur = this.value; load(); };
+    document.getElementById('mtd').onclick = function () { cur = ''; document.getElementById('md').value = ''; load(); };
+    load();
+  }
+  function loadMisLive() {
+    var box = document.getElementById('mislive'); if (!box || !canMis()) return;
+    api('misList', {}, 45000).then(function (j) {
+      var L = (j.list || []).filter(function (x) { return x.st === 'لم يُعثر عليه بعد'; });
+      box.innerHTML = L.length ? '<a href="#/missing" class="card" style="display:block;border:2px solid #c0392b;text-decoration:none;color:inherit"><b style="color:#c0392b">🔍 غير موجود في الفصل الآن (' + L.length + ')</b>' +
+        L.map(function (x) { return '<div style="font-size:13px;margin-top:4px">' + esc(x.c) + ' – <b>' + esc(x.name) + '</b>' + (x.p ? ' · الحصة ' + esc(x.p) : '') + ' · منذ ' + esc(x.at) + ' · أ. ' + esc(x.t) + '</div>'; }).join('') + '</a>' : '';
+    }).catch(function () {});
+  }
+  setInterval(function () { if (document.visibilityState === 'visible' && document.getElementById('mislive')) loadMisLive(); }, 60000);
   function loadPassLive() {
     var box = document.getElementById('passlive'); if (!box || !state.token) return;
     api('passGet', { lite: 1 }, 45000).then(function (j) { box.innerHTML = j.role === 'mgr' || j.role === 'board' ? passLiveHtml(j.open) : ''; }).catch(function () {});
@@ -1440,7 +1505,22 @@
   // ---------- مشغّل النماذج (يتبع صفحات وتفرعات نموذج Google نفسه) ----------
   var F = null; // { def, page, history, answers, filters }
 
+  // رصد الغياب للمعلم: يُحدَّد الفصل والحصة تلقائياً من جدوله ووقت الآن
+  var ABS_AUTO = false;
+  function absAuto(j) {
+    var L = (j && j.list) || []; if (!L.length) return null;
+    var x = L.filter(function (y) { return y.rec === 'now'; })[0];
+    if (!x) { var m = L.filter(function (y) { return y.rec === 'miss'; }); x = m[m.length - 1]; }
+    return x ? { c: x.c, p: x.p, auto: true } : null;
+  }
   function viewForm(key) {
+    if (key === 'absence' && !ABS_AUTO && !get('preset_absence', null) && !get('draft_absence', null) && /teacher/.test(((state.user || {}).roles || []).join(','))) {
+      ABS_AUTO = true; h('<button class="back" data-go="#/home">→ الرئيسية</button><div class="loading">جارٍ تحديد حصتك الحالية…</div>');
+      var done = false, fin = function (pre) { if (done) return; done = true; if (pre) set('preset_absence', pre); viewForm(key); ABS_AUTO = false; };
+      setTimeout(function () { fin(null); }, 6000);
+      api('myMirror', {}, 6000).then(function (j) { fin(absAuto(j)); }).catch(function () { fin(null); });
+      return;
+    }
     h('<button class="back" data-go="#/home">→ الرئيسية</button><div class="loading">جارٍ تحميل النموذج…</div>');
     var cached = get('form_' + key, null);
     var start = function (def, offline) {
@@ -1460,13 +1540,21 @@
       if (pre && pre.c) {
         var ci = (def.pages[0] && def.pages[0].items || []).filter(function (it) { return it.choices && /الصف|الفصل/.test(String(it.title)) && it.choices.some(function (c) { return c.v === pre.c; }); })[0];
         if (ci) {
-          F.answers[ci.id] = pre.c;
+          F.answers[ci.id] = pre.c; F.preC = pre.c; F.preP = pre.p || '';
           var ch = ci.choices.filter(function (c) { return c.v === pre.c; })[0];
           var tch = (def.pages[0].items || []).filter(function (it) { return it.choices && /اسم المعلم/.test(String(it.title)) && isEmpty(F.answers[it.id]); })[0];
           if (!tch && ch.nav && ch.nav.type === 'GO_TO_PAGE' && typeof ch.nav.page === 'number') { F.history = [0]; F.page = ch.nav.page; }
           var pg = def.pages[ch.nav && ch.nav.page] || {}, note = (pg.items || []).filter(function (it) { return it.type === 'paragraph' && /ملاحظ/.test(String(it.title)); })[0];
           if (note && pre.t) F.answers[note.id] = 'حصة انتظار (الحصة ' + pre.p + ') بدلاً من أ. ' + pre.t;
-          toast(pre.t ? 'حصة انتظار: رصد غياب ' + pre.c + ' بدلاً من أ. ' + pre.t : 'رصد غياب ' + pre.c + (pre.p ? ' – الحصة ' + pre.p : ''), 4000);
+          if (pre.p) { // اختيار الحصة تلقائياً إن كان في النموذج سؤال للحصة
+            var ORD = ['', 'الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة'], pn = String(pre.p);
+            def.pages.forEach(function (pg2) { (pg2.items || []).forEach(function (it) {
+              if (!it.choices || !/الحصة/.test(String(it.title)) || !isEmpty(F.answers[it.id])) return;
+              var c2 = it.choices.filter(function (c) { return String(c.v).replace(/[^0-9]/g, '') === pn || (ORD[+pn] && String(c.v).indexOf(ORD[+pn]) >= 0); })[0];
+              if (c2) F.answers[it.id] = it.type === 'checkbox' ? [c2.v] : c2.v;
+            }); });
+          }
+          toast(pre.t ? 'حصة انتظار: رصد غياب ' + pre.c + ' بدلاً من أ. ' + pre.t : (pre.auto ? '📍 حصتك الآن: ' : 'رصد غياب ') + pre.c + (pre.p ? ' – الحصة ' + pre.p : '') + (pre.auto ? ' (للتغيير اضغط «السابق»)' : ''), 5000);
         }
       }
       renderPage();
@@ -1564,7 +1652,7 @@
       var s = absState(cols, n);
       html += '<div class="absrow' + (s >= 0 ? ' has' : '') + '" data-r="' + ri + '"><div class="absname">' + (ri + 1) + '. ' + esc(n) + '</div><div class="absbtns">' + cols.map(function (c, ci) {
         return '<button type="button" class="absb k' + c.k + (s === ci ? ' on' : '') + '" data-r="' + ri + '" data-c="' + ci + '">' + esc(c.t) + '</button>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div><button type="button" class="absb" data-mis="' + ri + '" style="margin-top:6px;width:100%;font-size:12.5px;padding:6px;border-style:dashed;color:#c0392b">🔍 غير موجود في الفصل (حاضر في المدرسة)</button></div>';
     });
     return html + '</div></div>';
   }
@@ -1576,13 +1664,13 @@
       el.textContent = parts.length ? parts.join('  •  ') : 'لم تحدّد أحداً بعد (الجميع حاضرون)';
     };
     sum();
-    $app.querySelectorAll('.absb').forEach(function (b) {
+    $app.querySelectorAll('.absb[data-c]').forEach(function (b) {
       b.onclick = function () {
         var ri = +b.dataset.r, ci = +b.dataset.c, n = names[ri], was = absState(cols, n), on = was !== ci;
         cols.forEach(function (c) { var a = F.answers[c.it.id]; if (Array.isArray(a)) { a = a.filter(function (x) { return x !== n; }); if (a.length) F.answers[c.it.id] = a; else delete F.answers[c.it.id]; } });
         if (on) F.answers[cols[ci].it.id] = (F.answers[cols[ci].it.id] || []).concat([n]);
         var row = b.parentNode.parentNode;
-        row.querySelectorAll('.absb').forEach(function (x) { x.classList.toggle('on', on && +x.dataset.c === ci); });
+        row.querySelectorAll('.absb[data-c]').forEach(function (x) { x.classList.toggle('on', on && +x.dataset.c === ci); });
         row.classList.toggle('has', on);
         saveDraft(); sum();
       };
@@ -1592,7 +1680,7 @@
       var ap = function () { var q = f.value.trim(); F.filters.__abs = q; $app.querySelectorAll('.absrow').forEach(function (r) { r.style.display = !q || names[+r.dataset.r].indexOf(q) >= 0 ? '' : 'none'; }); };
       f.addEventListener('input', ap); ap();
     }
-    slvMarkAbs(cols, names);
+    slvMarkAbs(cols, names); bindAbsMis(names);
   }
   // صفحة صف في نموذج الغياب: فيها قوائم طلاب (اختيار متعدد)
   function isAbsPage(page) {
@@ -2229,24 +2317,26 @@
         '<label>الصف<select id="scl">' + opt(M.classes, '— الصف —') + '</select></label><label>الطالب<select id="snm"><option value="">— اختر الصف أولاً —</option></select></label>' +
         '<label>السبب<select id="srs">' + opt(M.reasons, '— السبب —') + '</select></label><label>وقت الخروج<input type="time" id="stm" value="' + nowHm() + '"></label></div>' +
         '<label>تفاصيل السبب <small class="muted">(إلزامية عند «أخرى»)</small><input id="sdt" maxlength="200"></label>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label>اسم المستلم الكامل<input id="src" maxlength="80"></label><label>صلته بالطالب<select id="srl">' + opt(M.rel, '— الصلة —') + '</select></label>' +
-        '<label>هوية المستلم<input id="sid" inputmode="numeric" maxlength="10"></label><label>جوال المستلم<input id="sph" inputmode="tel" maxlength="14" placeholder="05xxxxxxxx"></label></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label>من يستلمه؟<select id="srl">' + opt(M.rel, '— اختر —') + '</select></label><label id="srcw">اسم المستلم الكامل<input id="src" maxlength="80"></label>' +
+        '<label><span id="sidl">هوية المستلم</span><input id="sid" inputmode="numeric" maxlength="10"></label><label><span id="sphl">جوال المستلم</span><input id="sph" inputmode="tel" maxlength="14" placeholder="05xxxxxxxx"></label>' +
+        '<label id="strw" style="display:none">وسيلة الخروج<select id="str">' + opt(M.trans || [], '— الوسيلة —') + '</select></label><label>موافقة ولي الأمر<select id="scn">' + opt(M.consent || [], '— كيف وافق؟ —') + '</select></label><label>رقم أو اسم ولي الأمر الموافق<input id="scx" maxlength="100"></label></div>' +
         '<div id="serr" class="err" style="display:none"></div><button class="btn" id="ssave" type="button" style="margin-top:8px;width:100%">حفظ ثم توقيع المستلم ✍️</button>';
       $('scl').onchange = function () { $('snm').innerHTML = opt(M.roster[this.value] || [], '— الطالب —'); };
+      $('srl').onchange = function () { var me = this.value === M.self; $('srcw').style.display = me ? 'none' : ''; $('strw').style.display = me ? '' : 'none'; $('sidl').textContent = me ? 'هوية الطالب (اختياري)' : 'هوية المستلم'; $('sphl').textContent = me ? 'جوال الطالب (اختياري)' : 'جوال المستلم'; };
       $('ssave').onclick = function () { save(false); };
     }
     function save(force) {
       var e = $('serr'); e.style.display = 'none';
-      var d = { cls: $('scl').value, name: $('snm').value, reason: $('srs').value, det: $('sdt').value, tout: $('stm').value, rec: $('src').value, rel: $('srl').value, rid: $('sid').value, rph: $('sph').value, force: force };
+      var d = { cls: $('scl').value, name: $('snm').value, reason: $('srs').value, det: $('sdt').value, tout: $('stm').value, rec: $('src').value, rel: $('srl').value, rid: $('sid').value, rph: $('sph').value, trans: $('str').value, consent: $('scn').value, cnote: $('scx').value, force: force };
       var b = $('ssave'); b.disabled = true;
       api('slvAdd', { d: d }).then(function (j) {
         b.disabled = false;
         if (!j.ok && j.dup) { if (confirm(j.error + '\nتسجيل استئذان آخر له؟')) save(true); return; }
-        toast('✓ سُجّل الاستئذان ' + j.no); form(); sign(j.no, d.rec);
+        toast('✓ سُجّل الاستئذان ' + j.no); form(); sign(j.no, d.rel === M.self ? d.name : d.rec, d.rel === M.self);
       }).catch(function (x) { b.disabled = false; if (x.auth) return logout(true); e.textContent = x.message; e.style.display = 'block'; });
     }
-    function sign(no, rec) {
-      sigPad('توقيع المستلم: ' + rec + ' (استئذان ' + no + ')', function (img) {
+    function sign(no, rec, self) {
+      sigPad((self ? 'توقيع الطالب: ' : 'توقيع المستلم: ') + rec + ' (استئذان ' + no + ')', function (img) {
         return api('slvSet', { no: no, op: 'sig', img: img }).then(function () { toast('✓ حُفظ التوقيع'); load(); });
       });
       load();
@@ -2263,7 +2353,8 @@
         return '<div class="card" style="border-inline-start:5px solid ' + (x.sig ? 'var(--green)' : '#e67e22') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">' +
           '<b>' + esc(x.name) + ' <small class="muted">' + esc(x.cls) + ' · #' + esc(x.no) + '</small></b><span class="chip' + (x.month >= 3 ? ' warn' : '') + '">' + x.month + ' هذا الشهر</span></div>' +
           '<div style="font-size:14px;line-height:1.9;margin-top:4px">🕘 ' + esc(x.day + ' ' + x.date.split('-').reverse().join('/')) + ' – خرج ' + esc(x.tout) + (x.back ? ' · عاد ' + esc(x.back) : '') +
-          '<br>📝 ' + esc(x.reason + (x.det ? ' – ' + x.det : '')) + '<br>👤 المستلم: <b>' + esc(x.rec) + '</b> (' + esc(x.rel) + ') · 🪪 ' + esc(x.rid) + ' · 📞 <a href="tel:' + esc(x.rph) + '">' + esc(x.rph) + '</a>' +
+          '<br>📝 ' + esc(x.reason + (x.det ? ' – ' + x.det : '')) + (/بمفرده/.test(x.how) ? '<br>🚶 خرج بمفرده (' + esc(x.how.replace(/^.*– /, '')) + ')' + (x.rph ? ' · 📞 <a href="tel:' + esc(x.rph) + '">' + esc(x.rph) + '</a>' : '') : '<br>👤 المستلم: <b>' + esc(x.rec) + '</b> (' + esc(x.rel) + ') · 🪪 ' + esc(x.rid) + ' · 📞 <a href="tel:' + esc(x.rph) + '">' + esc(x.rph) + '</a>') +
+          (x.consent ? '<br>☑️ موافقة ولي الأمر: ' + esc(x.consent) : '') +
           '<br>✅ أذن بالخروج: ' + esc(x.by) + (x.note ? '<br>🗒 ' + esc(x.note) : '') + '</div>' +
           (x.sig ? '<img src="' + x.sig + '" alt="توقيع" style="max-height:60px;background:#fff;border:1px solid #ddd;border-radius:6px;margin-top:4px">' : '<div class="chip warn" style="margin-top:4px">بلا توقيع</div>') +
           '<div class="vbtns" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
@@ -2275,7 +2366,7 @@
       Array.prototype.forEach.call(b.querySelectorAll('button[data-op]'), function (btn) {
         btn.onclick = function () {
           var x = J.list[+btn.dataset.i], op = btn.dataset.op, p = { no: x.no, op: op };
-          if (op === 'sig') return sign(x.no, x.rec);
+          if (op === 'sig') return sign(x.no, x.rec, /بمفرده/.test(x.how));
           if (op === 'note') { var n = prompt('ملاحظة على استئذان ' + x.name, x.note || ''); if (n == null) return; p.note = n; }
           if (op === 'del' && !confirm('حذف استئذان ' + x.name + ' نهائياً؟')) return;
           btn.disabled = true;
@@ -2294,7 +2385,7 @@
       var td = 'border:1px solid #9aa;padding:4px 5px;font-size:11px;vertical-align:middle';
       var rows = J.list.slice().reverse().map(function (x, i) {
         return '<tr><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '">' + esc(x.day) + '<br>' + esc(f(x.date)) + '</td><td style="' + td + '">' + esc(x.name) + '</td><td style="' + td + '">' + esc(x.cls) + '</td><td style="' + td + '">' + esc(x.tout) +
-          '</td><td style="' + td + '">' + esc(x.reason + (x.det ? ' – ' + x.det : '')) + '</td><td style="' + td + '">' + esc(x.rec) + '</td><td style="' + td + '">' + esc(x.rel) + '</td><td style="' + td + '">' + esc(x.rid) +
+          '</td><td style="' + td + '">' + esc(x.reason + (x.det ? ' – ' + x.det : '')) + '</td><td style="' + td + '">' + esc(/بمفرده/.test(x.how) ? 'بمفرده – ' + x.how.replace(/^.*– /, '') : x.rec) + '</td><td style="' + td + '">' + esc(/بمفرده/.test(x.how) ? '—' : x.rel) + '</td><td style="' + td + '">' + esc(x.consent || '') + '</td><td style="' + td + '">' + esc(x.rid) +
           '</td><td style="' + td + '">' + esc(x.rph) + '</td><td style="' + td + '">' + esc(x.by) + '</td><td style="' + td + ';width:90px">' + (x.sig ? '<img src="' + x.sig + '" style="max-width:85px;max-height:38px">' : '') + '</td></tr>';
       }).join('');
       var th = 'border:1px solid #9aa;padding:5px;background:#8DB56B;color:#fff;font-size:11px';
@@ -2305,8 +2396,8 @@
         '<div class="hd"><img src="' + base + 'icons/logo.png" alt=""><div><div class="ar">مدارس الأمجاد العالمية – قسم البنين</div><div class="en"><span class="box">AL-AMJAD</span> AL-AMJAD INTERNATIONAL SCHOOLS</div><div class="tg">Learning for the life</div></div>' +
         '<div style="margin-inline-start:auto;font-size:12px;color:#3d6b22;font-weight:bold">وكالة شؤون الطلاب</div></div>' +
         '<h1>سجل استئذان الطلاب</h1><div class="sub">الفترة: من ' + esc(f(J.from)) + ' إلى ' + esc(f(J.to)) + ' · عدد الاستئذانات: ' + J.list.length + '</div>' +
-        '<table><thead><tr>' + ['م', 'اليوم والتاريخ', 'اسم الطالب', 'الصف', 'وقت الخروج', 'سبب الاستئذان', 'اسم المستلم', 'الصلة', 'هوية المستلم', 'الجوال', 'أذن بالخروج', 'توقيع المستلم'].map(function (t) { return '<th style="' + th + '">' + t + '</th>'; }).join('') +
-        '</tr></thead><tbody>' + (rows || '<tr><td colspan="12" style="' + td + ';text-align:center">لا توجد استئذانات</td></tr>') + '</tbody></table>' +
+        '<table><thead><tr>' + ['م', 'اليوم والتاريخ', 'اسم الطالب', 'الصف', 'وقت الخروج', 'سبب الاستئذان', 'المستلم', 'الصلة', 'موافقة ولي الأمر', 'الهوية', 'الجوال', 'أذن بالخروج', 'التوقيع'].map(function (t) { return '<th style="' + th + '">' + t + '</th>'; }).join('') +
+        '</tr></thead><tbody>' + (rows || '<tr><td colspan="13" style="' + td + ';text-align:center">لا توجد استئذانات</td></tr>') + '</tbody></table>' +
         '<div class="sg"><div>وكيل شؤون الطلاب<br><br>..........................</div><div>الموجه الطلابي<br><br>..........................</div><div>مدير المدرسة<br><br>..........................</div></div></body></html>');
       w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 1200);
     }
@@ -2329,6 +2420,324 @@
         if (!x.back && !F.slvDone[n] && absState(cols, n) < 0) { F.slvDone[n] = 1; var b = row.querySelector('.absb[data-c="' + ei + '"]'); if (b) b.click(); }
       });
     }).catch(function () {});
+  }
+
+  // ===================== تطبيق ولي الأمر =====================
+  var PAR_KEY = 'amjad_par', PAR_DEV = 'amjad_dev';
+  function parGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function parSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function parTok() { return parGet(PAR_KEY, ''); }
+  function parDev() {
+    var d = parGet(PAR_DEV, '');
+    if (!d) { var a = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(a); d = Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); parSet(PAR_DEV, d); }
+    return d;
+  }
+  function parIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function parStandalone() { return !!(window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); }
+  function parApi(action, p, ms) {
+    return api(action, Object.assign({ token: parTok() }, p || {}), ms).catch(function (e) {
+      if (e.auth) { try { localStorage.removeItem(PAR_KEY); } catch (x) {} location.hash = '#/home'; route(); }
+      throw e;
+    });
+  }
+  function parFmtD(d) { return String(d || '').split('-').reverse().join('/'); }
+  var PAR_DAYS = ['', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
+
+  // ---- التفعيل من الرابط ----
+  function viewFam(id) {
+    h('<h1>👨‍👩‍👦 تطبيق ولي الأمر</h1><div id="fmb"><div class="loading">جارٍ التحقق من الرابط…</div></div>');
+    api('parInfo', { id: id }, 30000).then(function (j) {
+      var b = document.getElementById('fmb'), kids = j.kids.join('، ');
+      var ios = parIOS() && !parStandalone();
+      b.innerHTML = '<div class="card"><b>مرحباً بكم 👋</b><div style="margin-top:6px">هذا الرابط خاص بمتابعة: <b>' + esc(kids) + '</b> في مدارس الأمجاد العالمية – قسم البنين.</div></div>' +
+        (ios ? '<div class="card"><b>📲 ثبّت التطبيق على الآيفون (مرة واحدة):</b><ol style="line-height:2;margin:6px 0">' +
+          '<li>تأكد أنك فتحت هذا الرابط في <b>Safari</b>.</li><li>اضغط زر <b>المشاركة</b> ⬆️ أسفل الشاشة.</li><li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b> ثم «إضافة».</li>' +
+          '<li>افتح التطبيق من الأيقونة الجديدة، واضغط «ولي أمر؟ فعّل بالرمز» واكتب الرمز:</li></ol>' +
+          '<div style="font-size:34px;font-weight:800;letter-spacing:8px;text-align:center;color:#1A9BD7;background:#eef7fc;border-radius:12px;padding:10px;direction:ltr">' + esc(j.code) + '</div>' +
+          '<div class="muted" style="font-size:13px;margin-top:6px">احتفظ بالرمز، فهو لتفعيل التطبيق على جوالك. يمكن تفعيل الحساب على جهازين كحد أقصى.</div></div>' +
+          '<button class="btn ghost" id="fmnow" type="button" style="width:100%">أو تابع الآن في المتصفح دون تثبيت</button>'
+          : '<button class="btn" id="fmnow" type="button" style="width:100%">✅ تفعيل الحساب على هذا الجوال</button><div class="muted" style="font-size:13px;margin-top:8px">بعد التفعيل ثبّت التطبيق من زر «⬇ تثبيت» أعلى الشاشة أو من قائمة المتصفح «إضافة إلى الشاشة الرئيسية».</div>');
+      document.getElementById('fmnow').onclick = function () { parActivate({ id: id }, this); };
+    }).catch(function (e) { var b = document.getElementById('fmb'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال، أعد المحاولة' : e.message) + '</div>'; });
+  }
+  function parActivate(p, btn) {
+    if (btn) btn.disabled = true;
+    api('parActivate', Object.assign({ dev: parDev() }, p), 30000).then(function (j) {
+      parSet(PAR_KEY, j.token); try { history.replaceState(null, '', location.pathname + '#/p'); } catch (e) { location.hash = '#/p'; }
+      toast('✓ تم التفعيل'); route();
+    }).catch(function (e) { if (btn) btn.disabled = false; toast(e.net ? 'تعذر الاتصال' : e.message, 7000); });
+  }
+  function viewParCode() {
+    h('<button class="back" data-go="#/home">→ رجوع</button><h1>👨‍👩‍👦 تفعيل تطبيق ولي الأمر</h1><div class="card">اكتب رمز التفعيل المكوّن من 6 أرقام، الموجود في رسالة المدرسة بعد فتح الرابط.' +
+      '<input id="pcd" inputmode="numeric" maxlength="6" style="font-size:28px;letter-spacing:8px;text-align:center;direction:ltr;margin:10px 0"><button class="btn" id="pcgo" type="button" style="width:100%">تفعيل</button></div>');
+    document.getElementById('pcgo').onclick = function () { parActivate({ code: document.getElementById('pcd').value }, this); };
+  }
+  function parLoginHint() {
+    if (document.getElementById('parhint')) return;
+    $app.insertAdjacentHTML('beforeend', '<div class="card" id="parhint" style="text-align:center"><a href="#/pcode" class="btn ghost" style="display:inline-block">👨‍👩‍👦 ولي أمر؟ فعّل التطبيق بالرمز</a></div>');
+  }
+
+  // ---- واجهة ولي الأمر ----
+  var PAR = { kids: null, k: '', H: null };
+  function parKids() {
+    if (PAR.kids) return Promise.resolve(PAR.kids);
+    var c = parGet('amjad_par_kids', null); if (c) { PAR.kids = c; parApi('parMe').then(function (j) { PAR.kids = j.kids; parSet('amjad_par_kids', j.kids); }).catch(function () {}); return Promise.resolve(c); }
+    return parApi('parMe').then(function (j) { PAR.kids = j.kids; parSet('amjad_par_kids', j.kids); return j.kids; });
+  }
+  function parLoad(fresh) {
+    var key = 'amjad_par_h_' + PAR.k;
+    if (!fresh) { var c = parGet(key, null); if (c) PAR.H = c; }
+    return parApi('parHome', { k: PAR.k, fresh: !!fresh }, 60000).then(function (j) { PAR.H = j; parSet(key, j); return j; });
+  }
+  function viewParent(sub) {
+    h('<div id="pb"><div class="loading">جارٍ التحميل…</div></div>');
+    parKids().then(function (kids) {
+      if (!kids.length) throw new Error('لا يوجد طالب مرتبط بهذا الحساب');
+      PAR.k = parGet('amjad_par_k', '');
+      if (!kids.some(function (x) { return x.k === PAR.k; })) { PAR.k = kids[0].k; parSet('amjad_par_k', PAR.k); }
+      var draw = function () { parDraw(sub || 'home'); };
+      if (parGet('amjad_par_h_' + PAR.k, null)) { PAR.H = parGet('amjad_par_h_' + PAR.k, null); draw(); }
+      parLoad(false).then(draw).catch(function (e) { if (!PAR.H) document.getElementById('pb').innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال، اسحب للتحديث أو أعد المحاولة' : e.message) + '</div>'; else toast('يُعرض آخر تحديث محفوظ', 3000); });
+    }).catch(function (e) { var b = document.getElementById('pb'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
+  }
+  function parHeader() {
+    var H = PAR.H, kids = PAR.kids || [];
+    return '<div class="card" style="border-top:4px solid #1A9BD7"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><div class="muted" style="font-size:13px">ولي أمر الطالب</div>' +
+      '<b style="font-size:18px">' + esc(H.name) + '</b> <span class="chip">' + esc(H.cls) + '</span></div><button class="btn small ghost" id="prf" type="button">🔄 تحديث</button></div>' +
+      (kids.length > 1 ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + kids.map(function (x) { return '<button type="button" class="pill' + (x.k === PAR.k ? ' on' : '') + '" data-kid="' + esc(x.k) + '">' + esc(x.name.split(' ')[0]) + ' · ' + esc(x.cls) + '</button>'; }).join('') + '</div>' : '') +
+      '<div class="muted" style="font-size:12px;margin-top:6px">📅 ' + esc(H.day + ' ' + parFmtD(H.today)) + ' · آخر تحديث ' + esc(H.now) + '</div></div>';
+  }
+  function parBind() {
+    var r = document.getElementById('prf'); if (r) r.onclick = function () { r.disabled = true; parLoad(true).then(function () { parDraw(parSub()); toast('✓ تم التحديث'); }).catch(function (e) { r.disabled = false; toast(e.message, 5000); }); };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-kid]'), function (b) {
+      b.onclick = function () { PAR.k = b.dataset.kid; parSet('amjad_par_k', PAR.k); PAR.H = parGet('amjad_par_h_' + PAR.k, null); if (PAR.H) parDraw(parSub()); else h('<div id="pb"><div class="loading">جارٍ التحميل…</div></div>'); parLoad(false).then(function () { parDraw(parSub()); }).catch(function (e) { toast(e.message, 5000); }); };
+    });
+  }
+  function parSub() { var m = (location.hash || '').match(/^#\/p\/(\w+)/); return m ? m[1] : 'home'; }
+  function parEv(from, to) { return (PAR.H.events || []).filter(function (e) { return e.d >= from && (!to || e.d <= to); }); }
+  function parSum(ev) {
+    var s = { abs: 0, per: 0, late: 0, leave: 0, ex: 0, pass: 0, mins: 0 }, days = {};
+    ev.forEach(function (e) {
+      if (e.kind === 'att') { if (/اليوم|يوم كامل/.test(e.st)) { if (!days[e.d]) { days[e.d] = 1; s.abs++; } } else if (/متأخر|تأخر/.test(e.st)) s.late++; else if (/مستأذن/.test(e.st)) s.ex++; else s.per++; }
+      if (e.kind === 'leave') s.leave++;
+      if (e.kind === 'pass') { s.pass++; s.mins += Number(e.mins) || 0; }
+    });
+    return s;
+  }
+  function parSumHtml(s) {
+    var c = function (n, t, cls) { return '<div style="flex:1;min-width:30%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center"><div style="font-size:22px;font-weight:800;color:' + (n ? cls : 'var(--green)') + '">' + n + '</div><div class="muted" style="font-size:12px">' + t + '</div></div>'; };
+    return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + c(s.abs, 'غياب يوم', '#c0392b') + c(s.per, 'غياب حصص', '#e67e22') + c(s.late, 'تأخر', '#d4a017') +
+      c(s.leave, 'استئذان', '#1A9BD7') + c(s.pass, 'خروج من الفصل', '#1A9BD7') + c(s.mins, 'دقيقة خارج الفصل', '#1A9BD7') + '</div>';
+  }
+  function parEvHtml(ev) {
+    if (!ev.length) return '<div class="infoline">✓ لا يوجد غياب أو تأخر أو استئذان أو خروج من الفصل مسجّل في هذه الفترة.</div>';
+    var by = {}; ev.forEach(function (e) { (by[e.d] = by[e.d] || []).push(e); });
+    return Object.keys(by).sort().reverse().map(function (d) {
+      return '<div class="card"><b>📅 ' + esc(parFmtD(d)) + '</b><div style="line-height:2;font-size:14px;margin-top:4px">' + by[d].map(function (e) {
+        if (e.kind === 'att') return (/متأخر|تأخر/.test(e.st) ? '⏰ ' : /مستأذن/.test(e.st) ? '🚸 ' : '❌ ') + esc(e.st) + (e.p ? ' – الحصة ' + esc(e.p) : '') + (e.tm && /متأخر|تأخر/.test(e.st) ? ' (وصل ' + esc(e.tm) + ')' : '');
+        if (e.kind === 'leave') return '🚸 استئذان: خرج ' + esc(e.out) + (e.back ? ' وعاد ' + esc(e.back) : '') + ' – ' + esc(e.reason) + ' – استلمه ' + esc(e.rec) + ' (' + esc(e.rel) + ')';
+        if (e.kind === 'pass') return '🚻 خرج إلى ' + esc(e.dest) + ' في الحصة ' + esc(e.p) + ' من ' + esc(e.out) + (e.back ? ' إلى ' + esc(e.back) + ' (' + esc(e.mins) + ' دقيقة)' : ' (لم تُسجَّل عودته)') + (e.urg ? ' · طارئ: ' + esc(e.urg) : '');
+        return '';
+      }).join('<br>') + '</div></div>';
+    }).join('');
+  }
+  function parToday() {
+    var H = PAR.H, L = (H.tt || []).filter(function (x) { return x.wd === H.wd; }).sort(function (a, b) { return a.p - b.p; }), bell = {}, cur = '';
+    (H.bell || []).forEach(function (b) { bell[b.p] = b; if (b.a && b.b && H.now >= b.a && H.now < b.b) cur = b.p; });
+    if (!L.length) return '<div class="infoline">لا توجد حصص اليوم (عطلة أو نهاية أسبوع).</div>';
+    return '<div class="tablewrap"><table class="sheet pro"><thead><tr><th>الحصة</th><th>الوقت</th><th>المادة</th><th>المعلم</th></tr></thead><tbody>' + L.map(function (x) {
+      var b = bell[x.p] || {}; return '<tr class="data"' + (x.p === cur ? ' style="background:#eef7fc;font-weight:700"' : '') + '><td>' + esc(x.p) + (x.p === cur ? ' ◀ الآن' : '') + '</td><td>' + esc(b.a ? b.a + ' – ' + b.b : '') + '</td><td>' + esc(x.s) + '</td><td>' + esc(x.t) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  function parWeek() {
+    var T = PAR.H.tt || [], P = []; T.forEach(function (x) { if (P.indexOf(x.p) < 0) P.push(x.p); }); P.sort(function (a, b) { return a - b; });
+    var cell = function (wd, p) { var x = T.filter(function (y) { return y.wd === wd && y.p === p; })[0]; return x ? esc(x.s) + '<br><small class="muted">' + esc(x.t) + '</small>' : '—'; };
+    return '<div class="tablewrap"><table class="sheet pro"><thead><tr><th>اليوم</th>' + P.map(function (p) { return '<th>ح' + esc(p) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      [1, 2, 3, 4, 5].map(function (wd) { return '<tr class="data"' + (wd === PAR.H.wd ? ' style="background:#eef7fc"' : '') + '><td><b>' + PAR_DAYS[wd] + '</b></td>' + P.map(function (p) { return '<td style="font-size:12px">' + cell(wd, p) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function parTeachers() {
+    var seen = {}, L = []; (PAR.H.tt || []).forEach(function (x) { var k = x.s + '|' + x.t; if (!seen[k]) { seen[k] = 1; L.push(x); } });
+    return (PAR.H.group ? '<a class="btn" style="display:block;text-align:center;margin-bottom:8px" target="_blank" rel="noopener" href="' + esc(PAR.H.group) + '">💬 مجموعة واتساب فصل ' + esc(PAR.H.cls) + '</a>' : '<div class="infoline">التواصل مع المعلمين عبر مجموعة واتساب الفصل.</div>') +
+      L.map(function (x) { return '<div class="card" style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.t) + '</b><span class="chip">' + esc(x.s) + '</span></div>'; }).join('');
+  }
+  function parMsgForm(type) {
+    var mine = (PAR.H.msgs || []).filter(function (m) { return m.type === type; });
+    return '<div class="card"><label>' + (type === 'شكوى' ? 'اكتب شكواك بوضوح، وستصل مباشرة إلى وكالة شؤون الطلاب.' : 'شاركنا مقترحك لتطوير المدرسة.') + '<textarea id="pmt" maxlength="1000" style="min-height:120px"></textarea></label>' +
+      '<button class="btn" id="pms" type="button" style="width:100%;margin-top:6px">إرسال ' + type + '</button></div>' +
+      (mine.length ? '<h2 class="sec">ما أرسلته سابقاً</h2>' + mine.map(function (m) { return '<div class="card"><small class="muted">' + esc(m.at) + ' · ' + esc(m.st) + '</small><div style="white-space:pre-wrap">' + esc(m.text) + '</div>' + (m.reply ? '<div class="infoline" style="margin-top:6px">💬 رد الوكالة: ' + esc(m.reply) + '</div>' : '') + '</div>'; }).join('') : '');
+  }
+  function parLeaveForm() {
+    var H = PAR.H, opt = function (L) { return '<option value="">— اختر —</option>' + L.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join(''); };
+    return '<div class="card muted" style="font-size:13px">اطلب استئذان ابنك مسبقاً، وتعتمده الوكالة. عند الحضور يوقّع المستلم في المدرسة، ويظهر الاستئذان في متابعة اليوم.</div><div class="card">' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label>التاريخ<input type="date" id="pld" value="' + esc(H.today) + '" min="' + esc(H.today) + '"></label><label>وقت الخروج<input type="time" id="plt"></label>' +
+      '<label>السبب<select id="plr">' + opt(H.reasons || []) + '</select></label><label>تفاصيل<input id="plx" maxlength="200"></label>' +
+      '<label>من يستلمه؟<select id="pll">' + opt(H.rel || []) + '</select></label><label id="plcw">اسم المستلم الكامل<input id="plc" maxlength="80"></label>' +
+      '<label id="pltw" style="display:none">وسيلة الخروج<select id="plt2">' + opt(H.trans || []) + '</select></label><label id="pliw">هوية المستلم<input id="pli" inputmode="numeric" maxlength="10"></label><label><span id="plpl">جوال المستلم</span><input id="plp" inputmode="tel" maxlength="14" placeholder="05xxxxxxxx"></label></div>' +
+      '<label class="chk" id="plaw" style="display:none;font-weight:normal;font-size:14px"><input type="checkbox" id="pla" style="width:auto"> أوافق على خروج ابني بمفرده من المدرسة في الوقت المحدد، وأتحمّل مسؤولية ذلك.</label>' +
+      '<button class="btn" id="pls" type="button" style="width:100%;margin-top:8px">إرسال الطلب</button></div>' +
+      ((H.reqs || []).length ? '<h2 class="sec">طلباتي</h2>' + H.reqs.map(function (r) { return '<div class="card" style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span>' + esc(parFmtD(r.date) + ' ' + r.time + ' – ' + r.reason) + '</span><span class="chip ' + (r.st === 'معتمد' || r.st === 'تم الخروج' ? 'ok' : r.st === 'مرفوض' ? 'bad' : 'warn') + '">' + esc(r.st) + '</span>' + (r.by ? '<div class="muted" style="width:100%;font-size:13px">' + (r.st === 'مرفوض' ? 'رفضه' : 'اعتمده') + ': ' + esc(r.by.split(' – ').slice(0, 2).join(' – ')) + '</div>' : '') + (r.note ? '<div class="muted" style="width:100%;font-size:13px">' + esc(r.note) + '</div>' : '') + '</div>'; }).join('') : '');
+  }
+  // ---- شاشة «الآن»: الحصة الحالية والوقت المتبقي وحالة الابن ----
+  var PAR_TIMER = null;
+  function parMin(t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
+  function parNowMin() { var d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; }
+  function parLive() {
+    var H = PAR.H, now = parNowMin(), bell = (H.bell || []).filter(function (b) { return parMin(b.a) != null && parMin(b.b) != null; }).sort(function (a, b) { return parMin(a.a) - parMin(b.a); });
+    var tt = (H.tt || []).filter(function (x) { return x.wd === H.wd; }), cur = null, next = null;
+    bell.forEach(function (b) { if (now >= parMin(b.a) && now < parMin(b.b)) cur = b; else if (!next && now < parMin(b.a)) next = b; });
+    var lesson = function (p) { return tt.filter(function (x) { return x.p === String(p); })[0]; };
+    var isToday = H.today === new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    var ev = isToday ? parEv(H.today, H.today) : [];
+    // حالة الابن الآن
+    var st = null, col = 'var(--green)';
+    var absDay = ev.filter(function (e) { return e.kind === 'att' && /اليوم|يوم كامل/.test(e.st); })[0];
+    var leave = ev.filter(function (e) { return e.kind === 'leave' && !e.back; })[0];
+    var out = ev.filter(function (e) { return e.kind === 'pass' && !e.back; })[0];
+    var absP = cur && ev.filter(function (e) { return e.kind === 'att' && String(e.p) === String(cur.p) && !/متأخر|تأخر/.test(e.st); })[0];
+    if (absDay) { st = '❌ غائب اليوم'; col = '#c0392b'; }
+    else if (leave) { st = '🚸 مستأذن منذ ' + esc(leave.out) + ' · استلمه ' + esc(leave.rec) + ' (' + esc(leave.rel) + ')'; col = '#1A9BD7'; }
+    else if (out) { var since = Math.max(0, Math.round(now - (parMin(out.out) || now))); st = '🚻 خارج الفصل الآن: ' + esc(out.dest) + ' منذ ' + esc(out.out) + ' (' + since + ' دقيقة)'; col = since >= 15 ? '#c0392b' : '#e67e22'; }
+    else if (absP) { st = (/مستأذن/.test(absP.st) ? '🚸 ' : '❌ ') + esc(absP.st) + ' في هذه الحصة'; col = '#e67e22'; }
+    else if (cur && tt.length) st = '✅ لم يُسجَّل عليه غياب أو خروج من الفصل';
+    // الحصة الحالية
+    var box;
+    if (!isToday || !tt.length || !bell.length) box = '<div class="muted">لا توجد حصص الآن (خارج الدوام أو يوم عطلة).</div>';
+    else if (cur) {
+      var L = lesson(cur.p), left = Math.max(0, Math.ceil(parMin(cur.b) - now)), tot = parMin(cur.b) - parMin(cur.a), pct = Math.min(100, Math.round(100 * (now - parMin(cur.a)) / tot));
+      box = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><b style="font-size:20px">الحصة ' + esc(cur.p) + (L ? ': ' + esc(L.s) : '') + '</b><span style="font-size:22px;font-weight:800;color:#1A9BD7">⏳ ' + left + ' دقيقة</span></div>' +
+        (L ? '<div class="muted">أ. ' + esc(L.t) + ' · ' + esc(cur.a) + ' – ' + esc(cur.b) + '</div>' : '') +
+        '<div style="height:8px;background:#e8eef2;border-radius:6px;margin-top:8px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:#8DB56B"></div></div>';
+    } else if (next) { var Ln = lesson(next.p); box = '<b>استراحة / بين الحصص</b><div class="muted">التالية: الحصة ' + esc(next.p) + (Ln ? ' – ' + esc(Ln.s) : '') + ' الساعة ' + esc(next.a) + ' (بعد ' + Math.ceil(parMin(next.a) - now) + ' دقيقة)</div>'; }
+    else box = '<b>انتهى الدوام اليوم</b>';
+    return '<div class="card" id="plive" style="border-inline-start:6px solid ' + col + '"><div class="muted" style="font-size:12px">الآن · ' + new Date().toTimeString().slice(0, 5) + '</div>' + box +
+      (st ? '<div style="margin-top:10px;padding:10px;border-radius:10px;background:#f6f9fb;font-weight:700;color:' + col + '">' + st + '</div>' : '') + '</div>';
+  }
+  function parLiveTick() {
+    clearInterval(PAR_TIMER); var n = 0;
+    PAR_TIMER = setInterval(function () {
+      if (!/^#\/p\/?$/.test(location.hash || '')) { clearInterval(PAR_TIMER); return; }
+      var el = document.getElementById('plive'); if (el && PAR.H) el.outerHTML = parLive();
+      if (++n % 6 === 0 && document.visibilityState === 'visible') parLoad(false).then(function () { var e2 = document.getElementById('plive'); if (e2) e2.outerHTML = parLive(); }).catch(function () {});
+    }, 15000);
+  }
+  function parDraw(sub) {
+    var H = PAR.H; if (!H) return;
+    var back = '<button class="back" data-go="#/p">→ الرئيسية</button>', body = '';
+    if (sub === 'home') {
+      var t = parSum(parEv(H.today, H.today)), ev = parEv(H.today, H.today);
+      body = parHeader() + parLive() + '<h2 class="sec">اليوم</h2>' + (ev.length ? parEvHtml(ev) : '<div class="infoline">✓ لم يُسجَّل اليوم غياب أو تأخر أو استئذان أو خروج من الفصل.</div>') +
+        '<div class="grid">' + [tile('#/p/day', 'cal', 'متابعة اليوم', 'الحضور والتأخر والاستئذان والخروج من الفصل اليوم', 'tool'), tile('#/p/week', 'chart', 'الأسبوع', 'آخر 7 أيام مع الملخص', 'tool'),
+          tile('#/p/month', 'chart', 'الشهر', 'ملخص الشهر ودرجة المواظبة والسلوك', 'tool'), tile('#/p/tt', 'clip', 'جدول اليوم', 'حصص اليوم وأوقاتها والحصة الحالية', 'tool'),
+          tile('#/p/wk', 'cal', 'الجدول الأسبوعي', 'كل حصص الأسبوع ومعلميها', 'tool'), tile('#/p/tch', 'users', 'معلمو ابني والتواصل', 'المعلمون والمواد ومجموعة واتساب الفصل', 'tool'),
+          tile('#/p/leave', 'calx', 'طلب استئذان', 'اطلب خروج ابنك مسبقاً وتابع اعتماده', 'form'), tile('#/p/sug', 'award', 'مقترح', 'شاركنا فكرة لتطوير المدرسة', 'form'),
+          tile('#/p/comp', 'alert', 'شكوى', 'تصل مباشرة إلى وكالة شؤون الطلاب', 'form')].join('') + '</div>' +
+        '<div style="text-align:center;margin:14px 0"><button class="btn small ghost" id="plo" type="button">خروج من الحساب</button></div>';
+    } else if (sub === 'day') body = back + parHeader() + '<h1>متابعة اليوم</h1>' + parSumHtml(parSum(parEv(H.today, H.today))) + parEvHtml(parEv(H.today, H.today));
+    else if (sub === 'week') body = back + parHeader() + '<h1>الأسبوع (آخر 7 أيام)</h1>' + parSumHtml(parSum(parEv(H.week))) + parEvHtml(parEv(H.week));
+    else if (sub === 'month') body = back + parHeader() + '<h1>الشهر الحالي</h1>' + parSumHtml(parSum(parEv(H.month))) +
+      (H.att ? '<div class="card"><b>المواظبة (الفصل الدراسي)</b><div style="line-height:2;font-size:14px">أيام الغياب: ' + esc(H.att.days) + ' (بعذر ' + esc(H.att.exc) + '، بدون عذر ' + esc(H.att.unexc) + ') · غياب حصص: ' + esc(H.att.periods) + ' · تأخر: ' + esc(H.att.late) + ' · استئذان: ' + esc(H.att.leave) + '<br>درجة المواظبة: <b>' + esc(H.att.score) + '</b> من 100 · ' + esc(H.att.status) + '</div></div>' : '') +
+      (H.beh ? '<div class="card"><b>السلوك</b><div>الدرجة: <b>' + esc(H.beh.score || '—') + '</b> · ' + esc(H.beh.status || '') + '</div></div>' : '') + parEvHtml(parEv(H.month));
+    else if (sub === 'tt') body = back + parHeader() + '<h1>جدول اليوم</h1>' + parToday();
+    else if (sub === 'wk') body = back + parHeader() + '<h1>الجدول الأسبوعي</h1>' + parWeek();
+    else if (sub === 'tch') body = back + parHeader() + '<h1>معلمو ابني</h1>' + parTeachers();
+    else if (sub === 'sug') body = back + parHeader() + '<h1>💡 مقترح</h1>' + parMsgForm('مقترح');
+    else if (sub === 'comp') body = back + parHeader() + '<h1>⚠️ شكوى</h1>' + parMsgForm('شكوى');
+    else if (sub === 'leave') body = back + parHeader() + '<h1>🚸 طلب استئذان</h1>' + parLeaveForm();
+    h(body); parBind(); if (sub === 'home') parLiveTick();
+    var lo = document.getElementById('plo'); if (lo) lo.onclick = function () { if (!confirm('الخروج من حساب ولي الأمر على هذا الجوال؟')) return; ['amjad_par', 'amjad_par_kids', 'amjad_par_k'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} }); location.hash = '#/home'; route(); };
+    var ms = document.getElementById('pms'); if (ms) ms.onclick = function () {
+      ms.disabled = true; parApi('parMsg', { k: PAR.k, type: sub === 'comp' ? 'شكوى' : 'مقترح', text: document.getElementById('pmt').value }).then(function () { toast('✓ وصلت رسالتك إلى الوكالة، شكراً لك'); return parLoad(true); }).then(function () { parDraw(sub); }).catch(function (e) { ms.disabled = false; toast(e.message, 6000); });
+    };
+    var pll = document.getElementById('pll'); if (pll) pll.onchange = function () { var me = pll.value === PAR.H.self; ['plcw', 'pliw'].forEach(function (id) { document.getElementById(id).style.display = me ? 'none' : ''; }); document.getElementById('plaw').style.display = me ? 'flex' : 'none'; document.getElementById('pltw').style.display = me ? '' : 'none'; document.getElementById('plpl').textContent = me ? 'جوال الابن (اختياري)' : 'جوال المستلم'; };
+    var ls = document.getElementById('pls'); if (ls) ls.onclick = function () {
+      var v = function (id) { return document.getElementById(id).value; };
+      ls.disabled = true; parApi('parLeave', { k: PAR.k, d: { date: v('pld'), time: v('plt'), reason: v('plr'), det: v('plx'), rec: v('plc'), rel: v('pll'), rid: v('pli'), rph: v('plp'), trans: v('plt2'), agree: document.getElementById('pla').checked } })
+        .then(function () { toast('✓ أُرسل الطلب، وستصلك حالة الاعتماد هنا'); return parLoad(true); }).then(function () { parDraw(sub); }).catch(function (e) { ls.disabled = false; toast(e.message, 6000); });
+    };
+  }
+
+  // ---- الإدارة: حسابات أولياء الأمور ----
+  function viewFamAdmin() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>👨‍👩‍👦 حسابات أولياء الأمور (التطبيق)</h1><div class="card muted" style="font-size:13px">كل رقم في ورقة «الأرقام» حساب يضم جميع أبنائه. اضغط «إرسال» فتُفتح رسالة واتساب جاهزة فيها الرابط الخاص ورمز التفعيل. يعمل الحساب على جهازين كحد أقصى، ويمكنك إلغاؤه أو إعادة ضبط أجهزته.</div>' +
+      '<div class="toolbar"><input type="search" id="fq" placeholder="🔎 ابحث باسم الطالب أو الرقم…"></div><div id="fb"><div class="loading">جارٍ التحميل…</div></div>');
+    var J = null;
+    function msg(x, link, code) {
+      return 'السلام عليكم ورحمة الله وبركاته\nولي أمر: ' + x.kids.map(function (k) { return k.replace(/^\S+\s*-\s*/, '') + ' (' + k.split(' - ')[0] + ')'; }).join('، ') +
+        '\nيسعدنا إطلاق تطبيق مدارس الأمجاد لأولياء الأمور: متابعة يومية وأسبوعية وشهرية لحضور ابنكم وتأخره واستئذانه وخروجه من الفصل، وجدول حصصه ومعلميه، وطلب الاستئذان، والمقترحات والشكاوى.\n\n' +
+        'افتح الرابط الخاص بكم:\n' + link + '\nرمز التفعيل: ' + code + '\n\n(آيفون: افتحه في Safari ثم «مشاركة» ← «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق واكتب الرمز)\nيمكن تفعيل الحساب على جوالين: أعيدوا توجيه هذه الرسالة للأم (أو ولي الأمر الآخر) ليفعّله على جوالها. نأمل عدم مشاركة الرابط مع غيركم.\n\nوكالة شؤون الطلاب – مدارس الأمجاد العالمية (قسم البنين)';
+    }
+    function render() {
+      var b = document.getElementById('fb'); if (!b || !J) return; var q = (document.getElementById('fq').value || '').trim();
+      var L = J.list.filter(function (x) { return !q || x.phone.indexOf(q) >= 0 || x.kids.join(' ').indexOf(q) >= 0; });
+      b.innerHTML = '<div class="card"><span class="chip ok">' + J.active + ' حساب مفعّل</span> <span class="chip">' + J.total + ' رقم ولي أمر</span></div>' + L.map(function (x, i) {
+        return '<div class="card"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + x.kids.map(function (k) { return esc(k); }).join('<br>') + '</b><span class="muted" style="direction:ltr">+' + esc(x.phone) + '</span></div>' +
+          '<div style="font-size:13px;margin:4px 0">' + (x.link ? '🔑 ' + esc(x.code) + ' · 📱 ' + x.devs + '/2 جهاز' + (x.sent ? ' · أُرسل ' + esc(x.sent) : ' · لم يُرسل') + (x.last ? ' · آخر دخول ' + esc(x.last) : '') : '<span class="muted">لا يوجد حساب بعد</span>') + '</div>' +
+          '<div class="vbtns" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" data-op="send" data-p="' + esc(x.phone) + '">📲 ' + (x.link ? 'إرسال الرابط' : 'إنشاء وإرسال') + '</button>' +
+          (x.link ? '<button class="btn small ghost" data-op="reset" data-p="' + esc(x.phone) + '">↺ إعادة ضبط الأجهزة</button><button class="btn small ghost" data-op="revoke" data-p="' + esc(x.phone) + '">⛔ إلغاء</button>' : '') + '</div></div>';
+      }).join('');
+      Array.prototype.forEach.call(b.querySelectorAll('button[data-op]'), function (btn) {
+        btn.onclick = function () {
+          var p = btn.dataset.p, op = btn.dataset.op, x = J.list.filter(function (y) { return y.phone === p; })[0];
+          if (op === 'revoke' && !confirm('إلغاء حساب هذا الرقم؟ سيتوقف التطبيق عنده فوراً.')) return;
+          if (op === 'send') {
+            var w = window.open('', '_blank');
+            api('famLink', { phone: p }).then(function (j) { var u = 'https://wa.me/' + p + '?text=' + encodeURIComponent(msg(x, j.link, j.code)); waGo(u, w); return api('famLink', { phone: p, op: 'sent' }); }).then(load).catch(function (e) { if (w) w.close(); toast(e.message, 6000); });
+            return;
+          }
+          btn.disabled = true; api('famLink', { phone: p, op: op }).then(function () { toast('✓ تم'); load(); }).catch(function (e) { btn.disabled = false; toast(e.message, 6000); });
+        };
+      });
+    }
+    function load() { api('famList', {}, 90000).then(function (j) { J = j; render(); }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('fb'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; }); }
+    document.getElementById('fq').addEventListener('input', render); load();
+  }
+  // ---- الإدارة: رسائل وطلبات أولياء الأمور ----
+  function viewParInbox() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>📥 رسائل وطلبات أولياء الأمور</h1><div id="ib"><div class="loading">جارٍ التحميل…</div></div>');
+    var J = null;
+    function render() {
+      var b = document.getElementById('ib'); if (!b || !J) return;
+      var CH = { 'بانتظار الاعتماد': 'warn', 'معتمد': 'ok', 'تم الخروج': 'ok', 'مرفوض': 'bad', 'جديد': 'warn', 'تم الرد': 'ok', 'مغلق': '' };
+      b.innerHTML = '<h2 class="sec">🚸 طلبات الاستئذان</h2>' + (J.reqs.length ? J.reqs.map(function (r, i) {
+        return '<div class="card"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + esc(r.k) + '</b><span class="chip ' + (CH[r.st] || '') + '">' + esc(r.st) + '</span></div>' +
+          '<div style="font-size:14px;line-height:1.9">📅 ' + esc(parFmtD(r.date) + ' الساعة ' + r.time) + ' · ' + esc(r.reason + (r.det ? ' – ' + r.det : '')) + (/بمفرده/.test(r.rel) ? '<br>🚶 يخرج بمفرده بموافقة ولي الأمر' + (r.det ? ' · ' + esc(r.det) : '') + (r.rph ? ' · 📞 ' + esc(r.rph) : '') : '<br>👤 ' + esc(r.rec) + ' (' + esc(r.rel) + ') · 🪪 ' + esc(r.rid) + ' · 📞 ' + esc(r.rph)) + (r.note ? '<br>🗒 ' + esc(r.note) : '') + (r.by ? '<br>✅ ' + esc(r.by) : '') + '</div>' +
+          '<div class="vbtns" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' + (r.st === 'بانتظار الاعتماد' ? '<button class="btn small" data-r="' + i + '" data-op="ok">✅ اعتماد</button><button class="btn small ghost" data-r="' + i + '" data-op="no">✖ رفض</button>' : '') +
+          (r.st === 'معتمد' ? '<button class="btn small" data-r="' + i + '" data-op="done">🚪 خرج الآن: سجّل ووقّع</button>' : '') +
+          (r.st === 'معتمد' || r.st === 'مرفوض' ? '<a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/' + esc(r.phone) + '?text=' + encodeURIComponent('السلام عليكم ورحمة الله\nولي أمر الطالب: ' + r.k.replace(/^\S+\s*-\s*/, '') + ' – الصف ' + r.k.split(' - ')[0] + '\n' + (r.st === 'معتمد' ? 'تم اعتماد طلب الاستئذان بتاريخ ' + parFmtD(r.date) + ' الساعة ' + r.time + (/بمفرده/.test(r.rel) ? '. سيخرج ابنكم بمفرده في الوقت المحدد بعد التوقيع في الوكالة.' : '. نأمل حضور المستلم (' + r.rec + ') ومعه هويته للتوقيع عند الاستلام.') : 'نعتذر عن عدم اعتماد طلب الاستئذان بتاريخ ' + parFmtD(r.date) + (r.note ? '. السبب: ' + r.note : '.')) + '\n\nوكالة شؤون الطلاب – مدارس الأمجاد العالمية') + '">📲 إبلاغ ولي الأمر</a>' : '') + '</div></div>';
+      }).join('') : '<div class="infoline">لا توجد طلبات.</div>') +
+        '<h2 class="sec">💡 المقترحات و⚠️ الشكاوى</h2>' + (J.msgs.length ? J.msgs.map(function (m, i) {
+          return '<div class="card" style="border-inline-start:5px solid ' + (m.type === 'شكوى' ? '#c0392b' : '#1A9BD7') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + esc(m.type) + ' · ' + esc(m.k) + '</b><span class="chip ' + (CH[m.st] || '') + '">' + esc(m.st) + '</span></div>' +
+            '<small class="muted">' + esc(m.at) + ' · +' + esc(m.phone) + '</small><div style="white-space:pre-wrap;margin:4px 0">' + esc(m.text) + '</div>' + (m.reply ? '<div class="infoline">💬 ' + esc(m.reply) + '</div>' : '') +
+            '<div class="vbtns" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small ghost" data-m="' + i + '">💬 رد يظهر لولي الأمر</button><a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/' + esc(m.phone) + '">📲 واتساب</a></div></div>';
+        }).join('') : '<div class="infoline">لا توجد رسائل.</div>');
+      Array.prototype.forEach.call(b.querySelectorAll('button[data-r]'), function (btn) {
+        btn.onclick = function () {
+          var r = J.reqs[+btn.dataset.r], op = btn.dataset.op;
+          if (op === 'done') {
+            var cls = r.k.split(' - ')[0], name = r.k.replace(/^\S+\s*-\s*/, ''); btn.disabled = true;
+            api('slvAdd', { d: { cls: cls, name: name, reason: r.reason, det: r.det, rec: r.rec, rel: r.rel, rid: r.rid, rph: r.rph, consent: 'طلب ولي الأمر عبر التطبيق', cnote: '+' + r.phone + ' (طلب ' + r.no + ')', force: true } }).then(function (j) {
+              return api('parInboxSet', { kind: 'req', no: r.no, op: 'done', slv: j.no, note: r.note }).then(function () {
+                sigPad((/بمفرده/.test(r.rel) ? 'توقيع الطالب: ' : 'توقيع المستلم: ') + r.rec + ' (استئذان ' + j.no + ')', function (img) { return api('slvSet', { no: j.no, op: 'sig', img: img }).then(function () { toast('✓ حُفظ التوقيع'); }); });
+                load();
+              });
+            }).catch(function (e) { btn.disabled = false; toast(e.message, 6000); });
+            return;
+          }
+          var note = op === 'no' ? prompt('سبب الرفض (يظهر لولي الأمر):', '') : ''; if (note == null) return;
+          btn.disabled = true; api('parInboxSet', { kind: 'req', no: r.no, op: op, note: note }).then(function () { toast('✓ تم'); load(); }).catch(function (e) { btn.disabled = false; toast(e.message, 6000); });
+        };
+      });
+      Array.prototype.forEach.call(b.querySelectorAll('button[data-m]'), function (btn) {
+        btn.onclick = function () {
+          var m = J.msgs[+btn.dataset.m], note = prompt('الرد على ' + m.type + ' (يظهر لولي الأمر في التطبيق):', m.reply || ''); if (note == null) return;
+          btn.disabled = true; api('parInboxSet', { kind: 'msg', no: m.no, note: note }).then(function () { toast('✓ تم الرد'); load(); }).catch(function (e) { btn.disabled = false; toast(e.message, 6000); });
+        };
+      });
+    }
+    function load() { api('parInbox', {}, 60000).then(function (j) { J = j; render(); }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('ib'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; }); }
+    load();
   }
 
   // ===== سجل زوار المدرسة (الزائر يسجّل بنفسه من رمز QR عند البوابة) =====
@@ -4294,7 +4703,8 @@
     renderNetbar();
     document.body.classList.toggle('wide', /^#\/(view|report|subs|ops|depts)\b/.test(location.hash || ''));
     var hash = location.hash || '#/home';
-    if (!state.token) { return viewLogin('email'); }
+    var fm = location.search.match(/[?&]fam=([0-9a-f]{32,})/); if (fm && !state.token) return viewFam(fm[1]);
+    if (!state.token) { if (parTok()) { var pm = (location.hash || '').match(/^#\/p(?:\/(\w+))?/); return viewParent(pm && pm[1] || 'home'); } if (location.hash === '#/pcode') return viewParCode(); viewLogin('email'); parLoginHint(); return; }
     menu();
     var m = hash.match(/^#\/(\w+)(?:\/([\w-]+))?/) || [];
     if (m[1] === 'form' && m[2]) {
@@ -4316,6 +4726,9 @@
     if (m[1] === 'duty') return viewDuty();
     if (m[1] === 'teacher') return viewTeacher();
     if (m[1] === 'abswarn') return viewAbsWarn();
+    if (m[1] === 'missing') return canMis() ? viewMissing() : viewHome();
+    if (m[1] === 'fam') return isMgr() ? viewFamAdmin() : viewHome();
+    if (m[1] === 'parin') return canSlv() ? viewParInbox() : viewHome();
     if (m[1] === 'visitors') return isMgr() ? viewVisitors() : viewHome();
     if (m[1] === 'stdleave') return canSlv() ? viewStdLeave() : viewHome();
     if (m[1] === 'parents') return viewParents();
