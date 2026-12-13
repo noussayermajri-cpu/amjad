@@ -2800,13 +2800,13 @@
     var AR = ['امسح الرمز بكاميرا جوالك.', 'اختر لغة التسجيل: <b>العربية</b> أو <b>English</b>.', 'اختر نوعك: ولي أمر، أو زائر من الشركة، أو جهة رسمية، أو مورّد، أو أخرى.', 'اكتب اسمك ورقم هويتك وجوالك، ومن تريد مقابلته، وسبب الزيارة، ثم اضغط <b>«تسجيل الدخول»</b>.', 'احتفظ برقم الزيارة، وانتظر في الاستقبال.', 'عند المغادرة امسح الرمز نفسه، واختر <b>«تسجيل الخروج»</b>، واكتب رقم هويتك.'];
     var EN = ['Scan the code with your phone camera.', 'Choose your language: <b>العربية</b> or <b>English</b>.', 'Choose your visitor type: Parent, Company visitor, Official body, Supplier, or Other.', 'Enter your name, ID number, mobile, the person you want to meet and the purpose of your visit, then tap <b>“Check in”</b>.', 'Keep your visit number and wait at reception.', 'When leaving, scan the same code, choose <b>“Check out”</b> and enter your ID number.'];
     var ol = function (L) { return '<ol>' + L.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>'; };
-    return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ملصق تسجيل الزوار – Visitor Registration</title><style>@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#1f2a33;text-align:center;margin:0}' +
-      '.hd{display:flex;align-items:center;justify-content:center;gap:14px;border-bottom:4px solid #1A9BD7;padding-bottom:8px}.hd img{width:80px;height:80px;object-fit:contain}.ar{color:#1A9BD7;font-weight:bold;font-size:24px}' +
-      '.en{color:#1A9BD7;font-size:13px;font-family:Arial}.box{background:#8DB56B;color:#fff;font-weight:bold;padding:2px 8px;border-radius:4px}.tg{color:#8DB56B;font-style:italic;font-family:Arial;font-size:13px}' +
-      'h1{font-size:34px;color:#0b4f72;margin:14px 0 2px}h2{font-size:22px;color:#3d6b22;margin:0 0 8px;font-family:Arial}.qr{width:82mm;height:82mm;margin:4px auto;border:6px solid #8DB56B;border-radius:18px;padding:7px;background:#fff}' +
+    return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ملصق تسجيل الزوار – Visitor Registration</title><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet"><style>@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:Tajawal,Tahoma,Arial,sans-serif;color:#1f2a33;text-align:center;margin:0}' +
+      '.hd{display:flex;align-items:center;justify-content:center;gap:14px;border-bottom:4px solid #1A9BD7;padding-bottom:8px}.hd img{width:80px;height:80px;object-fit:contain}.ar{color:#1A9BD7;font-weight:800;font-size:26px}' +
+      '.en{color:#1A9BD7;font-size:13px}.box{background:#8DB56B;color:#fff;font-weight:bold;padding:2px 8px;border-radius:4px}.tg{color:#8DB56B;font-style:italic;font-size:13px}' +
+      'h1{font-size:38px;font-weight:800;color:#0b4f72;margin:14px 0 0}h2{font-size:24px;font-weight:700;color:#3d6b22;margin:0 0 8px}.qr{width:82mm;height:82mm;margin:4px auto;border:6px solid #8DB56B;border-radius:18px;padding:7px;background:#fff}' +
       '.lang{display:inline-block;margin:4px 0 8px;padding:5px 16px;border-radius:20px;background:#eef5e7;color:#3d6b22;font-weight:bold;font-size:15px}' +
-      '.cols{display:flex;gap:10mm;text-align:start;margin-top:4px}.col{flex:1;border-top:3px solid #1A9BD7;padding-top:4px}.col h3{margin:4px 0;color:#1A9BD7;font-size:17px}' +
-      'ol{margin:0;padding-inline-start:22px;font-size:14.5px;line-height:1.75}.col.e{direction:ltr;font-family:Arial,sans-serif}.ft{margin-top:8px;font-size:12.5px;color:#555}</style></head><body>' +
+      '.cols{display:flex;gap:10mm;text-align:start;margin-top:4px}.col{flex:1;border-top:3px solid #1A9BD7;padding-top:4px}.col h3{margin:4px 0;color:#1A9BD7;font-size:19px;font-weight:800}' +
+      'ol{margin:0;padding-inline-start:22px;font-size:16px;line-height:1.7}.col.e{direction:ltr}.ft{margin-top:8px;font-size:12.5px;color:#555}</style></head><body>' +
       '<div class="hd"><img src="' + base + 'icons/logo.png" alt=""><div><div class="ar">مدارس الأمجاد العالمية – قسم البنين</div><div class="en"><span class="box">AL-AMJAD</span> AL-AMJAD INTERNATIONAL SCHOOLS</div><div class="tg">Learning for the life</div></div></div>' +
       '<h1>أهلاً بك، سجّل زيارتك</h1><h2>Welcome! Please register your visit</h2><div class="qr">' + qr + '</div>' +
       '<div class="lang">🌐 التسجيل بالعربية أو الإنجليزية · Register in Arabic or English</div>' +
@@ -2818,7 +2818,8 @@
     var base = location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, '');
     w.document.write(gstPosterHtml(base));
     w.document.close();
-    setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 1200);
+    var pr = function () { try { w.focus(); w.print(); } catch (e) {} }, t = setTimeout(pr, 4000);
+    try { w.document.fonts.ready.then(function () { clearTimeout(t); setTimeout(pr, 300); }); } catch (e) {}
   }
 
   function viewAbsWarn() {
