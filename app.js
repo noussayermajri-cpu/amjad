@@ -521,7 +521,7 @@
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
     var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div>' +
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         hasForm('absence') ? fTile(m.forms.filter(function (f) { return f.key === 'absence'; })[0]) : '']) +
       grid('طلباتي', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form')]) +
@@ -531,6 +531,7 @@
     S.stu = grid('رصد الطلاب', 'upload', m.forms.filter(function (f) { return f.key === 'behavior' || (f.key === 'absence' && !isT); }).map(fTile)) +
       (mgr ? grid('متابعة الطلاب وأولياء الأمور', 'users', [
         tile('#/missing', 'alert', 'غير موجودين في الفصل', 'طلاب حاضرون في المدرسة ولم يُوجدوا في حصصهم، يبلّغ عنهم المعلم بضغطة من رصد الغياب', 'tool', 't_mis'),
+        tile('#/kiosksetup', 'monitor', 'الشاشات الذكية في الفصول', 'تهيئة شاشة كل فصل ورموز دخول المعلمين: غياب، خروج طلاب، نجوم، مرآة الفصل', 'tool'),
         tile('#/honor', 'award', 'لوحة الشرف ونقاط التحفيز', 'ترتيب الطلاب والفصول، نجوم الأسبوع والشهر وشهاداتهم، ورابط شاشة العرض', 'tool'),
         tile('#/pass', 'users', 'الطلاب خارج الفصول الآن', 'من خرج إلى دورة المياه أو المقصف أو الإدارة ومنذ كم دقيقة، وسجل خروج كل طالب', 'tool', 't_pass'),
         tile('#/stdleave', 'cal', 'سجل استئذان الطلاب', 'خروج الطالب أثناء الدوام مع المستلم وتوقيعه، وإشعار ولي الأمر، وطباعة السجل للهيئة', 'tool'),
@@ -593,6 +594,7 @@
     loadMyLate();
     loadMyPass();
     loadMyStar();
+    loadMyPin();
     loadPassLive(); loadMisLive();
     loadMyMirror();
     loadMyRec();
@@ -695,6 +697,131 @@
         (w.st === 'متأخر' ? 'تأخرت ' + w.late + ' دقيقة (بداية الحصة ' + esc(w.from) + '، دخلت ' + esc(w.inT) + ')' : 'لم تدخل الحصة') + (w.viol && w.viol !== 'قيد الإصدار' ? ' – 📄 مساءلة ' + esc(w.viol) : '') + '</div>';
     }).join('') + '<div class="muted" style="font-size:12.5px;margin-top:4px">إجمالي مرات التأخر عن الحصص منذ بداية العام: ' + j.total + '. التأخر عن الحصة مرتين في الأسبوع تترتب عليه مساءلة.</div></div>';
     return html + '</div>';
+  }
+  // ---------- وضع الشاشة الذكية في الفصل (Kiosk) ----------
+  function kioskCfg() { var k = get('kiosk', null); return k && k.c && k.dev ? k : null; }
+  var KSK = { timer: null, idleT: null };
+  function kskNow() { var d = new Date(); return d.getHours() * 60 + d.getMinutes() + (get('kiosk_skew', 0) || 0); }
+  function kskFmt(m) { m = Math.max(0, Math.round(m)); return m + ' دقيقة'; }
+  function kskHm(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
+  (function () {
+    var st = document.createElement('style');
+    st.textContent = 'body.kiosk .topbar{display:none}body.kiosk #app{max-width:1100px}#kbar{position:sticky;top:0;z-index:50;background:#0b4f72;color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:17px;border-bottom:4px solid #8DB56B}' +
+      '#kbar b{color:#ffd24a}#kbar .sp{flex:1}#kbar button{font-size:16px;padding:8px 14px;border-radius:10px;border:0;cursor:pointer}#kbar .h{background:#8DB56B;color:#fff}#kbar .o{background:#c0392b;color:#fff}' +
+      '.kbig{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:14px 0}.kbig a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:130px;border-radius:18px;color:#fff;text-decoration:none;font-size:24px;font-weight:800;box-shadow:0 3px 10px rgba(0,0,0,.12)}' +
+      '.kbig a small{font-size:14px;font-weight:normal;opacity:.9}.kpad{display:grid;grid-template-columns:repeat(3,90px);gap:10px;justify-content:center;margin:10px auto}.kpad button{height:70px;font-size:30px;font-weight:800;border-radius:14px;border:2px solid #1A9BD7;background:#fff;color:#0b4f72}' +
+      '.kdots{display:flex;gap:14px;justify-content:center;margin:8px 0}.kdots i{width:22px;height:22px;border-radius:50%;border:3px solid #1A9BD7}.kdots i.on{background:#1A9BD7}';
+    document.head.appendChild(st);
+  })();
+  function kioskBarOff() { var b = document.getElementById('kbar'); if (b) b.remove(); clearInterval(KSK.timer); KSK.timer = null; }
+  function kioskOut() { kioskBarOff(); del('kiosk_end'); del('kiosk_lesson'); state.token = ''; state.user = null; state.menu = null; del('token'); del('user'); del('menu'); del('home'); location.hash = '#/kiosk'; route(); }
+  function kioskBar() {
+    var u = state.user || {}, L = get('kiosk_lesson', {}) || {}, end = get('kiosk_end', 0), nx = get('kiosk_next', null);
+    var b = document.getElementById('kbar');
+    if (!b) { b = document.createElement('div'); b.id = 'kbar'; document.body.insertBefore(b, document.getElementById('app')); }
+    var draw = function () {
+      var left = end - kskNow();
+      if (left <= 0) return kioskOut();
+      b.innerHTML = '<span>🏫 فصل <b>' + esc(u.kiosk) + '</b></span><span>👤 أ. ' + esc(u.name) + '</span><span>📘 الحصة ' + esc(L.p) + ' – ' + esc(L.s || '') + '</span>' +
+        '<span>⏱ باقي <b>' + kskFmt(left) + '</b></span>' + (nx ? '<span>⏭ التالية: ' + esc(nx.s) + ' (' + esc(nx.a || kskHm(nx.from)) + ')</span>' : '') +
+        '<span class="sp"></span><button class="h" id="kh" type="button">🏠 الرئيسية</button><button class="o" id="ko" type="button">🚪 خروج</button>';
+      document.getElementById('kh').onclick = function () { location.hash = '#/kiosk'; route(); };
+      document.getElementById('ko').onclick = function () { if (confirm('إنهاء جلستك على شاشة الفصل؟')) kioskOut(); };
+    };
+    draw(); clearInterval(KSK.timer); KSK.timer = setInterval(draw, 15000);
+  }
+  function kioskRoute() {
+    document.body.classList.add('kiosk');
+    var u = state.user || {};
+    if (!state.token || !u.kiosk) { kioskBarOff(); viewKioskIdle(); return true; }
+    if (kskNow() >= (get('kiosk_end', 0) || 0)) { kioskOut(); return true; }
+    kioskBar(); clearInterval(KSK.idleT);
+    var m = (location.hash || '').match(/^#\/(\w+)(?:\/([\w-]+))?/) || [];
+    if ((m[1] === 'form' && m[2] === 'absence') || m[1] === 'pass' || m[1] === 'pts') return false;
+    viewKioskHome(); return true;
+  }
+  function viewKioskIdle() {
+    var K = kioskCfg(), pin = '';
+    h('<div id="kidle"><div class="loading">جارٍ التحميل…</div></div>');
+    var draw = function (j) {
+      var b = document.getElementById('kidle'); if (!b) return;
+      if (j) { set('kiosk_skew', j.now - (new Date().getHours() * 60 + new Date().getMinutes())); KSK.J = j; }
+      j = KSK.J; if (!j) return;
+      var now = kskNow(), cur = j.cur, nx = j.next;
+      var curH = j.holiday ? '<div style="font-size:26px">اليوم إجازة 🌴</div>' : cur ? '<div style="font-size:22px">الحصة الآن</div><div style="font-size:34px;font-weight:800;color:#0b4f72">الحصة ' + esc(cur.p) + ' · ' + esc(cur.s) + '</div><div style="font-size:22px">أ. ' + esc(cur.t) + '</div>' +
+        '<div style="background:#e8eef2;border-radius:12px;height:18px;overflow:hidden;margin:10px auto;max-width:600px"><i style="display:block;height:100%;width:' + Math.max(0, Math.min(100, Math.round((now - cur.from) / Math.max(1, cur.to - cur.from) * 100))) + '%;background:linear-gradient(90deg,#8DB56B,#1A9BD7)"></i></div>' +
+        '<div style="font-size:26px">⏱ باقي <b style="color:#c0392b">' + kskFmt(cur.to - now) + '</b> · تنتهي ' + esc(cur.b || kskHm(cur.to)) + '</div>' : '<div style="font-size:26px;color:#555">لا توجد حصة الآن</div>';
+      b.innerHTML = '<div style="text-align:center;padding:10px">' +
+        '<div style="display:flex;align-items:center;justify-content:center;gap:12px"><img src="icons/logo.png" style="width:64px;height:64px;object-fit:contain"><div><div style="font-size:42px;font-weight:800;color:#1A9BD7">فصل ' + esc(K.c) + '</div><div class="muted" style="font-size:18px">' + esc(j.day || '') + ' · ' + esc(String(j.date || '').split('-').reverse().join('/')) + ' · ' + kskHm(now) + '</div></div></div>' +
+        '<div class="card" style="margin-top:12px">' + curH + (nx ? '<div style="font-size:20px;margin-top:8px">⏭ الحصة التالية: <b>' + esc(nx.s) + '</b> مع أ. ' + esc(nx.t) + ' الساعة ' + esc(nx.a || kskHm(nx.from)) + '</div>' : '') + '</div>' +
+        '<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">' + (j.rank ? '<div class="card" style="flex:1;min-width:220px;border-top:4px solid #1A9BD7"><div style="font-size:18px">🏫 ترتيب الفصل هذا الأسبوع</div><div style="font-size:40px;font-weight:800;color:#1A9BD7">' + (['', '🥇', '🥈', '🥉'][j.rank] || j.rank) + ' <small style="font-size:18px;color:#777">من ' + j.of + '</small></div></div>' : '') +
+        (j.star ? '<div class="card" style="flex:1;min-width:220px;border-top:4px solid #d4a017"><div style="font-size:18px">🌟 نجم الفصل هذا الأسبوع</div><div style="font-size:28px;font-weight:800;color:#b8860b">' + esc(j.star.n) + '</div><div>' + j.star.v + ' نقطة</div></div>' : '') + '</div>' +
+        '<div class="card" style="max-width:420px;margin:12px auto"><div style="font-size:20px;font-weight:bold">🔐 دخول معلم الحصة</div><div class="muted">اكتب رمزك المكوّن من 4 أرقام</div><div class="kdots">' + [0, 1, 2, 3].map(function (i) { return '<i class="' + (i < pin.length ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+        '<div id="kerr" class="err" style="display:none"></div><div class="kpad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, '⌫'].map(function (k) { return '<button type="button" data-k="' + k + '">' + k + '</button>'; }).join('') + '</div></div></div>';
+      Array.prototype.forEach.call(b.querySelectorAll('[data-k]'), function (x) {
+        x.onclick = function () {
+          var k = x.dataset.k; if (k === 'C') pin = ''; else if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
+          draw(); if (pin.length === 4) login();
+        };
+      });
+    };
+    var login = function () {
+      var p = pin; pin = ''; var e0 = document.getElementById('kerr');
+      api('kioskLogin', { c: K.c, dev: K.dev, pin: p }, 30000).then(function (j) {
+        if (j.admin) { if (confirm('أ. ' + j.name + ': هل تريد إلغاء وضع الشاشة الذكية على هذا الجهاز؟')) { del('kiosk'); document.body.classList.remove('kiosk'); clearInterval(KSK.idleT); location.hash = '#/login'; route(); } else draw(); return; }
+        state.token = j.token; state.user = j.user; state.menu = j.menu; set('token', j.token); set('user', j.user); set('menu', j.menu);
+        set('kiosk_skew', j.now - (new Date().getHours() * 60 + new Date().getMinutes()));
+        set('kiosk_end', j.end); set('kiosk_lesson', j.lesson); set('kiosk_next', j.next);
+        clearInterval(KSK.idleT); toast('أهلاً أ. ' + j.user.name + ' 👋'); location.hash = '#/kiosk'; route();
+      }).catch(function (e) { draw(); var x = document.getElementById('kerr'); if (x) { x.textContent = e.net ? 'تعذر الاتصال' : e.message; x.style.display = 'block'; } });
+    };
+    var load = function () { api('kioskIdle', { c: K.c, dev: K.dev }, 30000).then(draw).catch(function (e) { var b = document.getElementById('kidle'); if (b && !KSK.J) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }); };
+    load(); clearInterval(KSK.idleT); KSK.idleT = setInterval(function () { if (!document.getElementById('kidle')) return clearInterval(KSK.idleT); if (pin) return; load(); }, 60000);
+  }
+  function viewKioskHome() {
+    var u = state.user || {}, L = get('kiosk_lesson', {}) || {};
+    h('<div class="kbig">' +
+      '<a href="#" id="kabs" style="background:linear-gradient(135deg,#1A9BD7,#0b4f72)">📝 رصد الغياب<small>الحصة ' + esc(L.p) + ' · فصل ' + esc(u.kiosk) + '</small></a>' +
+      '<a href="#/pass" style="background:linear-gradient(135deg,#8DB56B,#3d6b22)">🚻 خروج طالب<small>دورة المياه · المقصف · الإدارة</small></a>' +
+      '<a href="#/pts" style="background:linear-gradient(135deg,#e0b020,#b8860b)">⭐ نجوم التحفيز<small>ذهبية · فضية · برونزية</small></a>' +
+      '<a href="#kmir" id="kmirb" style="background:linear-gradient(135deg,#7d5ba6,#4b3276)">🪞 مرآة الفصل<small>غياب اليوم · الخارجون · النجوم</small></a></div><div id="kmir"><div class="loading">جارٍ تحميل مرآة الفصل…</div></div>');
+    document.getElementById('kabs').onclick = function (e) { e.preventDefault(); set('preset_absence', { c: u.kiosk, p: L.p, t: '' }); location.hash = '#/form/absence'; };
+    document.getElementById('kmirb').onclick = function (e) { e.preventDefault(); var m = document.getElementById('kmir'); if (m) m.scrollIntoView({ behavior: 'smooth' }); };
+    api('kioskMirror', {}, 60000).then(function (j) {
+      var b = document.getElementById('kmir'); if (!b) return;
+      var box = function (t, col, L, f) { return '<div class="card" style="flex:1;min-width:240px;border-top:4px solid ' + col + '"><b style="font-size:18px">' + t + ' (' + L.length + ')</b><div style="font-size:16px;line-height:1.9;margin-top:4px">' + (L.length ? L.map(f).join('<br>') : '<span class="muted">لا يوجد ✓</span>') + '</div></div>'; };
+      var IC = { 'ذهبية': '🥇', 'فضية': '🥈', 'برونزية': '🥉' };
+      b.innerHTML = '<h2 class="sec">🪞 مرآة فصل ' + esc(j.c) + ' اليوم</h2><div style="display:flex;gap:10px;flex-wrap:wrap">' +
+        box('❌ الغائبون', '#c0392b', j.abs, function (x) { return esc(x.n) + ' <small class="muted">' + esc(x.st) + (x.p ? ' – ح' + esc(x.p) : '') + '</small>'; }) +
+        box('⏰ المتأخرون', '#e67e22', j.late, function (x) { return esc(x.n); }) +
+        box('🚻 خرجوا من الفصل', '#1A9BD7', j.out, function (x) { return (x.back ? '' : '🔴 ') + esc(x.n) + ' <small class="muted">' + esc(x.dest) + ' ' + esc(x.out) + (x.back ? '–' + esc(x.back) : ' (خارج الآن)') + '</small>'; }) +
+        box('⭐ نجوم اليوم', '#d4a017', j.stars, function (x) { return (IC[x.star] || '') + ' ' + esc(x.n) + ' <small class="muted">' + esc(x.cat) + ' · أ. ' + esc(x.t) + '</small>'; }) +
+        box('🏆 أبطال الفصل هذا الأسبوع', '#3d6b22', j.top, function (x, i) { return (['🥇', '🥈', '🥉'][i] || (i + 1) + '.') + ' ' + esc(x.n) + ' <b>' + x.v + '</b>'; }) + '</div>';
+    }).catch(function (e) { if (e.auth) return kioskOut(); var b = document.getElementById('kmir'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  // تهيئة الشاشة (للوكيل) + رمز المعلم في تطبيقه
+  function viewKioskSetup() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>🖥️ الشاشات الذكية في الفصول</h1><div id="ksb"><div class="loading">جارٍ التحميل…</div></div>');
+    api('kioskAdmin', {}, 60000).then(function (j) {
+      var b = document.getElementById('ksb'); if (!b) return;
+      b.innerHTML = '<div class="card"><b>تهيئة هذا الجهاز كشاشة فصل</b><div class="muted" style="font-size:13px;margin:4px 0">افتح التطبيق على الشاشة الذكية بحسابك، اختر الفصل، فيتحول الجهاز إلى شاشة الفصل ويُسجَّل خروجك منه. لإلغاء الوضع لاحقاً: اكتب رمزك على شاشة الفصل خارج الحصص.</div>' +
+        '<div class="ptabs" style="flex-wrap:wrap">' + j.classes.map(function (c) { return '<button class="btn" data-kc="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div></div>' +
+        '<h2 class="sec">🔑 رموز المعلمين (' + j.pins.length + ')</h2><div class="muted" style="font-size:13px">كل معلم يرى رمزه في رئيسية تطبيقه. الرمز يفتح شاشة الفصل أثناء حصته فقط.</div><div class="card" style="overflow-x:auto"><table style="width:100%;font-size:14px;border-collapse:collapse">' +
+        j.pins.map(function (p) { return '<tr style="border-bottom:1px solid #eee"><td style="padding:4px">' + esc(p.name) + '</td><td style="text-align:center;font-weight:800;letter-spacing:3px">' + esc(p.pin) + '</td></tr>'; }).join('') + '</table></div>';
+      Array.prototype.forEach.call(b.querySelectorAll('[data-kc]'), function (x) {
+        x.onclick = function () {
+          if (!confirm('تحويل هذا الجهاز إلى شاشة فصل ' + x.dataset.kc + '؟ سيُسجَّل خروجك من التطبيق على هذا الجهاز.')) return;
+          api('kioskAdmin', { c: x.dataset.kc }, 30000).then(function (r) { set('kiosk', { c: r.c, dev: r.dev }); logout(false); location.hash = '#/kiosk'; route(); }).catch(function (e) { toast(e.message, 5000); });
+        };
+      });
+    }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('ksb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  function loadMyPin() {
+    var box = document.getElementById('mypin'); if (!box || !state.token || kioskCfg()) return;
+    var c = get('my_pin', ''); var show = function (p) { box.innerHTML = p ? '<div class="card" style="border-inline-start:5px solid #0b4f72;padding:8px 12px">🖥️ رمزك لشاشة الفصل الذكية: <b style="font-size:20px;letter-spacing:4px">' + esc(p) + '</b> <small class="muted">(لا تشاركه أحداً)</small></div>' : ''; };
+    if (c) show(c);
+    api('kioskPin', {}, 30000).then(function (j) { set('my_pin', j.pin); show(j.pin); }).catch(function () {});
   }
   // ---------- نقاط التحفيز: نجوم المعلم أثناء الحصة + لوحة الشرف ----------
   var PTS = { star: 'ذهبية', cat: '', c: '', q: '' };
@@ -4853,6 +4980,7 @@
 
   function route() {
     renderNetbar();
+    if (kioskCfg() && kioskRoute()) return;
     document.body.classList.toggle('wide', /^#\/(view|report|subs|ops|depts)\b/.test(location.hash || ''));
     var hash = location.hash || '#/home';
     var fm = location.search.match(/[?&]fam=([0-9a-f]{32,})/); if (fm && !state.token) return viewFam(fm[1]);
@@ -4872,6 +5000,8 @@
     if (m[1] === 'pass') return viewPass();
     if (m[1] === 'pts') return viewPtsGive();
     if (m[1] === 'honor') return viewHonor();
+    if (m[1] === 'kiosksetup') return /admin|director/.test(((state.user || {}).roles || []).join(',')) ? viewKioskSetup() : viewHome();
+    if (m[1] === 'kiosk') return viewHome();
     if (m[1] === 'ent') return isMgr() ? viewEnt() : viewHome();
     if (m[1] === 'gm') return isMgr() ? viewGm() : viewHome();
     if (m[1] === 'viol') return viewViol();
