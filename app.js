@@ -2316,10 +2316,10 @@
         '<label>الصف<select id="scl">' + opt(M.classes, '— الصف —') + '</select></label><label>الطالب<select id="snm"><option value="">— اختر الصف أولاً —</option></select></label>' +
         '<label>السبب<select id="srs">' + opt(M.reasons, '— السبب —') + '</select></label><label>وقت الخروج<input type="time" id="stm" value="' + nowHm() + '"></label></div>' +
         '<label>تفاصيل السبب <small class="muted">(إلزامية عند «أخرى»)</small><input id="sdt" maxlength="200"></label>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label>من يستلمه؟<select id="srl">' + opt(M.rel, '— اختر —') + '</select></label><label id="srcw">اسم المستلم الكامل<input id="src" maxlength="80"></label>' +
+        '<details id="sopt" style="margin-top:6px"><summary style="cursor:pointer;font-weight:bold;color:#1A9BD7">➕ بيانات المستلم وموافقة ولي الأمر (اختياري)</summary><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><label>من يستلمه؟<select id="srl">' + opt(M.rel, '— اختر —') + '</select></label><label id="srcw">اسم المستلم الكامل<input id="src" maxlength="80"></label>' +
         '<label><span id="sidl">هوية المستلم</span><input id="sid" inputmode="numeric" maxlength="10"></label><label><span id="sphl">جوال المستلم</span><input id="sph" inputmode="tel" maxlength="14" placeholder="05xxxxxxxx"></label>' +
-        '<label id="strw" style="display:none">وسيلة الخروج<select id="str">' + opt(M.trans || [], '— الوسيلة —') + '</select></label><label>موافقة ولي الأمر<select id="scn">' + opt(M.consent || [], '— كيف وافق؟ —') + '</select></label><label>رقم أو اسم ولي الأمر الموافق<input id="scx" maxlength="100"></label></div>' +
-        '<div id="serr" class="err" style="display:none"></div><button class="btn" id="ssave" type="button" style="margin-top:8px;width:100%">حفظ ثم توقيع المستلم ✍️</button>';
+        '<label id="strw" style="display:none">وسيلة الخروج<select id="str">' + opt(M.trans || [], '— الوسيلة —') + '</select></label><label>موافقة ولي الأمر<select id="scn">' + opt(M.consent || [], '— كيف وافق؟ —') + '</select></label><label>رقم أو اسم ولي الأمر الموافق<input id="scx" maxlength="100"></label></div></details>' +
+        '<div id="serr" class="err" style="display:none"></div><button class="btn" id="ssave" type="button" style="margin-top:8px;width:100%">حفظ الاستئذان ✓</button>';
       $('scl').onchange = function () { $('snm').innerHTML = opt(M.roster[this.value] || [], '— الطالب —'); };
       $('srl').onchange = function () { var me = this.value === M.self; $('srcw').style.display = me ? 'none' : ''; $('strw').style.display = me ? '' : 'none'; $('sidl').textContent = me ? 'هوية الطالب (اختياري)' : 'هوية المستلم'; $('sphl').textContent = me ? 'جوال الطالب (اختياري)' : 'جوال المستلم'; };
       $('ssave').onclick = function () { save(false); };
@@ -2331,7 +2331,7 @@
       api('slvAdd', { d: d }).then(function (j) {
         b.disabled = false;
         if (!j.ok && j.dup) { if (confirm(j.error + '\nتسجيل استئذان آخر له؟')) save(true); return; }
-        toast('✓ سُجّل الاستئذان ' + j.no); form(); sign(j.no, d.rel === M.self ? d.name : d.rec, d.rel === M.self);
+        toast('✓ سُجّل الاستئذان ' + j.no); form(); if (d.rel === M.self || (d.rel && d.rec)) sign(j.no, d.rel === M.self ? d.name : d.rec, d.rel === M.self); else load();
       }).catch(function (x) { b.disabled = false; if (x.auth) return logout(true); e.textContent = x.message; e.style.display = 'block'; });
     }
     function sign(no, rec, self) {
@@ -2342,22 +2342,22 @@
     }
     function parentMsg(x) {
       return 'السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب: ' + x.name + ' – الصف ' + x.cls + '\nنفيدكم بأنه تم استئذان ابنكم من المدرسة اليوم ' + x.day + ' ' + x.date.split('-').reverse().join('/') + ' الساعة ' + x.tout +
-        '\nالسبب: ' + x.reason + (x.det ? ' – ' + x.det : '') + '\nالمستلم: ' + x.rec + ' (' + x.rel + ')\n\nوكالة شؤون الطلاب – مدارس الأمجاد العالمية (قسم البنين)';
+        '\nالسبب: ' + x.reason + (x.det ? ' – ' + x.det : '') + (x.rec ? '\nالمستلم: ' + x.rec + ' (' + x.rel + ')' : '') + '\n\nوكالة شؤون الطلاب – مدارس الأمجاد العالمية (قسم البنين)';
     }
     function render() {
       var b = $('slb'); if (!b || !J) return;
       if (!J.list.length) { b.innerHTML = '<div class="infoline">لا توجد استئذانات في هذه الفترة.</div>'; return; }
       var admin = /admin/.test(((state.user || {}).roles || []).join(','));
       b.innerHTML = '<div class="tcount"><span class="tc">' + J.list.length + '</span> استئذان</div>' + J.list.map(function (x, i) {
-        return '<div class="card" style="border-inline-start:5px solid ' + (x.sig ? 'var(--green)' : '#e67e22') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">' +
+        return '<div class="card" style="border-inline-start:5px solid ' + (x.sig || !x.rec ? 'var(--green)' : '#e67e22') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">' +
           '<b>' + esc(x.name) + ' <small class="muted">' + esc(x.cls) + ' · #' + esc(x.no) + '</small></b><span class="chip' + (x.month >= 3 ? ' warn' : '') + '">' + x.month + ' هذا الشهر</span></div>' +
           '<div style="font-size:14px;line-height:1.9;margin-top:4px">🕘 ' + esc(x.day + ' ' + x.date.split('-').reverse().join('/')) + ' – خرج ' + esc(x.tout) + (x.back ? ' · عاد ' + esc(x.back) : '') +
-          '<br>📝 ' + esc(x.reason + (x.det ? ' – ' + x.det : '')) + (/بمفرده/.test(x.how) ? '<br>🚶 خرج بمفرده (' + esc(x.how.replace(/^.*– /, '')) + ')' + (x.rph ? ' · 📞 <a href="tel:' + esc(x.rph) + '">' + esc(x.rph) + '</a>' : '') : '<br>👤 المستلم: <b>' + esc(x.rec) + '</b> (' + esc(x.rel) + ') · 🪪 ' + esc(x.rid) + ' · 📞 <a href="tel:' + esc(x.rph) + '">' + esc(x.rph) + '</a>') +
+          '<br>📝 ' + esc(x.reason + (x.det ? ' – ' + x.det : '')) + (/بمفرده/.test(x.how) ? '<br>🚶 خرج بمفرده (' + esc(x.how.replace(/^.*– /, '')) + ')' + (x.rph ? ' · 📞 <a href="tel:' + esc(x.rph) + '">' + esc(x.rph) + '</a>' : '') : !x.rec ? '<br>🏫 خرج بإذن الإدارة' : '<br>👤 المستلم: <b>' + esc(x.rec) + '</b> (' + esc(x.rel) + ') · 🪪 ' + esc(x.rid) + ' · 📞 <a href="tel:' + esc(x.rph) + '">' + esc(x.rph) + '</a>') +
           (x.consent ? '<br>☑️ موافقة ولي الأمر: ' + esc(x.consent) : '') +
           '<br>✅ أذن بالخروج: ' + esc(x.by) + (x.note ? '<br>🗒 ' + esc(x.note) : '') + '</div>' +
-          (x.sig ? '<img src="' + x.sig + '" alt="توقيع" style="max-height:60px;background:#fff;border:1px solid #ddd;border-radius:6px;margin-top:4px">' : '<div class="chip warn" style="margin-top:4px">بلا توقيع</div>') +
+          (x.sig ? '<img src="' + x.sig + '" alt="توقيع" style="max-height:60px;background:#fff;border:1px solid #ddd;border-radius:6px;margin-top:4px">' : x.rec ? '<div class="chip warn" style="margin-top:4px">بلا توقيع</div>' : '') +
           '<div class="vbtns" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
-          (x.sig ? '' : '<button class="btn small" data-op="sig" data-i="' + i + '">✍️ توقيع المستلم</button>') +
+          (x.sig || !x.rec ? '' : '<button class="btn small" data-op="sig" data-i="' + i + '">✍️ توقيع المستلم</button>') +
           x.parents.map(function (p, k) { return '<a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/' + esc(p) + '?text=' + encodeURIComponent(parentMsg(x)) + '">📲 إشعار ولي الأمر ' + (x.parents.length > 1 ? k + 1 : '') + '</a>'; }).join('') +
           (x.back ? '' : '<button class="btn small ghost" data-op="back" data-i="' + i + '">↩️ عاد إلى المدرسة</button>') +
           '<button class="btn small ghost" data-op="note" data-i="' + i + '">🗒 ملاحظة</button>' + (admin ? '<button class="btn small ghost" data-op="del" data-i="' + i + '">🗑 حذف</button>' : '') + '</div></div>';
