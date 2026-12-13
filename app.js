@@ -2795,19 +2795,28 @@
     load();
     timer = setInterval(function () { if (location.hash !== '#/visitors') return clearInterval(timer); if (document.visibilityState === 'visible' && !cur) load(); }, 60000);
   }
+  function gstPosterHtml(base) {
+    var qr = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 49 49" width="100%" height="100%" shape-rendering="crispEdges"><rect width="49" height="49" fill="#fff"/><path stroke="#0b4f72" d="' + GST_QR + '"/></svg>';
+    var AR = ['امسح الرمز بكاميرا جوالك.', 'اختر لغة التسجيل: <b>العربية</b> أو <b>English</b>.', 'اختر نوعك: ولي أمر، أو زائر من الشركة، أو جهة رسمية، أو مورّد، أو أخرى.', 'اكتب اسمك ورقم هويتك وجوالك، ومن تريد مقابلته، وسبب الزيارة، ثم اضغط <b>«تسجيل الدخول»</b>.', 'احتفظ برقم الزيارة، وانتظر في الاستقبال.', 'عند المغادرة امسح الرمز نفسه، واختر <b>«تسجيل الخروج»</b>، واكتب رقم هويتك.'];
+    var EN = ['Scan the code with your phone camera.', 'Choose your language: <b>العربية</b> or <b>English</b>.', 'Choose your visitor type: Parent, Company visitor, Official body, Supplier, or Other.', 'Enter your name, ID number, mobile, the person you want to meet and the purpose of your visit, then tap <b>“Check in”</b>.', 'Keep your visit number and wait at reception.', 'When leaving, scan the same code, choose <b>“Check out”</b> and enter your ID number.'];
+    var ol = function (L) { return '<ol>' + L.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>'; };
+    return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ملصق تسجيل الزوار – Visitor Registration</title><style>@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#1f2a33;text-align:center;margin:0}' +
+      '.hd{display:flex;align-items:center;justify-content:center;gap:14px;border-bottom:4px solid #1A9BD7;padding-bottom:8px}.hd img{width:80px;height:80px;object-fit:contain}.ar{color:#1A9BD7;font-weight:bold;font-size:24px}' +
+      '.en{color:#1A9BD7;font-size:13px;font-family:Arial}.box{background:#8DB56B;color:#fff;font-weight:bold;padding:2px 8px;border-radius:4px}.tg{color:#8DB56B;font-style:italic;font-family:Arial;font-size:13px}' +
+      'h1{font-size:34px;color:#0b4f72;margin:14px 0 2px}h2{font-size:22px;color:#3d6b22;margin:0 0 8px;font-family:Arial}.qr{width:82mm;height:82mm;margin:4px auto;border:6px solid #8DB56B;border-radius:18px;padding:7px;background:#fff}' +
+      '.lang{display:inline-block;margin:4px 0 8px;padding:5px 16px;border-radius:20px;background:#eef5e7;color:#3d6b22;font-weight:bold;font-size:15px}' +
+      '.cols{display:flex;gap:10mm;text-align:start;margin-top:4px}.col{flex:1;border-top:3px solid #1A9BD7;padding-top:4px}.col h3{margin:4px 0;color:#1A9BD7;font-size:17px}' +
+      'ol{margin:0;padding-inline-start:22px;font-size:14.5px;line-height:1.75}.col.e{direction:ltr;font-family:Arial,sans-serif}.ft{margin-top:8px;font-size:12.5px;color:#555}</style></head><body>' +
+      '<div class="hd"><img src="' + base + 'icons/logo.png" alt=""><div><div class="ar">مدارس الأمجاد العالمية – قسم البنين</div><div class="en"><span class="box">AL-AMJAD</span> AL-AMJAD INTERNATIONAL SCHOOLS</div><div class="tg">Learning for the life</div></div></div>' +
+      '<h1>أهلاً بك، سجّل زيارتك</h1><h2>Welcome! Please register your visit</h2><div class="qr">' + qr + '</div>' +
+      '<div class="lang">🌐 التسجيل بالعربية أو الإنجليزية · Register in Arabic or English</div>' +
+      '<div class="cols"><div class="col"><h3>طريقة التسجيل</h3>' + ol(AR) + '</div><div class="col e"><h3>How to register</h3>' + ol(EN) + '</div></div>' +
+      '<div class="ft">تُستخدم بيانات الزيارة لأغراض الأمن والسلامة فقط · Visit data is used only for school safety and security</div><div class="ft">إدارة المدرسة – مدارس الأمجاد العالمية · School Administration – Al-Amjad International Schools</div></body></html>';
+  }
   function gstPoster() {
     var w = window.open('', '_blank'); if (!w) return toast('اسمح بالنوافذ المنبثقة لطباعة الملصق', 6000);
     var base = location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, '');
-    var qr = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 49 49" width="100%" height="100%" shape-rendering="crispEdges"><rect width="49" height="49" fill="#fff"/><path stroke="#0b4f72" d="' + GST_QR + '"/></svg>';
-    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ملصق تسجيل الزوار – مدارس الأمجاد</title><style>@page{size:A4;margin:12mm}body{font-family:Tahoma,Arial,sans-serif;color:#1f2a33;text-align:center;margin:0}' +
-      '.hd{display:flex;align-items:center;justify-content:center;gap:14px;border-bottom:4px solid #1A9BD7;padding-bottom:10px}.hd img{width:90px;height:90px;object-fit:contain}.ar{color:#1A9BD7;font-weight:bold;font-size:26px}' +
-      '.en{color:#1A9BD7;font-size:13px;font-family:Arial}.box{background:#8DB56B;color:#fff;font-weight:bold;padding:2px 8px;border-radius:4px}.tg{color:#8DB56B;font-style:italic;font-family:Arial;font-size:13px}' +
-      'h1{font-size:38px;color:#0b4f72;margin:20px 0 4px}h2{font-size:20px;color:#3d6b22;margin:0 0 12px;font-family:Arial}.qr{width:100mm;height:100mm;margin:6px auto;border:6px solid #8DB56B;border-radius:18px;padding:8px;background:#fff}' +
-      'ol{text-align:right;display:inline-block;font-size:19px;line-height:2;margin:12px auto}.ft{margin-top:6px;font-size:13px;color:#555}</style></head><body>' +
-      '<div class="hd"><img src="' + base + 'icons/logo.png" alt=""><div><div class="ar">مدارس الأمجاد العالمية – قسم البنين</div><div class="en"><span class="box">AL-AMJAD</span> AL-AMJAD INTERNATIONAL SCHOOLS</div><div class="tg">Learning for the life</div></div></div>' +
-      '<h1>أهلاً بك، سجّل زيارتك</h1><h2>Welcome! Please register your visit</h2><div class="qr">' + qr + '</div>' +
-      '<ol><li>امسح الرمز بكاميرا جوالك.</li><li>اختر نوعك: ولي أمر، أو زائر من الشركة، أو غير ذلك.</li><li>اكتب اسمك ورقم هويتك وجوالك وسبب الزيارة ومن تريد مقابلته.</li><li>عند المغادرة امسح الرمز نفسه واختر «تسجيل الخروج».</li></ol>' +
-      '<div class="ft">Scan with your phone camera to check in, and again when you leave.</div><div class="ft">إدارة المدرسة – مدارس الأمجاد العالمية</div></body></html>');
+    w.document.write(gstPosterHtml(base));
     w.document.close();
     setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 1200);
   }
