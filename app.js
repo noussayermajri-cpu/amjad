@@ -521,8 +521,8 @@
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
     var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div>' +
-      grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'),
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div>' +
+      grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         hasForm('absence') ? fTile(m.forms.filter(function (f) { return f.key === 'absence'; })[0]) : '']) +
       grid('طلباتي', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form')]) +
       (mgr ? grid('المدرسة الآن', 'monitor', [opsT, tdayT_, deptT]) : '') +
@@ -531,6 +531,7 @@
     S.stu = grid('رصد الطلاب', 'upload', m.forms.filter(function (f) { return f.key === 'behavior' || (f.key === 'absence' && !isT); }).map(fTile)) +
       (mgr ? grid('متابعة الطلاب وأولياء الأمور', 'users', [
         tile('#/missing', 'alert', 'غير موجودين في الفصل', 'طلاب حاضرون في المدرسة ولم يُوجدوا في حصصهم، يبلّغ عنهم المعلم بضغطة من رصد الغياب', 'tool', 't_mis'),
+        tile('#/honor', 'award', 'لوحة الشرف ونقاط التحفيز', 'ترتيب الطلاب والفصول، نجوم الأسبوع والشهر وشهاداتهم، ورابط شاشة العرض', 'tool'),
         tile('#/pass', 'users', 'الطلاب خارج الفصول الآن', 'من خرج إلى دورة المياه أو المقصف أو الإدارة ومنذ كم دقيقة، وسجل خروج كل طالب', 'tool', 't_pass'),
         tile('#/stdleave', 'cal', 'سجل استئذان الطلاب', 'خروج الطالب أثناء الدوام مع المستلم وتوقيعه، وإشعار ولي الأمر، وطباعة السجل للهيئة', 'tool'),
         tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'المتأخرون عن الطابور وعن الحصة الأولى (يرصدهم المناوب رقم 1)، مع رسالة واتساب لولي الأمر', 'tool'),
@@ -591,6 +592,7 @@
     loadMySubs();
     loadMyLate();
     loadMyPass();
+    loadMyStar();
     loadPassLive(); loadMisLive();
     loadMyMirror();
     loadMyRec();
@@ -693,6 +695,147 @@
         (w.st === 'متأخر' ? 'تأخرت ' + w.late + ' دقيقة (بداية الحصة ' + esc(w.from) + '، دخلت ' + esc(w.inT) + ')' : 'لم تدخل الحصة') + (w.viol && w.viol !== 'قيد الإصدار' ? ' – 📄 مساءلة ' + esc(w.viol) : '') + '</div>';
     }).join('') + '<div class="muted" style="font-size:12.5px;margin-top:4px">إجمالي مرات التأخر عن الحصص منذ بداية العام: ' + j.total + '. التأخر عن الحصة مرتين في الأسبوع تترتب عليه مساءلة.</div></div>';
     return html + '</div>';
+  }
+  // ---------- نقاط التحفيز: نجوم المعلم أثناء الحصة + لوحة الشرف ----------
+  var PTS = { star: 'ذهبية', cat: '', c: '', q: '' };
+  var PTS_IC = { 'ذهبية': '🥇', 'فضية': '🥈', 'برونزية': '🥉' };
+  var PTS_PER = { w: 'هذا الأسبوع', m: 'هذا الشهر', t: 'المجموع', lw: 'الأسبوع الماضي' };
+  function loadMyStar() {
+    var box = document.getElementById('mystar'); if (!box || !state.token) return;
+    api('ptsLesson', { lite: 1 }, 45000).then(function (j) {
+      if (j.holiday || !j.cur || !j.cur.length) { box.innerHTML = ''; return; }
+      var c = j.cur.map(function (x) { return x.c; }), used = c.reduce(function (n, k) { return n + ((j.used || {})[k] || []).length; }, 0), max = j.max * c.length;
+      box.innerHTML = '<a class="card" href="#/pts" style="display:block;border-inline-start:5px solid #d4a017;text-decoration:none;color:inherit"><b>⭐ امنح نجمة تحفيز</b> <small class="muted">الحصة ' + esc(j.cur[0].p) + ' · ' + esc(c.join(' / ')) + '</small>' +
+        '<div class="muted" style="font-size:13px">' + (max - used > 0 ? 'متبقٍ لك ' + (max - used) + ' من ' + max + ' نجوم في هذه الحصة · ذهبية 3 · فضية 2 · برونزية 1' : 'استخدمت كل نجوم هذه الحصة ✓') + '</div></a>';
+    }).catch(function () {});
+  }
+  function viewPtsGive() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>⭐ نجوم التحفيز</h1><div id="ptb"><div class="loading">جارٍ التحميل…</div></div>');
+    api('ptsLesson', {}, 60000).then(function (j) {
+      var b = document.getElementById('ptb'); if (!b) return;
+      if (j.holiday) { b.innerHTML = '<div class="infoline">اليوم إجازة.</div>'; return; }
+      if (!j.cur.length) { b.innerHTML = '<div class="infoline">تُمنح النجوم أثناء حصتك فقط. لا توجد لديك حصة الآن.</div><div class="vbtns"><a class="btn ghost" href="#/honor">🏆 لوحة الشرف</a></div>'; return; }
+      var cls = j.cur.map(function (x) { return x.c; }); if (cls.indexOf(PTS.c) < 0) PTS.c = cls[0];
+      if (j.cats.indexOf(PTS.cat) < 0) PTS.cat = j.cats[0];
+      var draw = function () {
+        var L = j.cur.filter(function (x) { return x.c === PTS.c; })[0], used = j.used[PTS.c] || [], left = j.max - used.length, q = PTS.q;
+        var html = '<div class="card" style="border-inline-start:5px solid #d4a017"><b>الحصة ' + esc(L.p) + ' · فصل ' + esc(L.c) + '</b> <small class="muted">' + esc(L.s) + '</small>' +
+          '<div style="margin-top:4px;font-size:15px">متبقٍ لك <b style="color:' + (left ? '#3d6b22' : '#c0392b') + '">' + left + '</b> من ' + j.max + ' نجوم في هذه الحصة</div>' +
+          (cls.length > 1 ? '<div class="ptabs">' + cls.map(function (c) { return '<button class="btn small ' + (c === PTS.c ? '' : 'ghost') + '" data-zc="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+        if (left > 0) {
+          html += '<div class="ptabs">' + Object.keys(j.stars).map(function (s) { return '<button class="btn small ' + (s === PTS.star ? '' : 'ghost') + '" data-zs="' + esc(s) + '">' + PTS_IC[s] + ' ' + esc(s) + ' (' + j.stars[s] + ')</button>'; }).join('') + '</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + j.cats.map(function (c) { return '<button class="pill' + (c === PTS.cat ? ' on' : '') + '" type="button" data-zk="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
+            '<div class="muted" style="font-size:12.5px;margin-bottom:6px">اختر النجمة والسبب، ثم اضغط اسم الطالب.</div>' +
+            '<div class="toolbar"><input type="search" id="zq" placeholder="🔎 ابحث باسم الطالب…" value="' + esc(q) + '"></div>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px">' + ((j.roster || {})[PTS.c] || []).map(function (s) {
+              var mine = used.filter(function (u) { return u.name === s.n; }).map(function (u) { return PTS_IC[u.star]; }).join('');
+              return '<button class="btn ghost zrow" data-zn="' + esc(s.n) + '" style="text-align:start;display:flex;justify-content:space-between;gap:4px"><span>' + esc(s.n) + ' ' + mine + '</span><small class="muted">' + s.ic + ' ' + s.t + '</small></button>';
+            }).join('') + '</div>';
+        } else html += '<div class="infoline">✓ استخدمت كل نجوم هذه الحصة. شكراً لتحفيزك طلابك!</div>';
+        html += '<h2 class="sec">نجومك في هذه الحصة (' + used.length + ')</h2>' + (used.length ? used.map(function (u) {
+          return '<div class="card" style="padding:8px 10px;display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap"><span>' + PTS_IC[u.star] + ' <b>' + esc(u.name) + '</b> · ' + esc(u.cat) + ' <small class="muted">' + esc(u.tm) + '</small></span>' +
+            '<button class="btn small ghost" data-zd="' + esc(u.no) + '">✕ إلغاء</button></div>';
+        }).join('') : '<div class="infoline">لم تمنح نجوماً بعد في هذه الحصة.</div>') + '<div class="vbtns" style="margin-top:8px"><a class="btn ghost" href="#/honor">🏆 لوحة الشرف</a></div>';
+        b.innerHTML = html;
+        var on = function (sel, fn) { Array.prototype.forEach.call(b.querySelectorAll(sel), function (x) { x.onclick = function () { fn(x); }; }); };
+        on('[data-zc]', function (x) { PTS.c = x.dataset.zc; draw(); });
+        on('[data-zs]', function (x) { PTS.star = x.dataset.zs; draw(); });
+        on('[data-zk]', function (x) { PTS.cat = x.dataset.zk; draw(); });
+        on('[data-zn]', function (x) {
+          x.disabled = true;
+          api('ptsGive', { c: PTS.c, name: x.dataset.zn, star: PTS.star, cat: PTS.cat }, 60000).then(function (r) {
+            toast(PTS_IC[PTS.star] + ' نجمة ' + PTS.star + ' لـ ' + x.dataset.zn + ' (+' + r.pts + ')', 3500); PTS.q = ''; viewPtsGive();
+          }).catch(function (e) { x.disabled = false; if (e.auth) return logout(true); toast(e.message, 5000); });
+        });
+        on('[data-zd]', function (x) {
+          if (!confirm('إلغاء هذه النجمة؟')) return; x.disabled = true;
+          api('ptsDel', { no: x.dataset.zd }, 60000).then(function () { toast('✓ أُلغيت النجمة'); viewPtsGive(); }).catch(function (e) { x.disabled = false; toast(e.message, 5000); });
+        });
+        var zq = document.getElementById('zq');
+        if (zq) { zq.oninput = function () { PTS.q = zq.value.trim(); Array.prototype.forEach.call(b.querySelectorAll('.zrow'), function (r) { r.style.display = !PTS.q || r.dataset.zn.indexOf(PTS.q) >= 0 ? '' : 'none'; }); }; if (PTS.q) zq.oninput(); }
+      };
+      draw();
+    }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('ptb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  var HON = { per: 'w', c: '' };
+  function viewHonor() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>🏆 لوحة الشرف ونقاط التحفيز</h1><div class="ptabs" id="hper">' + ['w', 'm', 't', 'lw'].map(function (p) { return '<button class="btn small ' + (p === HON.per ? '' : 'ghost') + '" data-hp="' + p + '">' + PTS_PER[p] + '</button>'; }).join('') + '</div><div id="hb"><div class="loading">جارٍ التحميل…</div></div>');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hp]'), function (x) { x.onclick = function () { HON.per = x.dataset.hp; viewHonor(); }; });
+    honLoad();
+  }
+  function honLoad(k) {
+    api('ptsBoard', { per: HON.per, c: HON.c, k: k || '' }, 90000).then(function (j) {
+      var b = document.getElementById('hb'); if (!b) return;
+      var md = ['🥇', '🥈', '🥉'], mx = Math.max.apply(null, j.classes.map(function (c) { return c.avg; }).concat([1]));
+      var html = '<details class="card" style="font-size:13px"><summary style="cursor:pointer;font-weight:bold">ℹ️ كيف تُجمع النقاط؟</summary><div style="line-height:1.9;margin-top:6px">' +
+        '• <b>تلقائياً:</b> +' + j.auto.DAY + ' لكل يوم حضور دون غياب أو تأخر، و+' + j.auto.WEEK + ' لكل أسبوع كامل منضبط بلا مشكلة سلوكية، و+' + j.auto.GOOD + ' لكل ملاحظة «سلوك متميز».<br>' +
+        '• <b>من المعلم أثناء الحصة:</b> 🥇 ذهبية ' + j.star['ذهبية'] + ' · 🥈 فضية ' + j.star['فضية'] + ' · 🥉 برونزية ' + j.star['برونزية'] + '، بحد ' + j.max + ' نجوم لكل حصة.<br>' +
+        '• <b>المستويات:</b> ' + j.lv.map(function (l) { return l[2] + ' ' + l[1] + ' (' + l[0] + '+)'; }).join(' ← ') + '<br>• لا خصم من النقاط أبداً · بدأ الاحتساب ' + esc(String(j.start).split('-').reverse().join('/')) + '</div></details>';
+      if (j.screen) html += '<div class="vbtns" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><a class="btn small ghost" target="_blank" rel="noopener" href="' + esc(j.screen) + '">📺 شاشة العرض في المدرسة</a><button class="btn small ghost" id="hcp" type="button">📋 نسخ رابط الشاشة</button></div>';
+      html += '<h2 class="sec">🏫 ترتيب الفصول <small class="muted">(متوسط نقاط الطالب – ' + PTS_PER[j.per] + ')</small></h2><div class="card">' + j.classes.map(function (c, i) {
+        return '<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><b style="width:30px">' + (md[i] || i + 1) + '</b><div style="flex:1;background:#eef3f6;border-radius:10px;overflow:hidden;position:relative;height:26px;cursor:pointer" data-hc="' + esc(c.c) + '">' +
+          '<i style="display:block;height:100%;width:' + Math.max(4, Math.round(c.avg / mx * 100)) + '%;background:linear-gradient(90deg,#8DB56B,#1A9BD7)"></i><b style="position:absolute;inset-inline-start:10px;top:3px">' + esc(c.c) + '</b></div><b style="min-width:60px;text-align:end">' + c.avg + '</b></div>';
+      }).join('') + '<div class="muted" style="font-size:12px">اضغط الفصل لعرض ترتيب طلابه.</div></div>';
+      html += '<h2 class="sec">⭐ أبطال المدرسة – ' + PTS_PER[j.per] + '</h2>' + (j.top.length ? '<div class="card">' + j.top.map(function (s, i) {
+        return '<div style="display:flex;justify-content:space-between;gap:6px;padding:5px 0;border-bottom:1px solid #eee;cursor:pointer" data-hs="' + esc(s.k) + '" data-hsc="' + esc(s.c) + '"><span><b>' + (md[i] || (i + 1) + '.') + '</b> ' + esc(s.name) + ' <small class="muted">' + esc(s.c) + '</small> ' + s.ic + '</span><b>' + s.v + '</b></div>';
+      }).join('') + '</div>' : '<div class="infoline">لا نقاط في هذه الفترة بعد.</div>');
+      var sk = Object.keys(j.stars).sort(function (a, c) { return parseInt(a, 10) - parseInt(c, 10) || a.localeCompare(c); });
+      html += '<h2 class="sec">🌟 نجوم الفصول – ' + PTS_PER[j.per] + '</h2>' + (sk.length ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">' + sk.map(function (c) {
+        var s = j.stars[c]; return '<div class="card" style="border-top:4px solid #d4a017;margin:0"><b style="color:#3d6b22">نجم فصل ' + esc(c) + '</b><div>' + esc(s.name) + ' ' + s.ic + '</div><div style="font-weight:800;color:#b8860b">' + s.v + ' نقطة</div>' +
+          '<button class="btn small ghost" style="margin-top:6px" data-cert="' + esc(c) + '">🖨️ شهادة نجم ' + (j.per === 'm' ? 'الشهر' : j.per === 't' ? 'الفصل' : 'الأسبوع') + '</button></div>';
+      }).join('') + '</div>' : '<div class="infoline">لا يوجد بعد.</div>');
+      if (HON.c && j.list) {
+        html += '<h2 class="sec" id="hcl">👥 طلاب فصل ' + esc(HON.c) + ' – ' + PTS_PER[j.per] + '</h2><div class="card" style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><tr style="background:#f3f7ef"><th>#</th><th style="text-align:start">الطالب</th><th>' + PTS_PER[j.per] + '</th><th>المجموع</th><th>المستوى</th><th>🥇</th><th>🥈</th><th>🥉</th></tr>' +
+          j.list.map(function (s, i) { return '<tr style="border-bottom:1px solid #eee;cursor:pointer" data-hs="' + esc(s.k) + '" data-hsc="' + esc(s.c) + '"><td style="text-align:center">' + (i + 1) + '</td><td style="padding:4px">' + esc(s.name) + '</td><td style="text-align:center"><b>' + s.v + '</b></td><td style="text-align:center">' + s.t + '</td><td style="text-align:center">' + s.ic + ' ' + esc(s.lv) + '</td><td style="text-align:center">' + s.g + '</td><td style="text-align:center">' + s.s + '</td><td style="text-align:center">' + s.b + '</td></tr>'; }).join('') + '</table></div>';
+      }
+      if (j.detail) {
+        html += '<div class="card" id="hdt" style="border:2px solid #d4a017"><b>نجوم الطالب (آخر ' + j.detail.length + ')</b>' + (j.detail.length ? j.detail.map(function (x) {
+          return '<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span>' + PTS_IC[x.star] + ' ' + esc(x.cat) + ' · ' + esc(x.day) + ' ' + esc(String(x.date).split('-').reverse().join('/')) + ' · الحصة ' + esc(x.p) + ' · أ. ' + esc(x.t) + '</span>' +
+            (j.admin ? '<button class="btn small ghost" data-hd="' + esc(x.no) + '">🗑</button>' : '') + '</div>';
+        }).join('') : '<div class="muted">لا نجوم بعد. نقاطه من الحضور والانضباط.</div>') + '</div>';
+      }
+      b.innerHTML = html;
+      var on = function (sel, fn) { Array.prototype.forEach.call(b.querySelectorAll(sel), function (x) { x.onclick = function () { fn(x); }; }); };
+      on('[data-hc]', function (x) { HON.c = x.dataset.hc; honLoad(); setTimeout(function () { var e = document.getElementById('hcl'); if (e) e.scrollIntoView({ behavior: 'smooth' }); }, 1500); });
+      on('[data-hs]', function (x) { HON.c = x.dataset.hsc; honLoad(x.dataset.hs); setTimeout(function () { var e = document.getElementById('hdt'); if (e) e.scrollIntoView({ behavior: 'smooth' }); }, 1500); });
+      on('[data-cert]', function (x) { honCert(j.stars[x.dataset.cert], j.per, j.P); });
+      on('[data-hd]', function (x) { if (!confirm('حذف هذه النجمة نهائياً؟')) return; x.disabled = true; api('ptsDel', { no: x.dataset.hd }, 60000).then(function () { toast('✓ حُذفت'); honLoad(); }).catch(function (e) { x.disabled = false; toast(e.message, 5000); }); });
+      var cp = document.getElementById('hcp'); if (cp) cp.onclick = function () { try { navigator.clipboard.writeText(j.screen); toast('✓ نُسخ رابط الشاشة. افتحه على شاشة المدرسة'); } catch (e) { prompt('انسخ الرابط:', j.screen); } };
+    }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('hb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  function honCert(s, per, P) {
+    var w = window.open('', '_blank'); if (!w) return toast('اسمح بالنوافذ المنبثقة لطباعة الشهادة', 6000);
+    var base = location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, ''), f = function (d) { return String(d || '').split('-').reverse().join('/'); };
+    var title = per === 'm' ? 'نجم الشهر' : per === 't' ? 'نجم الفصل' : 'نجم الأسبوع';
+    var when = per === 'm' ? 'لشهر ' + f(P.m).slice(3) : per === 'lw' ? 'للأسبوع الذي يبدأ ' + f(P.lw) : per === 'w' ? 'للأسبوع الذي يبدأ ' + f(P.w) : 'منذ بداية المنافسة';
+    var today = new Date(), td = ('0' + today.getDate()).slice(-2) + '/' + ('0' + (today.getMonth() + 1)).slice(-2) + '/' + today.getFullYear();
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>شهادة ' + title + ' – ' + esc(s.name) + '</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet"><style>' +
+      '@page{size:A4 landscape;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Tajawal,Tahoma,Arial,sans-serif;color:#1f2a33}.pg{width:297mm;height:210mm;padding:12mm;position:relative}' +
+      '.fr{height:100%;border:6px double #8DB56B;outline:3px solid #1A9BD7;outline-offset:-14px;border-radius:14px;padding:12mm 16mm;text-align:center;display:flex;flex-direction:column}' +
+      '.hd{display:flex;align-items:center;justify-content:center;gap:14px}.hd img{width:78px;height:78px;object-fit:contain}.ar{color:#1A9BD7;font-weight:800;font-size:24px}.en{color:#1A9BD7;font-size:13px}.box{background:#8DB56B;color:#fff;font-weight:bold;padding:2px 8px;border-radius:4px}.tg{color:#8DB56B;font-style:italic;font-size:13px}' +
+      '.of{margin-top:4px;color:#555;font-size:15px}h1{font-size:46px;color:#b8860b;margin:10px 0 0}.st{font-size:42px;margin:0}.p{font-size:22px;line-height:1.9;margin:6px 0}.nm{font-size:40px;font-weight:800;color:#0b4f72;margin:4px 0}' +
+      '.pts{display:inline-block;background:#fdf6dd;border:2px solid #d4a017;border-radius:30px;padding:4px 22px;font-size:22px;font-weight:800;color:#8a6d00}.sg{margin-top:auto;display:flex;justify-content:space-between;font-size:17px}.sg div{width:30%}.sg .l{border-top:1.5px solid #333;margin-top:34px;padding-top:4px}' +
+      '</style></head><body><div class="pg"><div class="fr"><div class="hd"><img src="' + base + 'icons/logo.png" alt=""><div><div class="ar">مدارس الأمجاد العالمية – قسم البنين</div><div class="en"><span class="box">AL-AMJAD</span> AL-AMJAD INTERNATIONAL SCHOOLS</div><div class="tg">Learning for the life</div></div></div>' +
+      '<div class="of">وكالة شؤون الطلاب</div><h1>شهادة تميّز</h1><div class="st">🌟 ' + title + ' 🌟</div>' +
+      '<div class="p">تتشرف إدارة مدارس الأمجاد العالمية بمنح الطالب</div><div class="nm">' + esc(s.name) + '</div>' +
+      '<div class="p">من الصف <b>' + esc(s.c) + '</b> لقب <b>' + title + '</b> ' + when + '،<br>تقديراً لانضباطه وتميّزه وحصوله على أعلى نقاط التحفيز في فصله.</div>' +
+      '<div><span class="pts">' + s.v + ' نقطة · المستوى ' + s.ic + ' ' + esc(s.lv) + '</span></div><div class="p" style="font-size:18px">مع تمنياتنا له بدوام التفوق والنجاح</div>' +
+      '<div class="sg"><div>التاريخ: ' + td + '</div><div>وكيل شؤون الطلاب<div class="l"></div></div><div>مدير المدرسة<div class="l"></div></div></div></div></div></body></html>');
+    w.document.close();
+    var pr = function () { try { w.focus(); w.print(); } catch (e) {} }, t = setTimeout(pr, 4000);
+    try { w.document.fonts.ready.then(function () { clearTimeout(t); setTimeout(pr, 300); }); } catch (e) {}
+  }
+  function parPts() {
+    var p = (PAR.H || {}).pts; if (!p) return '';
+    var nx = p.next != null ? Math.min(100, Math.round(p.t / p.next * 100)) : 100, RK = ['', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'];
+    return '<div class="card" style="border-top:4px solid #d4a017"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">⭐ نقاط التحفيز</b><span style="font-size:26px">' + p.ic + ' <b style="font-size:16px">' + esc(p.lv) + '</b></span></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">' + [[p.t, 'مجموع النقاط'], [p.w, 'هذا الأسبوع'], [p.m, 'هذا الشهر']].map(function (x) { return '<div style="flex:1;min-width:28%;background:#fdf6dd;border-radius:12px;padding:8px;text-align:center"><div style="font-size:24px;font-weight:800;color:#8a6d00">' + x[0] + '</div><div class="muted" style="font-size:12px">' + x[1] + '</div></div>'; }).join('') + '</div>' +
+      '<div style="font-size:14px">🥇 ' + p.g + ' ذهبية · 🥈 ' + p.s + ' فضية · 🥉 ' + p.b + ' برونزية · ✅ ' + p.auto + ' نقطة من الحضور والانضباط</div>' +
+      (p.next != null ? '<div style="margin-top:8px;font-size:13px">بقي ' + (p.next - p.t) + ' نقطة للوصول إلى المستوى ' + esc(p.nextName) + '<div style="background:#eee;border-radius:8px;height:10px;margin-top:4px;overflow:hidden"><i style="display:block;height:100%;width:' + nx + '%;background:linear-gradient(90deg,#8DB56B,#d4a017)"></i></div></div>' : '<div style="margin-top:6px">💎 وصل إلى أعلى مستوى، أحسنت!</div>') +
+      (p.rank && p.rank <= 5 && p.t > 0 ? '<div style="margin-top:8px;font-weight:bold;color:#3d6b22">🎉 ترتيبه ' + RK[p.rank] + ' في فصله</div>' : '') +
+      (p.recent && p.recent.length ? '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px">آخر النجوم من المعلمين</summary><div style="font-size:13px;line-height:1.9">' + p.recent.map(function (x) { return PTS_IC[x.star] + ' ' + esc(x.cat) + ' · ' + esc(parFmtD(x.date)) + ' · أ. ' + esc(x.t); }).join('<br>') + '</div></details>' : '') + '</div>';
   }
   // ---------- خروج الطلاب من الفصل (دورة المياه / المقصف / الإدارة) ----------
   var PASS = { dest: 'دورة المياه', c: '', q: '', emg: null, j: null, timer: null };
@@ -2624,7 +2767,7 @@
     var back = '<button class="back" data-go="#/p">→ الرئيسية</button>', body = '';
     if (sub === 'home') {
       var t = parSum(parEv(H.today, H.today)), ev = parEv(H.today, H.today);
-      body = parHeader() + parLive() + '<h2 class="sec">اليوم</h2>' + (ev.length ? parEvHtml(ev) : '<div class="infoline">✓ لم يُسجَّل اليوم غياب أو تأخر أو استئذان أو خروج من الفصل.</div>') +
+      body = parHeader() + parLive() + parPts() + '<h2 class="sec">اليوم</h2>' + (ev.length ? parEvHtml(ev) : '<div class="infoline">✓ لم يُسجَّل اليوم غياب أو تأخر أو استئذان أو خروج من الفصل.</div>') +
         '<div class="grid">' + [tile('#/p/day', 'cal', 'متابعة اليوم', 'الحضور والتأخر والاستئذان والخروج من الفصل اليوم', 'tool'), tile('#/p/week', 'chart', 'الأسبوع', 'آخر 7 أيام مع الملخص', 'tool'),
           tile('#/p/month', 'chart', 'الشهر', 'ملخص الشهر ودرجة المواظبة والسلوك', 'tool'), tile('#/p/tt', 'clip', 'جدول اليوم', 'حصص اليوم وأوقاتها والحصة الحالية', 'tool'),
           tile('#/p/wk', 'cal', 'الجدول الأسبوعي', 'كل حصص الأسبوع ومعلميها', 'tool'), tile('#/p/tch', 'users', 'معلمو ابني والتواصل', 'المعلمون والمواد ومجموعة واتساب الفصل', 'tool'),
@@ -4727,6 +4870,8 @@
     if (m[1] === 'visits') return viewVisits(m[2]);
     if (m[1] === 'late') return viewLate();
     if (m[1] === 'pass') return viewPass();
+    if (m[1] === 'pts') return viewPtsGive();
+    if (m[1] === 'honor') return viewHonor();
     if (m[1] === 'ent') return isMgr() ? viewEnt() : viewHome();
     if (m[1] === 'gm') return isMgr() ? viewGm() : viewHome();
     if (m[1] === 'viol') return viewViol();
