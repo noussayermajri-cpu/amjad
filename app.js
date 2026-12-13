@@ -769,6 +769,7 @@
       var p = pin; pin = ''; var e0 = document.getElementById('kerr');
       api('kioskLogin', { c: K.c, dev: K.dev, pin: p }, 30000).then(function (j) {
         if (j.admin) { if (confirm('أ. ' + j.name + ': هل تريد إلغاء وضع الشاشة الذكية على هذا الجهاز؟')) { del('kiosk'); document.body.classList.remove('kiosk'); clearInterval(KSK.idleT); location.hash = '#/login'; route(); } else draw(); return; }
+        j.user = j.user || {}; j.user.kiosk = j.c; j.user.roles = ['teacher'];
         state.token = j.token; state.user = j.user; state.menu = j.menu; set('token', j.token); set('user', j.user); set('menu', j.menu);
         set('kiosk_skew', j.now - (new Date().getHours() * 60 + new Date().getMinutes()));
         set('kiosk_end', j.end); set('kiosk_lesson', j.lesson); set('kiosk_next', j.next);
