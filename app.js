@@ -848,10 +848,9 @@
       }
     } else if (!board) {
       html += '<div class="infoline">لا توجد لديك حصة الآن. يُسجَّل خروج الطالب أثناء حصتك فقط.</div>';
-      html += j.open.length ? j.open.map(function (x) { return passOpenCard(x, true, true); }).join('') : '';
     }
     if (board) {
-      html += '<h2 class="sec">👀 الطلاب خارج الفصول الآن (' + j.open.length + ')</h2>' + (j.open.length ? j.open.slice().sort(function (a, c) { return c.mins - a.mins; }).map(function (x) { return passOpenCard(x, true, false); }).join('') : '<div class="infoline">✓ لا يوجد طالب خارج الفصول الآن</div>');
+      html += '<h2 class="sec">👀 الطلاب خارج الفصول الآن (' + j.open.length + ')</h2>' + (j.open.length ? j.open.slice().sort(function (a, c) { return c.mins - a.mins; }).map(function (x) { return passOpenCard(x, false, false); }).join('') : '<div class="infoline">✓ لا يوجد طالب خارج الفصول الآن</div>');
       html += '<div class="vbtns" style="margin:8px 0"><button class="btn ghost" id="pstat">📊 سجل خروج الطلاب (يوم / أسبوع / شهر)</button></div>';
       var td = j.today || [];
       html += '<h2 class="sec">عادوا اليوم (' + td.length + ')</h2>' + (td.length ? '<div class="card" style="font-size:13px">' + td.map(function (x) {
