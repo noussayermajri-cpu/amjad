@@ -955,8 +955,12 @@
       var t = []; if (x.full) t.push('<b style="color:#c0392b">غائب اليوم</b>'); else if (x.abs) t.push('غائب ' + x.abs + ' حصة'); if (x.late) t.push('<span style="color:#b7791f">متأخر' + (x.late > 1 ? ' ×' + x.late : '') + '</span>'); if (x.lv) t.push('استأذن');
       return stuFmt(x.d) + ' – ' + t.join(' · ');
     }).join('<br>') + '</div></details>';
-    if (a.subj && Object.keys(a.subj).length) html += '<div style="margin-top:10px"><b style="font-size:14px">📚 غياب الحصص حسب المادة (بدون أيام الغياب الكامل)</b>' + chBars(Object.keys(a.subj).map(function (s) { return [s, a.subj[s]]; }).sort(function (x, y) { return y[1] - x[1]; }), 'حصة', '#d0544b') + '</div>';
     html += '</div>';
+    html += '<h2 class="sec">📚 غياب الحصص حسب المادة <small class="muted">(دون أيام الغياب الكامل – منذ بداية العام)</small></h2><div class="card">' + (a.subj && Object.keys(a.subj).length ?
+      '<div style="font-size:14px">المجموع: <b style="color:#c0392b">' + (a.perN || 0) + '</b> حصة في ' + (a.perDays || []).length + ' يوماً</div>' + chPie(chTop(a.subj, 8), 'حصة') +
+      chBars(Object.keys(a.subj).map(function (s) { return [s, a.subj[s]]; }).sort(function (x, y) { return y[1] - x[1]; }), 'حصة', '#d0544b') +
+      ((a.perDays || []).length ? '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">الأيام والمواد التي غاب عنها</summary><div style="font-size:13px;line-height:1.9">' + a.perDays.map(function (d) { return esc(stuFmt(d.d)) + ' – ' + d.s.map(esc).join('، '); }).join('<br>') + '</div></details>' : '') :
+      '<div class="muted">✓ لا يوجد غياب عن حصص.</div>') + '</div>';
     // السلوك
     var N = j.notes;
     html += '<h2 class="sec">🧭 السلوك</h2><div class="card"><div style="display:flex;gap:6px;flex-wrap:wrap">' + stuBox(N.prob, 'مشكلات سلوكية', N.prob ? '#c0392b' : '') + stuBox(N.good, 'سلوك متميز', '#3d6b22', '#eef6e7') + stuBox(N.n, 'كل الملاحظات') +
@@ -971,7 +975,7 @@
     var E = j.exits;
     html += '<h2 class="sec">🚻 الخروج من الفصل</h2><div class="card"><div style="display:flex;gap:6px;flex-wrap:wrap">' + stuBox(E.d30, 'آخر ' + j.days + ' يوماً', E.d30 >= 8 ? '#c0392b' : '') + stuBox(E.all, 'منذ البداية') +
       Object.keys(E.dest).map(function (k) { return stuBox(E.dest[k], esc(k)); }).join('') + '</div>' +
-      (E.mins && Object.keys(E.mins).length ? '<div style="margin-top:8px"><b style="font-size:14px">⏱️ الوقت خارج الفصل حسب الوجهة</b>' + chPie(Object.keys(E.mins).map(function (k) { return [k, E.mins[k]]; }), 'دقيقة') + '</div>' : '') +
+      (E.mins && Object.keys(E.mins).length ? '<div style="margin-top:8px"><b style="font-size:14px">⏱️ الوقت خارج الفصل حسب الوجهة</b> <small class="muted">(' + Object.keys(E.mins).map(function (k) { return esc(k) + ': متوسط ' + Math.round(E.mins[k] / (E.dest[k] || 1)) + ' د للمرة'; }).join(' · ') + ')</small>' + chPie(Object.keys(E.mins).map(function (k) { return [k, E.mins[k]]; }), 'دقيقة') + '</div>' : '') +
       (E.list.length ? '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">آخر ' + E.list.length + ' مرات</summary><div style="font-size:13px;line-height:1.9">' + E.list.map(function (x) {
         return esc(x.day) + ' ' + esc(stuFmt(x.date)) + ' · الحصة ' + esc(x.p) + ' · ' + esc(x.dest) + ' · ' + esc(x.out) + (x.back ? '–' + esc(x.back) + ' (' + esc(x.mins) + ' د)' : ' (لم يُسجَّل رجوعه)') + (x.emg ? ' · <b style="color:#c0392b">طارئ</b> ' + esc(x.why) : '') + ' · أ. ' + esc(x.t);
       }).join('<br>') + '</div></details>' : '') + '</div>';
@@ -999,9 +1003,10 @@
       '<h1>ملف الطالب الموحد</h1><table>' + row('اسم الطالب', esc(j.name)) + row('الصف', esc(j.c)) + row('تاريخ الطباعة', td) + (j.risk ? row('مستوى المتابعة', STU_LV[j.risk.lvl][0] + ' ' + STU_LV[j.risk.lvl][1] + ' – ' + j.risk.flags.map(esc).join('، ')) : '') + '</table>' +
       '<h2>الحضور والغياب</h2><table><tr><th></th><th>آخر ' + j.days + ' يوماً</th><th>منذ بداية العام</th></tr>' + [['أيام غياب كامل', 'full'], ['غياب عن حصص', 'per'], ['مرات التأخر', 'late'], ['استئذان', 'lv']].map(function (x) { return '<tr><td class="l">' + x[0] + '</td><td>' + a.d30[x[1]] + '</td><td>' + a.all[x[1]] + '</td></tr>'; }).join('') + '</table>' +
       (j.att ? '<table style="margin-top:4px">' + row('درجة المواظبة', esc(j.att['درجة المواظبة /100'] || '') + ' / 100 – ' + esc(j.att['حالة المواظبة'] || '')) + row('الإجراء المستحق', esc(j.att['الإجراء المستحق وفق القواعد'] || '—')) + '</table>' : '') +
+      (a.subj && Object.keys(a.subj).length ? '<h2>غياب الحصص حسب المادة (' + (a.perN || 0) + ' حصة)</h2><table><tr><th>المادة</th><th>عدد الحصص</th></tr>' + chTop(a.subj, 20).map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td>' + x[1] + '</td></tr>'; }).join('') + '</table>' : '') +
       '<h2>السلوك</h2><table>' + row('مشكلات سلوكية', j.notes.prob) + row('سلوك متميز', j.notes.good) + (j.beh ? row('درجة السلوك', esc(j.beh['درجة السلوك /100'] || '') + ' / 100 – ' + esc(j.beh['الحالة'] || '')) : '') + '</table>' +
       (notes.length ? '<table style="margin-top:4px"><tr><th>التاريخ</th><th>النوع</th><th>البند / الوصف</th><th>الحالة</th></tr>' + notes.map(function (x) { return '<tr><td>' + esc(stuFmt(x.date)) + '</td><td>' + esc(x.type) + '</td><td>' + esc(x.item || '') + (x.desc ? '<br><small>' + esc(x.desc) + '</small>' : '') + '</td><td>' + esc(x.st || '') + '</td></tr>'; }).join('') + '</table>' : '') +
-      '<h2>الخروج من الفصل والاستئذان</h2><table>' + row('مرات الخروج من الفصل', j.exits.d30 + ' (آخر ' + j.days + ' يوماً) / ' + j.exits.all + ' (منذ البداية)') + row('الاستئذان من المدرسة', (j.leaves || []).length + ' مرة') + '</table>' +
+      '<h2>الخروج من الفصل والاستئذان</h2><table>' + row('مرات الخروج من الفصل', j.exits.d30 + ' (آخر ' + j.days + ' يوماً) / ' + j.exits.all + ' (منذ البداية)') + row('الوقت خارج الفصل', Object.keys(j.exits.mins || {}).map(function (k) { return esc(k) + ': ' + j.exits.mins[k] + ' د'; }).join(' · ') || '—') + row('الاستئذان من المدرسة', (j.leaves || []).length + ' مرة') + '</table>' +
       (j.pts ? '<h2>نقاط التحفيز</h2><table>' + row('المجموع والمستوى', j.pts.t + ' نقطة – ' + j.pts.ic + ' ' + esc(j.pts.lv)) + row('النجوم', '🥇 ' + j.pts.g + ' · 🥈 ' + j.pts.s + ' · 🥉 ' + j.pts.b) + '</table>' : '') +
       '<div class="sg"><div>الموجه الطلابي<div class="ln"></div></div><div>وكيل شؤون الطلاب<div class="ln"></div></div><div>مدير المدرسة<div class="ln"></div></div></div></body></html>');
     w.document.close();
