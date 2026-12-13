@@ -1043,8 +1043,9 @@
       if (!tabs.some(function (t) { return t[0] === CIR.tab; })) CIR.tab = tabs[0][0];
       var html = tabs.length > 1 ? '<div class="ptabs">' + tabs.map(function (t) { return '<button class="btn small ' + (t[0] === CIR.tab ? '' : 'ghost') + '" data-ct="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' : '';
       var card = function (c, extra) {
-        return '<div class="card" style="border-inline-start:5px solid ' + (c.signed === '' ? '#c0392b' : '#8DB56B') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + esc(c.no) + ' – ' + esc(c.title) + '</b><small class="muted">' + esc(stuFmt(c.date)) + ' ' + esc(c.time) + ' · ' + esc(c.aud) + ' · ' + esc(c.by) + '</small></div>' +
-          '<div style="white-space:pre-wrap;margin:6px 0;font-size:14.5px;line-height:1.8">' + esc(c.body) + '</div>' + (c.link ? '<a href="' + esc(c.link) + '" target="_blank" rel="noopener">📎 المرفق</a>' : '') + (extra || '') + '</div>';
+        return '<div class="card" style="border-inline-start:5px solid ' + (c.signed === '' ? '#c0392b' : '#8DB56B') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + (c.type === 'وارد' ? '📥 وارد ' : '📤 صادر ') + esc(c.no) + ' – ' + esc(c.title) + '</b><small class="muted">' + esc(stuFmt(c.date)) + ' ' + esc(c.time) + ' · ' + esc(c.aud) + ' · ' + esc(c.by) + '</small></div>' +
+          (c.src ? '<div class="muted" style="font-size:13px;margin-top:4px">الجهة: ' + esc(c.src) + (c.ref ? ' – ' + esc(c.ref) : '') + '</div>' : '') +
+          (c.body ? '<div style="white-space:pre-wrap;margin:6px 0;font-size:14.5px;line-height:1.8">' + esc(c.body) + '</div>' : '') + (c.link ? '<a class="btn small ghost" style="margin-top:6px;display:inline-block" href="' + esc(c.link) + '" target="_blank" rel="noopener">📄 فتح ملف التعميم</a>' : '') + (extra || '') + '</div>';
       };
       if (CIR.tab === 'mine') html += j.mine.length ? j.mine.map(function (c) {
         return card(c, c.signed ? '<div style="color:#3d6b22;margin-top:6px">✓ اطّلعت ووقّعت في ' + esc(c.signed) + '</div>' :
@@ -1055,7 +1056,9 @@
         return card(c, '<div style="margin-top:6px;font-size:14px">وقّع <b>' + c.done + '</b> من ' + c.total + ' (' + pct + '%)<div style="background:#eee;border-radius:8px;height:8px;margin-top:4px;overflow:hidden"><i style="display:block;height:100%;width:' + pct + '%;background:#8DB56B"></i></div></div>' +
           '<div class="vbtns" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button class="btn small ghost" data-cd="' + esc(c.no) + '">👥 من وقّع ومن لم يوقّع</button><button class="btn small ghost" data-cp="' + esc(c.no) + '">🖨️ طباعة بالتواقيع</button>' + (c.done < c.total ? '<button class="btn small ghost" data-cr="' + esc(c.no) + '">📧 تذكير غير الموقّعين</button>' : '') + '</div><div id="cd_' + esc(c.no) + '"></div>');
       }).join('') : '<div class="infoline">لم يصدر أي تعميم بعد.</div>';
-      if (CIR.tab === 'new') html += '<div class="card"><label>عنوان التعميم<input id="cit" maxlength="150"></label><label>نص التعميم<textarea id="cib" rows="8"></textarea></label>' +
+      if (CIR.tab === 'new') html += '<div class="card"><label>نوع التعميم<select id="cty"><option>صادر</option><option>وارد</option></select></label>' +
+        '<div id="cisrc" hidden><label>الجهة الواردة منها (مثل: إدارة التعليم، الوزارة)<input id="cisr" maxlength="150"></label><label>رقم الوارد وتاريخه (اختياري)<input id="cirf" maxlength="100"></label></div>' +
+        '<label>عنوان التعميم<input id="cit" maxlength="150"></label><label>📄 ملف التعميم PDF أو صورة (اختياري – حتى 10 ميجابايت)<input type="file" id="cif" accept="application/pdf,image/png,image/jpeg"></label><label>نص التعميم أو ملخصه (اختياري إذا أرفقت الملف)<textarea id="cib" rows="6"></textarea></label>' +
         '<label>الفئة المستهدفة<select id="cia">' + j.aud.map(function (a) { return '<option>' + esc(a) + '</option>'; }).join('') + '</select></label>' +
         '<label>رابط مرفق (اختياري – رابط Drive أو PDF)<input id="cil" placeholder="https://"></label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cim" checked> إرسال إشعار بالبريد للمستهدفين</label>' +
         '<button class="btn" id="cis" style="margin-top:8px">📢 نشر التعميم</button><div class="muted" style="font-size:13px;margin-top:6px">يظهر التعميم فوراً في التطبيق لكل مستهدف مع تنبيه أحمر حتى يطّلع ويوقّع.</div></div>';
@@ -1075,12 +1078,18 @@
       });
       on('[data-cr]', function (x) { if (!confirm('إرسال بريد تذكير لغير الموقّعين؟')) return; x.disabled = true; api('cirRemind', { no: x.dataset.cr }).then(function (r) { toast('✓ أُرسل التذكير إلى ' + r.n); }).catch(function (e) { x.disabled = false; toast(e.message, 5000); }); });
       on('[data-cp]', function (x) { api('cirDetail', { no: x.dataset.cp, img: 1 }).then(cirPrint).catch(function (e) { toast(e.message, 5000); }); });
+      var ty = document.getElementById('cty'); if (ty) ty.onchange = function () { document.getElementById('cisrc').hidden = ty.value !== 'وارد'; };
       var sb = document.getElementById('cis'); if (sb) sb.onclick = function () {
-        var p = { title: document.getElementById('cit').value, body: document.getElementById('cib').value, aud: document.getElementById('cia').value, link: document.getElementById('cil').value, mail: document.getElementById('cim').checked ? 1 : 0 };
-        if (!p.title.trim() || !p.body.trim()) return toast('اكتب العنوان والنص');
-        if (!confirm('نشر التعميم إلى «' + p.aud + '»؟')) return;
-        sb.disabled = true; sb.textContent = '⏳ جارٍ النشر…';
-        api('cirAdd', p, 90000).then(function (r) { toast('✓ نُشر التعميم ' + r.no + ' إلى ' + r.to + (r.mailed ? ' وأُرسل البريد' : '') + (r.mailErr ? ' (تعذر البريد)' : ''), 6000); CIR.tab = 'all'; viewCir(); })
+        var p = { type: ty.value, src: document.getElementById('cisr').value, ref: document.getElementById('cirf').value, title: document.getElementById('cit').value, body: document.getElementById('cib').value, aud: document.getElementById('cia').value, link: document.getElementById('cil').value, mail: document.getElementById('cim').checked ? 1 : 0 };
+        var fl = (document.getElementById('cif').files || [])[0];
+        if (!p.title.trim()) return toast('اكتب عنوان التعميم');
+        if (!p.body.trim() && !fl && !p.link.trim()) return toast('أرفق ملف التعميم أو اكتب نصه');
+        if (p.type === 'وارد' && !p.src.trim()) return toast('اكتب الجهة الواردة منها');
+        if (fl && fl.size > 10 * 1024 * 1024) return toast('حجم الملف أكبر من 10 ميجابايت');
+        if (!confirm('نشر التعميم ال' + p.type + ' إلى «' + p.aud + '»؟')) return;
+        sb.disabled = true; sb.textContent = '⏳ جارٍ الرفع والنشر…';
+        (fl ? new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res({ b64: String(r.result).split(',')[1], mime: fl.type, name: fl.name }); }; r.onerror = function () { rej(new Error('تعذرت قراءة الملف')); }; r.readAsDataURL(fl); }) : Promise.resolve(null))
+          .then(function (f) { if (f) p.file = f; return api('cirAdd', p, 180000); }).then(function (r) { toast('✓ نُشر التعميم ' + r.no + ' إلى ' + r.to + (r.mailed ? ' وأُرسل البريد' : '') + (r.mailErr ? ' (تعذر البريد)' : ''), 6000); CIR.tab = 'all'; viewCir(); })
           .catch(function (e) { sb.disabled = false; sb.textContent = '📢 نشر التعميم'; toast(e.message, 6000); });
       };
     }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('cirb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
@@ -1092,7 +1101,7 @@
       '@page{size:A4;margin:12mm}body{font-family:Tajawal,Tahoma,sans-serif;font-size:13px;color:#1f2a33}.hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #8DB56B;padding-bottom:8px}.hd img{width:64px;height:64px;object-fit:contain}.ar{color:#1A9BD7;font-weight:800;font-size:20px}.en{color:#1A9BD7;font-size:11px}.box{background:#8DB56B;color:#fff;font-weight:bold;padding:1px 6px;border-radius:3px}.tg{color:#8DB56B;font-style:italic;font-size:11px}.of{margin-inline-start:auto;text-align:center;color:#0b4f72;font-weight:bold}' +
       'h1{text-align:center;color:#0b4f72;font-size:20px;margin:10px 0 4px}.meta{text-align:center;color:#555;margin-bottom:8px}.body{white-space:pre-wrap;border:1px solid #ccd;border-radius:6px;padding:10px;line-height:1.9;font-size:14px}table{width:100%;border-collapse:collapse;margin-top:10px}td,th{border:1px solid #ccd;padding:4px 6px;text-align:start}th{background:#eef6e7}td img{height:38px}' +
       '</style></head><body><div class="hd"><img src="' + base + 'icons/logo.png" alt=""><div><div class="ar">مدارس الأمجاد العالمية</div><div class="en"><span class="box">AL-AMJAD</span> AL-AMJAD INTERNATIONAL SCHOOLS</div><div class="tg">Learning for the life</div></div><div class="of">الإدارة العامة</div></div>' +
-      '<h1>تعميم رقم ' + esc(c.no) + ': ' + esc(c.title) + '</h1><div class="meta">التاريخ ' + esc(stuFmt(c.date)) + ' · الفئة: ' + esc(c.aud) + ' · أصدره: ' + esc(c.by) + '</div><div class="body">' + esc(c.body) + '</div>' +
+      '<h1>تعميم ' + esc(c.type || 'صادر') + ' رقم ' + esc(c.no) + ': ' + esc(c.title) + '</h1><div class="meta">التاريخ ' + esc(stuFmt(c.date)) + ' · الفئة: ' + esc(c.aud) + ' · أدخله: ' + esc(c.by) + (c.src ? ' · الجهة: ' + esc(c.src) + (c.ref ? ' – ' + esc(c.ref) : '') : '') + '</div>' + (c.body ? '<div class="body">' + esc(c.body) + '</div>' : '') + (c.link ? '<p style="font-size:12px">ملف التعميم: ' + esc(c.link) + '</p>' : '') +
       '<table><tr><th>م</th><th>الاسم</th><th>الإقرار بالاطلاع</th><th>وقت الاطلاع</th><th>التوقيع</th></tr>' + d.list.map(function (r, i) {
         return '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + (r.at ? 'أقرّ بأنني اطّلعت' : '—') + '</td><td>' + esc(r.at || 'لم يوقّع') + '</td><td>' + (r.img && /^data:image\/png/.test(r.img) ? '<img src="' + r.img + '">' : '') + '</td></tr>';
       }).join('') + '</table></body></html>');
