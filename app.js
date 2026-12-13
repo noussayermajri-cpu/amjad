@@ -534,6 +534,8 @@
       (mgr ? grid('متابعة الطلاب وأولياء الأمور', 'users', [
         tile('#/risk', 'alert', 'الطلاب المعرّضون للخطر', 'تنبيه تلقائي بمن تكرر غيابه أو تأخره أو خروجه من الفصل أو مشكلاته السلوكية، مع فتح ملف كل طالب', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب الموحد', 'غيابه وتأخره وخروجه واستئذانه وسلوكه ونقاطه في صفحة واحدة، مع طباعة الملف', 'tool'),
+        tile('#/perabs', 'calx', 'غياب الحصص حسب المادة', 'الغياب عن حصص دون اليوم الكامل: لكل طالب وفصل ومادة، برسم بياني', 'tool'),
+        tile('#/passdur', 'chart', 'مدة الخروج من الفصل', 'كم دقيقة قضاها الطلاب خارج الفصل في دورة المياه والمقصف والإدارة، برسم بياني', 'tool'),
         tile('#/missing', 'alert', 'غير موجودين في الفصل', 'طلاب حاضرون في المدرسة ولم يُوجدوا في حصصهم، يبلّغ عنهم المعلم بضغطة من رصد الغياب', 'tool', 't_mis'),
         tile('#/kiosksetup', 'monitor', 'الشاشات الذكية في الفصول', 'تهيئة شاشة كل فصل ورموز دخول المعلمين: غياب، خروج طلاب، نجوم، مرآة الفصل', 'tool'),
         tile('#/honor', 'award', 'لوحة الشرف ونقاط التحفيز', 'ترتيب الطلاب والفصول، نجوم الأسبوع والشهر وشهاداتهم، ورابط شاشة العرض', 'tool'),
@@ -544,7 +546,7 @@
         tile('#/fam', 'users', 'حسابات أولياء الأمور (التطبيق)', 'إنشاء حساب لكل ولي أمر وإرسال رابطه الخاص ورمز التفعيل بالواتساب', 'tool'),
         tile('#/parin', 'file', 'رسائل وطلبات أولياء الأمور', 'طلبات الاستئذان والمقترحات والشكاوى من تطبيق ولي الأمر', 'tool', 't_parin'),
         tile('#/parents', 'users', 'روابط أولياء الأمور وتذكير كلاسيرا', 'رابط متابعة خاص لكل طالب، ورسالة تذكير شهرية بالدخول على كلاسيرا', 'tool')]) : '') +
-      (!mgr && canSlv() ? grid('سجلات الطلاب', 'users', [tile('#/risk', 'alert', 'الطلاب المعرّضون للخطر', 'من تكرر غيابه أو تأخره أو خروجه أو مشكلاته السلوكية خلال آخر 30 يوماً', 'tool'), tile('#/stu', 'users', 'ملف الطالب الموحد', 'كل ما يخص الطالب في صفحة واحدة، مع طباعة الملف', 'tool'), tile('#/stdleave', 'cal', 'سجل استئذان الطلاب', 'خروج الطالب أثناء الدوام مع المستلم وتوقيعه، وطباعة السجل للهيئة', 'tool'), tile('#/parin', 'file', 'رسائل وطلبات أولياء الأمور', 'طلبات الاستئذان والمقترحات والشكاوى من تطبيق ولي الأمر', 'tool', 't_parin')]) : '') +
+      (!mgr && canSlv() ? grid('سجلات الطلاب', 'users', [tile('#/risk', 'alert', 'الطلاب المعرّضون للخطر', 'من تكرر غيابه أو تأخره أو خروجه أو مشكلاته السلوكية خلال آخر 30 يوماً', 'tool'), tile('#/stu', 'users', 'ملف الطالب الموحد', 'كل ما يخص الطالب في صفحة واحدة، مع طباعة الملف', 'tool'), tile('#/perabs', 'calx', 'غياب الحصص حسب المادة', 'الغياب عن حصص دون اليوم الكامل، برسم بياني', 'tool'), tile('#/passdur', 'chart', 'مدة الخروج من الفصل', 'دقائق الطلاب خارج الفصل حسب الوجهة، برسم بياني', 'tool'), tile('#/stdleave', 'cal', 'سجل استئذان الطلاب', 'خروج الطالب أثناء الدوام مع المستلم وتوقيعه، وطباعة السجل للهيئة', 'tool'), tile('#/parin', 'file', 'رسائل وطلبات أولياء الأمور', 'طلبات الاستئذان والمقترحات والشكاوى من تطبيق ولي الأمر', 'tool', 't_parin')]) : '') +
       vGroups('stu') + (mgr ? '' : '<div id="kpis"></div>');
     // الإدارة
     var isGmH = /\bgm\b/.test((u.roles || []).join(',')), isSecH = /secretary/.test((u.roles || []).join(','));
@@ -953,6 +955,7 @@
       var t = []; if (x.full) t.push('<b style="color:#c0392b">غائب اليوم</b>'); else if (x.abs) t.push('غائب ' + x.abs + ' حصة'); if (x.late) t.push('<span style="color:#b7791f">متأخر' + (x.late > 1 ? ' ×' + x.late : '') + '</span>'); if (x.lv) t.push('استأذن');
       return stuFmt(x.d) + ' – ' + t.join(' · ');
     }).join('<br>') + '</div></details>';
+    if (a.subj && Object.keys(a.subj).length) html += '<div style="margin-top:10px"><b style="font-size:14px">📚 غياب الحصص حسب المادة (بدون أيام الغياب الكامل)</b>' + chBars(Object.keys(a.subj).map(function (s) { return [s, a.subj[s]]; }).sort(function (x, y) { return y[1] - x[1]; }), 'حصة', '#d0544b') + '</div>';
     html += '</div>';
     // السلوك
     var N = j.notes;
@@ -968,6 +971,7 @@
     var E = j.exits;
     html += '<h2 class="sec">🚻 الخروج من الفصل</h2><div class="card"><div style="display:flex;gap:6px;flex-wrap:wrap">' + stuBox(E.d30, 'آخر ' + j.days + ' يوماً', E.d30 >= 8 ? '#c0392b' : '') + stuBox(E.all, 'منذ البداية') +
       Object.keys(E.dest).map(function (k) { return stuBox(E.dest[k], esc(k)); }).join('') + '</div>' +
+      (E.mins && Object.keys(E.mins).length ? '<div style="margin-top:8px"><b style="font-size:14px">⏱️ الوقت خارج الفصل حسب الوجهة</b>' + chPie(Object.keys(E.mins).map(function (k) { return [k, E.mins[k]]; }), 'دقيقة') + '</div>' : '') +
       (E.list.length ? '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">آخر ' + E.list.length + ' مرات</summary><div style="font-size:13px;line-height:1.9">' + E.list.map(function (x) {
         return esc(x.day) + ' ' + esc(stuFmt(x.date)) + ' · الحصة ' + esc(x.p) + ' · ' + esc(x.dest) + ' · ' + esc(x.out) + (x.back ? '–' + esc(x.back) + ' (' + esc(x.mins) + ' د)' : ' (لم يُسجَّل رجوعه)') + (x.emg ? ' · <b style="color:#c0392b">طارئ</b> ' + esc(x.why) : '') + ' · أ. ' + esc(x.t);
       }).join('<br>') + '</div></details>' : '') + '</div>';
@@ -1108,6 +1112,71 @@
     w.document.close();
     var go = function () { try { w.focus(); w.print(); } catch (e) {} }, t = setTimeout(go, 4000);
     try { w.document.fonts.ready.then(function () { clearTimeout(t); setTimeout(go, 600); }); } catch (e) {}
+  }
+  // ---------- رسوم بيانية بسيطة + غياب الحصص حسب المادة + مدة الخروج ----------
+  var CH_COL = ['#1A9BD7', '#8DB56B', '#e08a1e', '#d0544b', '#5b63c9', '#0f8a8a', '#b7791f', '#8e44ad', '#16a085', '#7f8c8d'];
+  function chPie(data, unit) {
+    var tot = data.reduce(function (a, x) { return a + x[1]; }, 0); if (!tot) return '<div class="muted">لا توجد بيانات</div>';
+    var a0 = -Math.PI / 2, svg = '', P = function (a) { return (80 + 70 * Math.cos(a)).toFixed(2) + ',' + (80 + 70 * Math.sin(a)).toFixed(2); };
+    data.forEach(function (x, i) {
+      var a1 = a0 + x[1] / tot * 2 * Math.PI, c = CH_COL[i % CH_COL.length];
+      svg += data.length === 1 ? '<circle cx="80" cy="80" r="70" fill="' + c + '"/>' : '<path d="M80,80 L' + P(a0) + ' A70,70 0 ' + (a1 - a0 > Math.PI ? 1 : 0) + ' 1 ' + P(a1) + ' Z" fill="' + c + '" stroke="#fff" stroke-width="1.5"/>';
+      a0 = a1;
+    });
+    return '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px"><svg viewBox="0 0 160 160" width="160" height="160">' + svg + '<circle cx="80" cy="80" r="36" fill="#fff"/><text x="80" y="80" text-anchor="middle" font-size="19" font-weight="bold" fill="#0b4f72">' + tot + '</text><text x="80" y="98" text-anchor="middle" font-size="11" fill="#6b7b86">' + esc(unit || '') + '</text></svg>' +
+      '<div style="font-size:14px;line-height:2">' + data.map(function (x, i) { return '<div><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:' + CH_COL[i % CH_COL.length] + ';vertical-align:middle"></i> ' + esc(x[0]) + ': <b>' + x[1] + '</b> ' + esc(unit || '') + ' (' + Math.round(x[1] / tot * 100) + '%)</div>'; }).join('') + '</div></div>';
+  }
+  function chBars(data, unit, color, keyAttr) {
+    var mx = Math.max.apply(null, data.map(function (x) { return x[1]; }).concat([1]));
+    return data.map(function (x) {
+      return '<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13.5px' + (keyAttr && x[2] ? ';cursor:pointer' : '') + '"' + (keyAttr && x[2] ? ' ' + keyAttr + '="' + esc(x[2]) + '"' : '') + '><span style="width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x[0]) + '</span><span style="flex:1;background:#eef3f6;border-radius:6px;height:16px;overflow:hidden"><i style="display:block;height:100%;width:' + Math.round(x[1] / mx * 100) + '%;background:' + (color || '#1A9BD7') + '"></i></span><b style="min-width:58px">' + x[1] + ' ' + esc(unit || '') + '</b></div>';
+    }).join('');
+  }
+  function chTop(obj, n) { var L = Object.keys(obj).map(function (k) { return [k, obj[k]]; }).sort(function (a, b) { return b[1] - a[1]; }); if (L.length > n) { var o = L.slice(n - 1).reduce(function (a, x) { return a + x[1]; }, 0); L = L.slice(0, n - 1).concat([['أخرى', o]]); } return L; }
+  var AN = { days: 30, c: '' };
+  function anBar(page) {
+    return '<div class="ptabs">' + [[7, 'آخر أسبوع'], [30, 'آخر 30 يوماً'], [120, 'منذ بداية الفصل']].map(function (x) { return '<button class="btn small ' + (AN.days === x[0] ? '' : 'ghost') + '" data-and="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  }
+  function anBind(b, page) {
+    Array.prototype.forEach.call(b.querySelectorAll('[data-and]'), function (x) { x.onclick = function () { AN.days = Number(x.dataset.and); page(); }; });
+    Array.prototype.forEach.call(b.querySelectorAll('[data-anc]'), function (x) { x.onclick = function () { AN.c = x.dataset.anc; page(); }; });
+    Array.prototype.forEach.call(b.querySelectorAll('[data-ank]'), function (x) { x.onclick = function () { stuOpen(x.dataset.ank, location.hash); }; });
+  }
+  function anCls(cls) { return '<div class="ptabs"><button class="btn small ' + (AN.c ? 'ghost' : '') + '" data-anc="">كل الفصول</button>' + cls.map(function (c) { return '<button class="btn small ' + (c === AN.c ? '' : 'ghost') + '" data-anc="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>'; }
+  function anSortC(o) { return Object.keys(o).sort(function (a, b) { return parseInt(a, 10) - parseInt(b, 10) || a.localeCompare(b); }); }
+  function viewPerAbs() {
+    h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>📚 غياب الحصص حسب المادة</h1><div class="muted" style="font-size:13px">الغياب عن حصة أو أكثر دون غياب اليوم كاملاً (أقل من 6 حصص) – يحتاج متابعة.</div><div id="pab"><div class="loading">جارٍ الحصر…</div></div>');
+    api('perAbs', { days: AN.days }, 120000).then(function (j) {
+      var b = document.getElementById('pab'); if (!b) return;
+      var L = AN.c ? j.list.filter(function (x) { return x.c === AN.c; }) : j.list, subj = {};
+      L.forEach(function (x) { Object.keys(x.subj).forEach(function (s) { subj[s] = (subj[s] || 0) + x.subj[s]; }); });
+      var tot = L.reduce(function (a, x) { return a + x.n; }, 0);
+      b.innerHTML = anBar() + anCls(anSortC(j.cls)) +
+        '<div class="card"><b>📊 الحصص الغائبة حسب المادة' + (AN.c ? ' – ' + esc(AN.c) : '') + '</b> <small class="muted">(' + tot + ' حصة · ' + L.length + ' طالباً · من ' + esc(stuFmt(j.from)) + ')</small>' + chPie(chTop(subj, 10), 'حصة') + '</div>' +
+        (AN.c ? '' : '<div class="card"><b>🏫 حسب الفصل</b>' + chBars(anSortC(j.cls).map(function (c) { return [c, j.cls[c]]; }), 'حصة', '#8DB56B') + '</div>') +
+        '<h2 class="sec">👥 الطلاب (الأكثر غياباً عن الحصص أولاً)</h2>' + (L.length ? L.slice(0, 80).map(function (x) {
+          return '<div class="card" style="cursor:pointer;padding:9px 12px" data-ank="' + esc(x.k) + '"><div style="display:flex;justify-content:space-between;gap:6px"><b>' + esc(x.name) + ' <small class="muted">' + esc(x.c) + '</small></b><b style="color:' + (x.n >= 8 ? '#c0392b' : '#b7791f') + '">' + x.n + ' حصة</b></div>' +
+            '<div style="font-size:13px;margin-top:3px">' + Object.keys(x.subj).sort(function (a, c) { return x.subj[c] - x.subj[a]; }).map(function (s) { return '<span class="chip">' + esc(s) + ' ' + x.subj[s] + '</span>'; }).join(' ') + '</div>' +
+            '<div class="muted" style="font-size:12px;margin-top:3px">آخر الأيام: ' + x.days.slice(0, 4).map(function (d) { return esc(stuFmt(d.d)) + ' (' + d.s.map(esc).join('، ') + ')'; }).join(' · ') + '</div></div>';
+        }).join('') : '<div class="infoline">✓ لا يوجد غياب عن حصص في هذه الفترة.</div>');
+      anBind(b, viewPerAbs);
+    }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('pab'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  function viewPassDur() {
+    h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>⏱️ مدة خروج الطلاب من الفصل</h1><div id="pdb"><div class="loading">جارٍ الحساب…</div></div>');
+    api('passDur', { days: AN.days, c: AN.c }, 90000).then(function (j) {
+      var b = document.getElementById('pdb'); if (!b) return;
+      if (!AN.c) AN.pcls = anSortC(j.cls);
+      var D = j.dest, dl = Object.keys(D).sort(function (a, c) { return D[c].mins - D[a].mins; });
+      b.innerHTML = anBar() + anCls(AN.pcls || anSortC(j.cls)) +
+        '<div class="card"><div style="display:flex;gap:6px;flex-wrap:wrap">' + stuBox(j.total, 'دقيقة خارج الفصل', '#c0392b', '#fdecea') + stuBox(j.n, 'مرة خروج') + stuBox(j.n ? Math.round(j.total / j.n) : 0, 'متوسط دقائق المرة') + stuBox(j.students, 'طالباً') + '</div>' +
+        '<b style="display:block;margin-top:10px">🥧 الدقائق حسب الوجهة</b>' + chPie(dl.map(function (k) { return [k, D[k].mins]; }), 'دقيقة') +
+        '<div style="font-size:13.5px;margin-top:6px">' + dl.map(function (k) { return esc(k) + ': ' + D[k].n + ' مرة · متوسط ' + Math.round(D[k].mins / D[k].n) + ' د'; }).join(' · ') + '</div>' +
+        (j.open ? '<div class="muted" style="font-size:12px;margin-top:4px">لم تُحتسب ' + j.open + ' مرة لم يُسجَّل فيها الرجوع.</div>' : '') + '</div>' +
+        '<div class="card"><b>👤 أكثر الطلاب وقتاً خارج الفصل</b>' + chBars(j.top.map(function (x) { return [x.name + ' (' + x.c + ') – ' + x.n + ' مرة', x.mins, x.k]; }), 'د', '#d0544b', 'data-ank') + '</div>' +
+        (AN.c ? '' : '<div class="card"><b>🏫 حسب الفصل</b>' + chBars(anSortC(j.cls).map(function (c) { return [c + ' – ' + j.cls[c].n + ' مرة', j.cls[c].mins]; }), 'د', '#1A9BD7') + '</div>');
+      anBind(b, viewPassDur);
+    }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('pdb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
   }
   var HON = { per: 'w', c: '' };
   function viewHonor() {
@@ -5226,6 +5295,8 @@
     if (m[1] === 'honor') return viewHonor();
     if (m[1] === 'stu') return viewStu();
     if (m[1] === 'cir') return viewCir();
+    if (m[1] === 'perabs') return (isMgr() || canSlv()) ? viewPerAbs() : viewHome();
+    if (m[1] === 'passdur') return (isMgr() || canSlv()) ? viewPassDur() : viewHome();
     if (m[1] === 'risk') return (isMgr() || canSlv()) ? viewRisk() : viewHome();
     if (m[1] === 'kiosksetup') return /admin|director/.test(((state.user || {}).roles || []).join(',')) ? viewKioskSetup() : viewHome();
     if (m[1] === 'kiosk') return viewHome();
