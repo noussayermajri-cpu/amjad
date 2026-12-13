@@ -524,6 +524,7 @@
     S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب', 'طلاب فصولك: الغياب والتأخر والخروج والسلوك والنقاط', 'tool'),
+        mgr ? '' : tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'),
         hasForm('absence') ? fTile(m.forms.filter(function (f) { return f.key === 'absence'; })[0]) : '']) +
       grid('طلباتي', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form')]) +
       (mgr ? grid('المدرسة الآن', 'monitor', [opsT, tdayT_, deptT]) : '') +
@@ -546,33 +547,41 @@
       (!mgr && canSlv() ? grid('سجلات الطلاب', 'users', [tile('#/risk', 'alert', 'الطلاب المعرّضون للخطر', 'من تكرر غيابه أو تأخره أو خروجه أو مشكلاته السلوكية خلال آخر 30 يوماً', 'tool'), tile('#/stu', 'users', 'ملف الطالب الموحد', 'كل ما يخص الطالب في صفحة واحدة، مع طباعة الملف', 'tool'), tile('#/stdleave', 'cal', 'سجل استئذان الطلاب', 'خروج الطالب أثناء الدوام مع المستلم وتوقيعه، وطباعة السجل للهيئة', 'tool'), tile('#/parin', 'file', 'رسائل وطلبات أولياء الأمور', 'طلبات الاستئذان والمقترحات والشكاوى من تطبيق ولي الأمر', 'tool', 't_parin')]) : '') +
       vGroups('stu') + (mgr ? '' : '<div id="kpis"></div>');
     // الإدارة
-    S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT, deptT, tile('#/bells', 'cal', 'التوقيت الزمني للحصص', 'التوقيت الشتوي والصيفي والطارئ: اختيار المعمول به وتعديل أوقات الحصص', 'tool')]) + '<div id="kpis"></div>' +
+    var isGmH = /\bgm\b/.test((u.roles || []).join(',')), isSecH = /secretary/.test((u.roles || []).join(','));
+    var cirT = tile('#/cir', 'inbox', 'التعاميم', isGmH || isSecH ? 'إصدار التعاميم للمعلمين والإدارة، ومتابعة من اطّلع ووقّع، وطباعتها بالتواقيع' : 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir');
+    var vT = function (k) { var v = m.views.filter(function (x) { return x.key === k; })[0]; return v ? tile('#/view/' + k, viewIcon(k), esc(v.title), 'عرض فقط', '', 't_' + k) : ''; };
+    // الإدارة العامة: المدير العام (اطلاع كامل) + السكرتير التنفيذي (التعاميم والغيابات والمساءلات)
+    S.gen = (isGmH || isSecH || mgr) ? grid('التعاميم', 'inbox', [cirT]) +
+      (isGmH ? grid('إشراف المدير العام', 'globe', [opsT, tile('#/gm', 'file', 'قرار المدير العام في المساءلات', 'رأي المدير العام للمجمع وقراره النهائي وتوقيعه بعد قرار الإدارة', 'tool', 't_gm'), tile('#/risk', 'alert', 'الطلاب المعرّضون للخطر', 'من تكرر غيابه أو تأخره أو خروجه أو مشكلاته السلوكية', 'tool'), tile('#/report', 'chart', 'تقارير الأداء (أسبوعي / شهري)', 'قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة', 'tool'), tile('#/teacher', 'users', 'ملف المعلم الشامل', 'حضوره ومناوباته ومساءلاته وزياراته وكلاسيرا في صفحة واحدة', 'tool'), tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool')]) : '') +
+      (isSecH ? grid('الغيابات والمساءلات', 'shield', [vT('abs_teach'), vT('tch_abs'), vT('tch_viol'), m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '']) : '') : '';
+    S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT, deptT]) + '<div id="kpis"></div>' +
       grid('الإدخال', 'upload', m.forms.filter(function (f) { return !/^(absence|behavior)$/.test(f.key); }).map(fTile)) +
-      grid('المعلمون: الانضباط والمساءلة', 'shield', [
-        tile('#/duty', 'shield', 'الحضور والمناوبة والطابور', 'غياب وتأخر المعلمين، المناوبة والإشراف والطابور، ومساءلة مباشرة بالبريد', 'tool'),
-        m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '',
-        tile('#/leave', 'cal', 'استئذان المعلمين', 'اعتماد طلبات الاستئذان مع الحصص والمناوبة وقت الخروج والحد الشهري', 'tool', 't_leave'),
-        tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل، مع تنبيه للمعلم ومساءلة تلقائية عند تأخره مرتين في الأسبوع', 'tool'),
-        tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool'),
-        tile('#/teacher', 'users', 'ملف المعلم الشامل', 'حضوره ومناوباته ومساءلاته وزياراته وكلاسيرا في صفحة واحدة', 'tool'),
-        tile('#/gm', 'file', 'قرار المدير العام في المساءلات', 'رأي المدير العام للمجمع وقراره النهائي وتوقيعه بعد قرار الإدارة', 'tool', 't_gm')]) +
-      grid('التشغيل اليومي والأداء', 'brief', [
-        tile('#/visitors', 'users', 'سجل زوار المدرسة', 'من في المدرسة الآن من أولياء الأمور وزوار الشركة ولمن جاؤوا، مع إبلاغ المقصود وتسجيل الخروج وملصق QR للبوابة', 'tool', 't_gst'),
-        tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool'),
-        tile('#/asg', 'clip', 'مهام المعلمين والخطة الأسبوعية', 'تكليف المعلمين باجتماعات ولجان وتسليمات، ومتابعة من سلّم الخطة الأسبوعية', 'tool'),
-        tile('#/clean', 'check', 'متابعة النظافة', 'جولات يومية وأسبوعية وشهرية لكل قسم وعامله، بالصور والفيديو، تُرسل للمشرف وتُحفظ شاهداً للمؤشر 4-2-1-3', 'tool'),
+      grid('مهام مدير الأقسام', 'brief', [
         tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool'),
-        tile('#/report', 'chart', 'تقارير الأداء (أسبوعي / شهري)', 'قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة', 'tool')]) +
+        tile('#/teacher', 'users', 'ملف المعلم الشامل', 'حضوره ومناوباته ومساءلاته وزياراته وكلاسيرا في صفحة واحدة', 'tool'),
+        m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '',
+        tile('#/gm', 'file', 'قرار المدير العام في المساءلات', 'رأي المدير العام للمجمع وقراره النهائي وتوقيعه بعد قرار الإدارة', 'tool', 't_gm'),
+        tile('#/asg', 'clip', 'مهام المعلمين والخطة الأسبوعية', 'تكليف المعلمين باجتماعات ولجان وتسليمات، ومتابعة من سلّم الخطة الأسبوعية', 'tool'),
+        tile('#/report', 'chart', 'تقارير الأداء (أسبوعي / شهري)', 'قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة', 'tool'),
+        tile('#/clean', 'check', 'متابعة النظافة', 'جولات يومية وأسبوعية وشهرية لكل قسم وعامله، بالصور والفيديو، تُرسل للمشرف وتُحفظ شاهداً للمؤشر 4-2-1-3', 'tool'),
+        tile('#/bells', 'cal', 'التوقيت الزمني للحصص', 'التوقيت الشتوي والصيفي والطارئ: اختيار المعمول به وتعديل أوقات الحصص', 'tool')]) +
+      grid('مهام الوكيل', 'shield', [
+        tile('#/duty', 'shield', 'الحضور والمناوبة والطابور', 'غياب وتأخر المعلمين، المناوبة والإشراف والطابور، ومساءلة مباشرة بالبريد', 'tool'),
+        tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل، مع تنبيه للمعلم ومساءلة تلقائية عند تأخره مرتين في الأسبوع', 'tool'),
+        tile('#/leave', 'cal', 'استئذان المعلمين', 'اعتماد طلبات الاستئذان مع الحصص والمناوبة وقت الخروج والحد الشهري', 'tool', 't_leave'),
+        tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool'),
+        tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool'),
+        tile('#/visitors', 'users', 'سجل زوار المدرسة', 'من في المدرسة الآن من أولياء الأمور وزوار الشركة ولمن جاؤوا، مع إبلاغ المقصود وتسجيل الخروج وملصق QR للبوابة', 'tool', 't_gst')]) +
       vGroups('adm') + waSetCard() : '';
     // البرامج
     S.prg = TMK_OFF ? vGroups('prg') : '<div id="mytmk"></div>' + grid('برنامج تمكين', 'award', [
         tile('#/tamkeen', 'award', mgr ? 'برنامج تمكين' : 'تمكين – روزنامتي', mgr ? 'روزنامة المجموعات والمعلمين المشرفين وفعاليات كل أسبوع' : 'الإذاعة وكلمة بعد الصلاة وبرنامج الاثنين وفعالية الأسبوع', 'tool'),
         mgr ? tile('#/tmkswap', 'repeat', 'تأجيل تمكين لغياب مشرف', 'تبديل الإذاعة أو الكلمة مع مجموعة اليوم التالي وإبلاغ المشرفَين', 'tool') : '']) +
       vGroups('prg');
-    var SECS = [['adm', 'brief', 'الإدارة', 'c1'], ['tch', 'clip', 'المعلم', 'c2'], ['stu', 'users', 'الطالب', 'c5'], ['prg', 'award', 'البرامج', 'c6']]
+    var SECS = [['gen', 'globe', 'الإدارة العامة', 'c3'], ['adm', 'brief', 'إدارة الأقسام', 'c1'], ['tch', 'clip', 'المعلم', 'c2'], ['stu', 'users', 'الطالب', 'c5'], ['prg', 'award', 'البرامج', 'c6']]
       .filter(function (x) { return S[x[0]] && S[x[0]].replace(/<div id="[a-z]+"><\/div>/g, '').length > 0; });
     var cur = get('home_sec', '');
-    if (!SECS.some(function (x) { return x[0] === cur; })) cur = isT ? 'tch' : (SECS[0] || ['adm'])[0];
+    if (!SECS.some(function (x) { return x[0] === cur; })) cur = isT ? 'tch' : mgr && S.adm ? 'adm' : (SECS[0] || ['adm'])[0];
     if (SECS.length > 1) html += '<div class="quick secbar" style="grid-template-columns:repeat(' + SECS.length + ',1fr)">' + SECS.map(function (x) {
       return '<a href="javascript:void 0" data-sec="' + x[0] + '"' + (x[0] === cur ? ' class="on"' : '') + '><span class="qi ' + x[3] + '">' + ic(x[1]) + '<i class="sbn" id="sbn_' + x[0] + '"></i></span>' + x[2] + '</a>';
     }).join('') + '</div>';
@@ -1019,6 +1028,77 @@
       on('[data-rf]', function () { viewRisk(true); });
       on('[data-rk]', function (x) { stuOpen(x.dataset.rk, '#/risk'); });
     }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('rkb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  // ---------- الإدارة العامة: التعاميم ----------
+  var CIR = { tab: 'mine' };
+  function isGmU() { return /\bgm\b/.test(((state.user || {}).roles || []).join(',')); }
+  function isSecU() { return /secretary/.test(((state.user || {}).roles || []).join(',')); }
+  function viewCir() {
+    h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>📢 التعاميم</h1><div id="cirb"><div class="loading">جارٍ التحميل…</div></div>');
+    api('cirList', {}).then(function (j) {
+      var b = document.getElementById('cirb'); if (!b) return; CIR.j = j;
+      var tabs = [['mine', '📥 تعاميمي (' + j.mine.filter(function (x) { return !x.signed; }).length + ' بانتظار التوقيع)']];
+      if (j.track) tabs.push(['all', '📊 كل التعاميم ونسب الاطلاع']);
+      if (j.issuer) tabs.push(['new', '✍️ إصدار تعميم']);
+      if (!tabs.some(function (t) { return t[0] === CIR.tab; })) CIR.tab = tabs[0][0];
+      var html = tabs.length > 1 ? '<div class="ptabs">' + tabs.map(function (t) { return '<button class="btn small ' + (t[0] === CIR.tab ? '' : 'ghost') + '" data-ct="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' : '';
+      var card = function (c, extra) {
+        return '<div class="card" style="border-inline-start:5px solid ' + (c.signed === '' ? '#c0392b' : '#8DB56B') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + esc(c.no) + ' – ' + esc(c.title) + '</b><small class="muted">' + esc(stuFmt(c.date)) + ' ' + esc(c.time) + ' · ' + esc(c.aud) + ' · ' + esc(c.by) + '</small></div>' +
+          '<div style="white-space:pre-wrap;margin:6px 0;font-size:14.5px;line-height:1.8">' + esc(c.body) + '</div>' + (c.link ? '<a href="' + esc(c.link) + '" target="_blank" rel="noopener">📎 المرفق</a>' : '') + (extra || '') + '</div>';
+      };
+      if (CIR.tab === 'mine') html += j.mine.length ? j.mine.map(function (c) {
+        return card(c, c.signed ? '<div style="color:#3d6b22;margin-top:6px">✓ اطّلعت ووقّعت في ' + esc(c.signed) + '</div>' :
+          '<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" data-ack="' + esc(c.no) + '"> أقرّ بأنني اطّلعت على التعميم وأتعهد بالعمل بما فيه</label><button class="btn small" style="margin-top:6px" data-sg="' + esc(c.no) + '">✍️ التوقيع بالاطلاع</button>');
+      }).join('') : '<div class="infoline">لا توجد تعاميم موجهة إليك.</div>';
+      if (CIR.tab === 'all') html += (j.all || []).length ? j.all.map(function (c) {
+        var pct = c.total ? Math.round(c.done / c.total * 100) : 0;
+        return card(c, '<div style="margin-top:6px;font-size:14px">وقّع <b>' + c.done + '</b> من ' + c.total + ' (' + pct + '%)<div style="background:#eee;border-radius:8px;height:8px;margin-top:4px;overflow:hidden"><i style="display:block;height:100%;width:' + pct + '%;background:#8DB56B"></i></div></div>' +
+          '<div class="vbtns" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button class="btn small ghost" data-cd="' + esc(c.no) + '">👥 من وقّع ومن لم يوقّع</button><button class="btn small ghost" data-cp="' + esc(c.no) + '">🖨️ طباعة بالتواقيع</button>' + (c.done < c.total ? '<button class="btn small ghost" data-cr="' + esc(c.no) + '">📧 تذكير غير الموقّعين</button>' : '') + '</div><div id="cd_' + esc(c.no) + '"></div>');
+      }).join('') : '<div class="infoline">لم يصدر أي تعميم بعد.</div>';
+      if (CIR.tab === 'new') html += '<div class="card"><label>عنوان التعميم<input id="cit" maxlength="150"></label><label>نص التعميم<textarea id="cib" rows="8"></textarea></label>' +
+        '<label>الفئة المستهدفة<select id="cia">' + j.aud.map(function (a) { return '<option>' + esc(a) + '</option>'; }).join('') + '</select></label>' +
+        '<label>رابط مرفق (اختياري – رابط Drive أو PDF)<input id="cil" placeholder="https://"></label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cim" checked> إرسال إشعار بالبريد للمستهدفين</label>' +
+        '<button class="btn" id="cis" style="margin-top:8px">📢 نشر التعميم</button><div class="muted" style="font-size:13px;margin-top:6px">يظهر التعميم فوراً في التطبيق لكل مستهدف مع تنبيه أحمر حتى يطّلع ويوقّع.</div></div>';
+      b.innerHTML = html;
+      var on = function (sel, fn) { Array.prototype.forEach.call(b.querySelectorAll(sel), function (x) { x.onclick = function () { fn(x); }; }); };
+      on('[data-ct]', function (x) { CIR.tab = x.dataset.ct; viewCir(); });
+      on('[data-sg]', function (x) {
+        var no = x.dataset.sg, ck = b.querySelector('[data-ack="' + no + '"]');
+        if (!ck || !ck.checked) return toast('ضع علامة على الإقرار بالاطلاع أولاً');
+        sigPad('التوقيع بالاطلاع على التعميم ' + no, function (img) { return api('cirSign', { no: no, sig: img, ack: 1 }).then(function () { toast('✓ تم التوقيع'); refreshHome(); viewCir(); }); });
+      });
+      on('[data-cd]', function (x) {
+        var box = document.getElementById('cd_' + x.dataset.cd); box.innerHTML = '<div class="loading">…</div>';
+        api('cirDetail', { no: x.dataset.cd }).then(function (d) {
+          box.innerHTML = '<div style="font-size:13.5px;line-height:1.9;margin-top:6px">' + d.list.map(function (r) { return (r.at ? '✅ ' : '⏳ ') + esc(r.name) + (r.at ? ' <small class="muted">' + esc(r.at) + '</small>' : ''); }).join('<br>') + '</div>';
+        }).catch(function (e) { box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+      });
+      on('[data-cr]', function (x) { if (!confirm('إرسال بريد تذكير لغير الموقّعين؟')) return; x.disabled = true; api('cirRemind', { no: x.dataset.cr }).then(function (r) { toast('✓ أُرسل التذكير إلى ' + r.n); }).catch(function (e) { x.disabled = false; toast(e.message, 5000); }); });
+      on('[data-cp]', function (x) { api('cirDetail', { no: x.dataset.cp, img: 1 }).then(cirPrint).catch(function (e) { toast(e.message, 5000); }); });
+      var sb = document.getElementById('cis'); if (sb) sb.onclick = function () {
+        var p = { title: document.getElementById('cit').value, body: document.getElementById('cib').value, aud: document.getElementById('cia').value, link: document.getElementById('cil').value, mail: document.getElementById('cim').checked ? 1 : 0 };
+        if (!p.title.trim() || !p.body.trim()) return toast('اكتب العنوان والنص');
+        if (!confirm('نشر التعميم إلى «' + p.aud + '»؟')) return;
+        sb.disabled = true; sb.textContent = '⏳ جارٍ النشر…';
+        api('cirAdd', p, 90000).then(function (r) { toast('✓ نُشر التعميم ' + r.no + ' إلى ' + r.to + (r.mailed ? ' وأُرسل البريد' : '') + (r.mailErr ? ' (تعذر البريد)' : ''), 6000); CIR.tab = 'all'; viewCir(); })
+          .catch(function (e) { sb.disabled = false; sb.textContent = '📢 نشر التعميم'; toast(e.message, 6000); });
+      };
+    }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('cirb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  function cirPrint(d) {
+    var w = window.open('', '_blank'); if (!w) return toast('اسمح بالنوافذ المنبثقة للطباعة', 6000);
+    var c = d.c, base = location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, '');
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تعميم ' + esc(c.no) + '</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet"><style>' +
+      '@page{size:A4;margin:12mm}body{font-family:Tajawal,Tahoma,sans-serif;font-size:13px;color:#1f2a33}.hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #8DB56B;padding-bottom:8px}.hd img{width:64px;height:64px;object-fit:contain}.ar{color:#1A9BD7;font-weight:800;font-size:20px}.en{color:#1A9BD7;font-size:11px}.box{background:#8DB56B;color:#fff;font-weight:bold;padding:1px 6px;border-radius:3px}.tg{color:#8DB56B;font-style:italic;font-size:11px}.of{margin-inline-start:auto;text-align:center;color:#0b4f72;font-weight:bold}' +
+      'h1{text-align:center;color:#0b4f72;font-size:20px;margin:10px 0 4px}.meta{text-align:center;color:#555;margin-bottom:8px}.body{white-space:pre-wrap;border:1px solid #ccd;border-radius:6px;padding:10px;line-height:1.9;font-size:14px}table{width:100%;border-collapse:collapse;margin-top:10px}td,th{border:1px solid #ccd;padding:4px 6px;text-align:start}th{background:#eef6e7}td img{height:38px}' +
+      '</style></head><body><div class="hd"><img src="' + base + 'icons/logo.png" alt=""><div><div class="ar">مدارس الأمجاد العالمية</div><div class="en"><span class="box">AL-AMJAD</span> AL-AMJAD INTERNATIONAL SCHOOLS</div><div class="tg">Learning for the life</div></div><div class="of">الإدارة العامة</div></div>' +
+      '<h1>تعميم رقم ' + esc(c.no) + ': ' + esc(c.title) + '</h1><div class="meta">التاريخ ' + esc(stuFmt(c.date)) + ' · الفئة: ' + esc(c.aud) + ' · أصدره: ' + esc(c.by) + '</div><div class="body">' + esc(c.body) + '</div>' +
+      '<table><tr><th>م</th><th>الاسم</th><th>الإقرار بالاطلاع</th><th>وقت الاطلاع</th><th>التوقيع</th></tr>' + d.list.map(function (r, i) {
+        return '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + (r.at ? 'أقرّ بأنني اطّلعت' : '—') + '</td><td>' + esc(r.at || 'لم يوقّع') + '</td><td>' + (r.img && /^data:image\/png/.test(r.img) ? '<img src="' + r.img + '">' : '') + '</td></tr>';
+      }).join('') + '</table></body></html>');
+    w.document.close();
+    var go = function () { try { w.focus(); w.print(); } catch (e) {} }, t = setTimeout(go, 4000);
+    try { w.document.fonts.ready.then(function () { clearTimeout(t); setTimeout(go, 600); }); } catch (e) {}
   }
   var HON = { per: 'w', c: '' };
   function viewHonor() {
@@ -5136,6 +5216,7 @@
     if (m[1] === 'pts') return viewPtsGive();
     if (m[1] === 'honor') return viewHonor();
     if (m[1] === 'stu') return viewStu();
+    if (m[1] === 'cir') return viewCir();
     if (m[1] === 'risk') return (isMgr() || canSlv()) ? viewRisk() : viewHome();
     if (m[1] === 'kiosksetup') return /admin|director/.test(((state.user || {}).roles || []).join(',')) ? viewKioskSetup() : viewHome();
     if (m[1] === 'kiosk') return viewHome();
