@@ -515,7 +515,7 @@
     var mgr = m.subs || /admin|director|supervisor/.test((u.roles || []).join(','));
     var hr = Math.floor(riyadhMins() / 60), dg = '', dh = '';
     var DD = dualDate(); dg = DD.g; dh = DD.h;
-    var isT = /teacher/.test((u.roles || []).join(','));
+    var isT = /teacher/.test((u.roles || []).join(',')), isStf = !isT && /staff/.test((u.roles || []).join(','));
     var html = '<div class="hero"><div class="row"><span class="avatar">' + esc(String(u.name || u.email || '?').trim().charAt(0)) + '</span><div style="min-width:0">' +
       '<div class="hi">' + (hr < 12 ? 'صباح الخير' : 'مساء الخير') + ' 👋</div><div class="nm">' + esc(u.name || u.email) + '</div></div>' +
       '<button id="out" class="out" title="خروج">' + ic('logout') + ' خروج</button></div>' +
@@ -541,7 +541,7 @@
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
     var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب', 'طلاب فصولك: الغياب والتأخر والخروج والسلوك والنقاط', 'tool'),
         (!mgr && (u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'مفوَّض: في وقته أو متأخر أو لم يدخل', 'tool') : '',
@@ -557,6 +557,7 @@
         tile('#/risk', 'alert', 'الطلاب المعرّضون للخطر', 'تنبيه تلقائي بمن تكرر غيابه أو تأخره أو خروجه من الفصل أو مشكلاته السلوكية، مع فتح ملف كل طالب', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب الموحد', 'غيابه وتأخره وخروجه واستئذانه وسلوكه ونقاطه في صفحة واحدة، مع طباعة الملف', 'tool'),
         tile('#/perabs', 'calx', 'غياب الحصص حسب المادة', 'الغياب عن حصص دون اليوم الكامل: لكل طالب وفصل ومادة، برسم بياني', 'tool'),
+        tile('#/behday', 'clip', 'سجل الحالات السلوكية ليوم', 'كل الحالات المرصودة في يوم معيّن، المفتوحة والمغلقة', 'tool'),
         tile('#/passdur', 'chart', 'مدة الخروج من الفصل', 'كم دقيقة قضاها الطلاب خارج الفصل في دورة المياه والمقصف والإدارة، برسم بياني', 'tool'),
         tile('#/missing', 'alert', 'غير موجودين في الفصل', 'طلاب حاضرون في المدرسة ولم يُوجدوا في حصصهم، يبلّغ عنهم المعلم بضغطة من رصد الغياب', 'tool', 't_mis'),
         tile('#/kiosksetup', 'monitor', 'الشاشات الذكية في الفصول', 'تهيئة شاشة كل فصل ورموز دخول المعلمين: غياب، خروج طلاب، نجوم، مرآة الفصل', 'tool'),
@@ -568,7 +569,7 @@
         tile('#/fam', 'users', 'حسابات أولياء الأمور (التطبيق)', 'إنشاء حساب لكل ولي أمر وإرسال رابطه الخاص ورمز التفعيل بالواتساب', 'tool'),
         tile('#/parin', 'file', 'رسائل وطلبات أولياء الأمور', 'طلبات الاستئذان والمقترحات والشكاوى من تطبيق ولي الأمر', 'tool', 't_parin'),
         tile('#/parents', 'users', 'روابط أولياء الأمور وتذكير كلاسيرا', 'رابط متابعة خاص لكل طالب، ورسالة تذكير شهرية بالدخول على كلاسيرا', 'tool')]) : '') +
-      (!mgr && canSlv() ? grid('سجلات الطلاب', 'users', [tile('#/risk', 'alert', 'الطلاب المعرّضون للخطر', 'من تكرر غيابه أو تأخره أو خروجه أو مشكلاته السلوكية خلال آخر 30 يوماً', 'tool'), tile('#/stu', 'users', 'ملف الطالب الموحد', 'كل ما يخص الطالب في صفحة واحدة، مع طباعة الملف', 'tool'), tile('#/perabs', 'calx', 'غياب الحصص حسب المادة', 'الغياب عن حصص دون اليوم الكامل، برسم بياني', 'tool'), tile('#/passdur', 'chart', 'مدة الخروج من الفصل', 'دقائق الطلاب خارج الفصل حسب الوجهة، برسم بياني', 'tool'), tile('#/stdleave', 'cal', 'سجل استئذان الطلاب', 'خروج الطالب أثناء الدوام مع المستلم وتوقيعه، وطباعة السجل للهيئة', 'tool'), tile('#/parin', 'file', 'رسائل وطلبات أولياء الأمور', 'طلبات الاستئذان والمقترحات والشكاوى من تطبيق ولي الأمر', 'tool', 't_parin')]) : '') +
+      (!mgr && canSlv() ? grid('سجلات الطلاب', 'users', [tile('#/risk', 'alert', 'الطلاب المعرّضون للخطر', 'من تكرر غيابه أو تأخره أو خروجه أو مشكلاته السلوكية خلال آخر 30 يوماً', 'tool'), tile('#/stu', 'users', 'ملف الطالب الموحد', 'كل ما يخص الطالب في صفحة واحدة، مع طباعة الملف', 'tool'), tile('#/perabs', 'calx', 'غياب الحصص حسب المادة', 'الغياب عن حصص دون اليوم الكامل، برسم بياني', 'tool'), tile('#/behday', 'clip', 'سجل الحالات السلوكية ليوم', 'كل حالات اليوم، المفتوحة والمغلقة', 'tool'), tile('#/passdur', 'chart', 'مدة الخروج من الفصل', 'دقائق الطلاب خارج الفصل حسب الوجهة، برسم بياني', 'tool'), tile('#/stdleave', 'cal', 'سجل استئذان الطلاب', 'خروج الطالب أثناء الدوام مع المستلم وتوقيعه، وطباعة السجل للهيئة', 'tool'), tile('#/parin', 'file', 'رسائل وطلبات أولياء الأمور', 'طلبات الاستئذان والمقترحات والشكاوى من تطبيق ولي الأمر', 'tool', 't_parin')]) : '') +
       vGroups('stu') + (mgr ? '' : '<div id="kpis"></div>');
     // الإدارة
     var isGmH = /\bgm\b/.test((u.roles || []).join(',')), isSecH = /secretary/.test((u.roles || []).join(','));
@@ -604,7 +605,7 @@
         tile('#/tamkeen', 'award', mgr ? 'برنامج تمكين' : 'تمكين – روزنامتي', mgr ? 'روزنامة المجموعات والمعلمين المشرفين وفعاليات كل أسبوع' : 'الإذاعة وكلمة بعد الصلاة وبرنامج الاثنين وفعالية الأسبوع', 'tool'),
         mgr ? tile('#/tmkswap', 'repeat', 'تأجيل تمكين لغياب مشرف', 'تبديل الإذاعة أو الكلمة مع مجموعة اليوم التالي وإبلاغ المشرفَين', 'tool') : '']) +
       vGroups('prg');
-    var SECS = [['gen', 'globe', 'الإدارة العامة', 'c3'], ['adm', 'brief', 'إدارة الأقسام', 'c1'], ['tch', 'clip', 'المعلم', 'c2'], ['stu', 'users', 'الطالب', 'c5'], ['prg', 'award', 'البرامج', 'c6']]
+    var SECS = [['gen', 'globe', 'الإدارة العامة', 'c3'], ['adm', 'brief', 'إدارة الأقسام', 'c1'], ['tch', 'clip', isStf ? 'الإداري' : 'المعلم', 'c2'], ['stu', 'users', 'الطالب', 'c5'], ['prg', 'award', 'البرامج', 'c6']]
       .filter(function (x) { return S[x[0]] && S[x[0]].replace(/<div id="[a-z]+"><\/div>/g, '').length > 0; });
     var cur = get('home_sec', '');
     if (!SECS.some(function (x) { return x[0] === cur; })) cur = isT ? 'tch' : mgr && S.adm ? 'adm' : (SECS[0] || ['adm'])[0];
@@ -1223,6 +1224,24 @@
         bt.disabled = true; api('dlgSave', { late: g('late'), ent: g('ent') }).then(function () { toast('✓ حُفظ التفويض'); bt.disabled = false; }).catch(function (e) { bt.disabled = false; toast(e.message, 5000); });
       };
     }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('dgb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  // ---------- سجل الحالات السلوكية ليوم (المفتوحة والمغلقة) ----------
+  function viewBehDay() {
+    var d = get('behday', '') || todayISO();
+    h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>📚 سجل الحالات السلوكية ليوم</h1><div class="card"><label>التاريخ <input type="date" id="bdd" value="' + esc(d) + '"></label></div><div id="bdb"><div class="loading">جارٍ التحميل…</div></div>');
+    document.getElementById('bdd').onchange = function () { set('behday', this.value); viewBehDay(); };
+    api('behDay', { d: d }, 60000).then(function (j) {
+      var b = document.getElementById('bdb'); if (!b) return;
+      var cnt = {}; j.list.forEach(function (x) { cnt[x.type] = (cnt[x.type] || 0) + 1; });
+      var col = function (t) { return t === 'مشكلة سلوكية' ? '#c0392b' : t === 'سلوك متميز' ? '#3d6b22' : '#1A9BD7'; };
+      b.innerHTML = '<div class="card"><b>' + j.list.length + ' حالة</b> ' + Object.keys(cnt).map(function (t) { return '<span class="chip">' + esc(t) + ' ' + cnt[t] + '</span>'; }).join(' ') + '</div>' +
+        (j.list.length ? j.list.map(function (x) {
+          return '<div class="card" style="border-inline-start:5px solid ' + col(x.type) + ';padding:9px 12px"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + esc(x.key) + '</b><small class="muted">رقم ' + esc(x.no) + ' · ' + esc(x.at) + (x.p ? ' · الحصة ' + esc(x.p) : '') + '</small></div>' +
+            '<div style="font-size:14px;margin-top:3px"><b style="color:' + col(x.type) + '">' + esc(x.type) + '</b>' + (x.item && x.item !== x.type ? ' – ' + esc(x.item) : '') + (x.deg ? ' <small class="muted">(الدرجة ' + esc(x.deg) + ')</small>' : '') + ' · أ. ' + esc(x.t) + '</div>' +
+            (x.desc ? '<div style="font-size:13.5px">' + esc(x.desc) + '</div>' : '') + (x.did ? '<div class="muted" style="font-size:13px">إجراء المعلم: ' + esc(x.did) + '</div>' : '') +
+            '<div style="font-size:13px;margin-top:3px"><span class="chip ' + (/مغلق|تم/.test(x.st) ? 'ok' : 'warn') + '">' + esc(x.st || 'مفتوحة') + '</span></div></div>';
+        }).join('') : '<div class="infoline">لا توجد حالات مسجّلة في هذا اليوم.</div>');
+    }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('bdb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
   }
   var HON = { per: 'w', c: '' };
   function viewHonor() {
@@ -4610,6 +4629,7 @@
       });
       var nr = document.getElementById('nores');
       if (nr) { nr.textContent = d && !s ? 'لا توجد سجلات في هذا اليوم' : 'لا توجد نتائج لهذا البحث في هذه اللوحة'; nr.classList.toggle('hidden', (!s && !d) || shown > 0 || !all.length); }
+      if (key === 'beh_cases') { var bl = document.getElementById('behdl'); if (!bl && nr) { bl = document.createElement('div'); bl.id = 'behdl'; bl.style.margin = '8px 0'; nr.parentNode.insertBefore(bl, nr.nextSibling); } if (bl) { bl.innerHTML = '<div class="muted" style="font-size:13px">هذه اللوحة تعرض الحالات المفتوحة فقط؛ الحالة تختفي منها عند إغلاقها.</div><a class="btn small" href="#/behday" id="behdla">📚 كل حالات ' + (d ? 'يوم ' + esc(d) : 'اليوم') + ' (المفتوحة والمغلقة)</a>'; document.getElementById('behdla').onclick = function () { set('behday', d || todayISO()); }; } }
     }
     function filterBar(v) {
       var counts = {}, any = false;
@@ -5356,6 +5376,7 @@
     if (m[1] === 'kiosk') return viewHome();
     if (m[1] === 'ent') return (isMgr() || ((state.user || {}).del || {}).ent) ? viewEnt() : viewHome();
     if (m[1] === 'deleg') return isMgr() ? viewDeleg() : viewHome();
+    if (m[1] === 'behday') return (isMgr() || canSlv()) ? viewBehDay() : viewHome();
     if (m[1] === 'gm') return isMgr() ? viewGm() : viewHome();
     if (m[1] === 'viol') return viewViol();
     if (m[1] === 'violq') return viewViolQ();
