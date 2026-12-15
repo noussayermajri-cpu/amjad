@@ -313,9 +313,29 @@
       }).catch(function (e) { if (e.auth) return logout(true); $st.textContent = e.message; });
     }
     function renderSaved() {
+      var act = {}; S.saved.forEach(function (r) { if (!/^ملغاة/.test(r.sub)) (act[r.t] = act[r.t] || []).push(r.p); });
+      var ts = Object.keys(act);
       $res.innerHTML = '<div class="card"><h3>✅ التوزيع المعتمد ليوم ' + esc(S.date) + '</h3>' + table(S.saved, false) +
-        '<div class="vtools noprint"><button class="btn small ghost" id="sprint">🖨️ طباعة</button></div></div>';
+        '<div class="vtools noprint"><button class="btn small ghost" id="sprint">🖨️ طباعة</button></div>' +
+        (ts.length ? '<div class="noprint" style="background:#f6faf2;border-radius:10px;padding:10px;margin-top:10px"><b>↩️ عاد المعلم الغائب؟</b> <span class="muted" style="font-size:13px">تُلغى حصص انتظاره من الحصة المختارة إلى آخر اليوم</span>' +
+          '<div class="vtools" style="margin-top:6px;gap:6px;flex-wrap:wrap"><select id="sct">' + ts.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select> <label>من الحصة <select id="scp"></select></label> <button class="btn small" id="scx">🚫 إلغاء انتظاراته</button></div></div>' : '') + '</div>';
       document.getElementById('sprint').onclick = function () { window.print(); };
+      var sct = document.getElementById('sct'); if (!sct) return;
+      var fillP = function () { var ps = (act[sct.value] || []).slice().sort(function (a, b) { return a - b; }).filter(function (p, k, A) { return A.indexOf(p) === k; }); document.getElementById('scp').innerHTML = ps.map(function (p) { return '<option value="' + p + '">' + p + '</option>'; }).join(''); };
+      sct.onchange = fillP; fillP();
+      document.getElementById('scx').onclick = function () {
+        var t = sct.value, from = document.getElementById('scp').value, b = this;
+        if (!confirm('عاد أ. ' + t + '؟ تُلغى حصص انتظاره من الحصة ' + from + ' إلى آخر اليوم.')) return;
+        b.disabled = true; b.textContent = '⏳ جارٍ الإلغاء…';
+        api('subCancel', { date: S.date, t: t, from: from }).then(function (j) {
+          S.saved = j.saved; renderSaved(); toast('✓ أُلغيت ' + j.list.length + ' حصة انتظار لعودة أ. ' + t, 5000);
+          if (j.emails && j.emails.length) {
+            var body = 'السلام عليكم،\nنفيدكم بإلغاء حصص الانتظار التالية ليوم ' + S.date + ' بسبب عودة أ. ' + t + ':\n' + j.list.filter(function (r) { return r.sub && r.sub !== 'لم يُسند'; }).map(function (r) { return '• أ. ' + r.sub + ' — الحصة ' + r.p + ' — فصل ' + r.c + ' (' + r.s + ')'; }).join('\n') + '\n\nوكالة شؤون المعلمين';
+            var url = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(j.emails.join(',')) + '&su=' + encodeURIComponent('إلغاء حصص الانتظار ' + S.date) + '&body=' + encodeURIComponent(body);
+            document.querySelector('#sres .vtools').insertAdjacentHTML('beforeend', ' <a class="btn small ghost" target="_blank" rel="noopener" href="' + url + '">✉️ إبلاغ المنتظرين بالإلغاء</a>');
+          }
+        }).catch(function (e) { if (e.auth) return logout(true); toast(e.message, 5000); b.disabled = false; b.textContent = '🚫 إلغاء انتظاراته'; });
+      };
     }
     function table(rows, edit) {
       return '<div class="tscroll"><table class="vt"><thead><tr><th>الحصة</th><th>الفصل</th><th>المادة</th><th>المعلم الغائب</th><th>المعلم المنتظر</th></tr></thead><tbody>' +
@@ -325,8 +345,8 @@
             cell = '<select data-i="' + i + '"><option value="">— لم يُسند —</option>' + r.free.map(function (f) {
               return '<option value="' + esc(f.t) + '"' + (f.t === r.sub ? ' selected' : '') + '>' + esc(f.t) + ' (' + f.load + ')' + (f.prot ? ' · مستثنى' : '') + '</option>';
             }).join('') + '</select> <span class="xb" data-x="' + i + '"></span>';
-          } else cell = esc(r.sub) + (r.extreme ? ' <b style="color:#e00000;font-size:1.3em;font-weight:900;white-space:nowrap">⚠ حالة قصوى</b>' : '');
-          if (!edit && r.sub && r.sub !== 'لم يُسند' && r.rec !== undefined) cell += '<div style="font-size:13px;font-weight:700;color:' + (r.rec ? '#2e8b57' : '#c0392b') + '">' + (r.rec ? '✓ رصد الغياب ' + esc(r.rec) : '✗ لم يرصد الغياب بعد') + '</div>';
+          } else cell = (/^ملغاة/.test(r.sub) ? '<span class="muted">🚫 ' + esc(r.sub) + '</span>' : esc(r.sub)) + (r.extreme && !/^ملغاة/.test(r.sub) ? ' <b style="color:#e00000;font-size:1.3em;font-weight:900;white-space:nowrap">⚠ حالة قصوى</b>' : '');
+          if (!edit && r.sub && r.sub !== 'لم يُسند' && !/^ملغاة/.test(r.sub) && r.rec !== undefined) cell += '<div style="font-size:13px;font-weight:700;color:' + (r.rec ? '#2e8b57' : '#c0392b') + '">' + (r.rec ? '✓ رصد الغياب ' + esc(r.rec) : '✗ لم يرصد الغياب بعد') + '</div>';
           return '<tr><td>' + r.p + '</td><td>' + esc(r.c) + '</td><td>' + esc(r.s) + '</td><td>' + esc(r.t) + '</td><td>' + cell + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
@@ -4380,31 +4400,39 @@
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
     var f = get('violFilter', 'all'), SEC = null;
     h(back + '<h1>📄 نماذج المساءلات</h1><div class="loading">جارٍ التحميل…</div>');
+    function kindOf(r) { return /ملغاة/.test(colVal(SEC, r, /القرار ▼|③ القرار|^القرار$/)) ? 'cancel' : stKind(colVal(SEC, r, /^الحالة$/)); }
     function stKind(st) { return /مغلق|✅/.test(st) ? 'done' : /بانتظار قرار/.test(st) ? 'dec' : 'wait'; }
     function draw() {
       var rows = SEC.rows.filter(function (r) { return colVal(SEC, r, /^رقم$/).trim() && colVal(SEC, r, /^المعلم$/).trim(); }).slice().reverse();
-      var cnt = { all: rows.length, dec: 0, wait: 0, done: 0 };
-      rows.forEach(function (r) { cnt[stKind(colVal(SEC, r, /^الحالة$/))]++; });
-      var tabs = [['all', 'الكل'], ['dec', 'ردّ المعلم – بانتظار القرار'], ['wait', 'بانتظار رد المعلم'], ['done', 'مغلقة']];
+      var cnt = { cancel: 0, all: rows.length, dec: 0, wait: 0, done: 0 };
+      rows.forEach(function (r) { cnt[kindOf(r)]++; });
+      var tabs = [['all', 'الكل'], ['cancel', 'ملغاة'], ['dec', 'ردّ المعلم – بانتظار القرار'], ['wait', 'بانتظار رد المعلم'], ['done', 'مغلقة']];
       var q = (document.getElementById('vq') || {}).value || '';
       var html = back + '<h1>📄 نماذج المساءلات</h1>' +
         '<a class="btn small" href="#/violq" style="margin-bottom:8px">✏️ تعديل مساءلة قبل إرسالها</a>' +
         '<p class="help" style="margin:0 0 8px">افتح نموذج أي مساءلة لطباعته أو إرساله PDF. يظهر فيه رد المعلم وقرار الإدارة تلقائياً. لاتخاذ القرار افتح لوحة «رصد المخالفات».</p>' +
         '<div class="ptabs">' + tabs.map(function (t) { return '<button class="btn small ' + (t[0] === f ? '' : 'ghost') + '" data-f="' + t[0] + '">' + t[1] + ' (' + cnt[t[0]] + ')</button>'; }).join('') + '</div>' +
         '<div class="toolbar"><input type="search" id="vq" placeholder="🔎 ابحث باسم المعلم أو رقم المساءلة…" value="' + esc(q) + '"></div><div id="vlst">';
-      var shown = rows.filter(function (r) { return f === 'all' || stKind(colVal(SEC, r, /^الحالة$/)) === f; });
+      var shown = rows.filter(function (r) { return f === 'all' || kindOf(r) === f; });
       if (!shown.length) html += '<div class="infoline">لا توجد مساءلات هنا ✓</div>';
       shown.forEach(function (r) {
-        var i = SEC.rows.indexOf(r), st = colVal(SEC, r, /^الحالة$/), k = stKind(st), dec = clean(colVal(SEC, r, /القرار ▼|③ القرار|^القرار$/));
-        html += '<div class="card vrow2" data-s="' + esc(colVal(SEC, r, /^رقم$/) + ' ' + colVal(SEC, r, /^المعلم$/)) + '" style="border-inline-start:5px solid ' + (k === 'done' ? 'var(--green)' : k === 'dec' ? '#e67e22' : '#d4a017') + '">' +
-          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>رقم ' + esc(colVal(SEC, r, /^رقم$/)) + ' · أ. ' + esc(colVal(SEC, r, /^المعلم$/)) + '</b><span class="chip ' + (k === 'done' ? 'ok' : 'warn') + '">' + esc(st) + '</span></div>' +
+        var i = SEC.rows.indexOf(r), st = colVal(SEC, r, /^الحالة$/), k = kindOf(r), dec = clean(colVal(SEC, r, /القرار ▼|③ القرار|^القرار$/));
+        html += '<div class="card vrow2" data-s="' + esc(colVal(SEC, r, /^رقم$/) + ' ' + colVal(SEC, r, /^المعلم$/)) + '" style="border-inline-start:5px solid ' + (k === 'cancel' ? '#9aa5ad' : k === 'done' ? 'var(--green)' : k === 'dec' ? '#e67e22' : '#d4a017') + '">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>رقم ' + esc(colVal(SEC, r, /^رقم$/)) + ' · أ. ' + esc(colVal(SEC, r, /^المعلم$/)) + '</b>' + (k === 'cancel' ? '<span class="chip">🚫 ملغاة</span>' : '<span class="chip ' + (k === 'done' ? 'ok' : 'warn') + '">' + esc(st) + '</span>') + '</div>' +
           '<div class="muted" style="margin:4px 0">' + esc(colVal(SEC, r, /تاريخ المخالفة/)) + ' – ' + esc(colVal(SEC, r, /^المخالفة$/)) + '</div>' +
           (dec ? '<div style="margin:2px 0 4px"><b>القرار:</b> ' + esc(dec) + '</div>' : '') +
-          '<button class="btn small" data-o="' + i + '">📄 فتح النموذج (طباعة / PDF)</button></div>';
+          '<button class="btn small" data-o="' + i + '">📄 فتح النموذج (طباعة / PDF)</button>' + (k !== 'cancel' ? ' <button class="btn small ghost" data-cx="' + esc(colVal(SEC, r, /^رقم$/)) + '">🚫 إلغاء المساءلة</button>' : '') + '</div>';
       });
       h(html + '</div>');
       Array.prototype.forEach.call($app.querySelectorAll('[data-f]'), function (b) { b.onclick = function () { f = b.getAttribute('data-f'); set('violFilter', f); draw(); }; });
       Array.prototype.forEach.call($app.querySelectorAll('[data-o]'), function (b) { b.onclick = function () { openViolDoc(SEC, SEC.rows[+b.getAttribute('data-o')]); }; });
+      Array.prototype.forEach.call($app.querySelectorAll('[data-cx]'), function (b) { b.onclick = function () {
+        var no = b.getAttribute('data-cx'), why = prompt('سبب إلغاء المساءلة رقم ' + no + ':'); if (why === null) return; if (!why.trim()) return toast('اكتب سبب الإلغاء');
+        var notify = confirm('هل تريد إشعار المعلم بالبريد بإلغاء المساءلة؟\n(موافق = نعم، إلغاء = بدون إشعار)');
+        b.disabled = true; b.textContent = '⏳ جارٍ الإلغاء…';
+        api('violCancel', { no: no, why: why.trim(), notify: notify ? 1 : 0 }, 60000).then(function (j) { toast('✓ أُلغيت المساءلة رقم ' + no + (j.queued ? ' ولن تُرسل للمعلم' : j.mailed ? ' وأُشعر المعلم' : ''), 6000); viewViol(); })
+          .catch(function (e) { b.disabled = false; b.textContent = '🚫 إلغاء المساءلة'; toast(e.message, 6000); });
+      }; });
       var vq = document.getElementById('vq');
       var ap = function () { var t = vq.value.trim(); Array.prototype.forEach.call($app.querySelectorAll('.vrow2'), function (c) { c.style.display = !t || c.getAttribute('data-s').indexOf(t) >= 0 ? '' : 'none'; }); };
       vq.oninput = ap; ap();
