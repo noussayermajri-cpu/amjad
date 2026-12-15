@@ -544,6 +544,8 @@
     S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : '') : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب', 'طلاب فصولك: الغياب والتأخر والخروج والسلوك والنقاط', 'tool'),
+        (!mgr && (u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'مفوَّض: في وقته أو متأخر أو لم يدخل', 'tool') : '',
+        (!mgr && (u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '',
         mgr ? '' : tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'),
         hasForm('absence') ? fTile(m.forms.filter(function (f) { return f.key === 'absence'; })[0]) : '']) +
       grid('طلباتي', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form')]) +
@@ -592,8 +594,10 @@
         tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل، مع تنبيه للمعلم ومساءلة تلقائية عند تأخره مرتين في الأسبوع', 'tool'),
         tile('#/leave', 'cal', 'استئذان المعلمين', 'اعتماد طلبات الاستئذان مع الحصص والمناوبة وقت الخروج والحد الشهري', 'tool', 't_leave'),
         tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool'),
+        tile('#/deleg', 'users', 'تفويض الرصد', 'تفويض معلم أو إداري لرصد التأخر الصباحي ودخول المعلمين الحصص', 'tool'),
         tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool'),
         tile('#/visitors', 'users', 'سجل زوار المدرسة', 'من في المدرسة الآن من أولياء الأمور وزوار الشركة ولمن جاؤوا، مع إبلاغ المقصود وتسجيل الخروج وملصق QR للبوابة', 'tool', 't_gst')]) +
+      (isT ? '' : grid('طلباتي (الإداريون)', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام، ويعتمده إداري آخر', 'form')])) +
       vGroups('adm') + waSetCard() : '';
     // البرامج
     S.prg = TMK_OFF ? vGroups('prg') : '<div id="mytmk"></div>' + grid('برنامج تمكين', 'award', [
@@ -1203,6 +1207,23 @@
       anBind(b, viewPassDur);
     }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('pdb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
   }
+  // ---------- تفويض الرصد (التأخر الصباحي + دخول المعلمين الحصص) ----------
+  function viewDeleg() {
+    var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+    h(back + '<h1>🤝 تفويض الرصد</h1><div id="dgb"><div class="loading">جارٍ التحميل…</div></div>');
+    api('dlgList', {}).then(function (j) {
+      var b = document.getElementById('dgb'); if (!b) return;
+      var has = function (k, n) { return (j.d[k] || []).indexOf(n) >= 0; };
+      b.innerHTML = '<div class="card muted" style="font-size:13px">المفوَّض يظهر له في التطبيق ما فُوّض به. <b>التأخر الصباحي</b> متاح دائماً للوكيل والمدير والمشرف والموجه الطلابي والمناوب رقم 1 في يومه. <b>دخول المعلمين الحصص</b> متاح للإدارة.' + (j.d.at ? '<br>آخر تعديل: ' + esc(j.d.by || '') + ' ' + esc(j.d.at) : '') + '</div>' +
+        '<div class="card"><div class="tscroll"><table class="vt"><thead><tr><th>الاسم</th><th>🕗 التأخر الصباحي</th><th>🚪 دخول المعلمين الحصص</th></tr></thead><tbody>' +
+        j.staff.map(function (n) { return '<tr><td>' + esc(n) + '</td><td style="text-align:center"><input type="checkbox" data-dl="late" value="' + esc(n) + '"' + (has('late', n) ? ' checked' : '') + '></td><td style="text-align:center"><input type="checkbox" data-dl="ent" value="' + esc(n) + '"' + (has('ent', n) ? ' checked' : '') + '></td></tr>'; }).join('') +
+        '</tbody></table></div><button class="btn" id="dgs" style="margin-top:8px">💾 حفظ التفويض</button></div>';
+      document.getElementById('dgs').onclick = function () {
+        var g = function (k) { return Array.prototype.map.call(b.querySelectorAll('[data-dl="' + k + '"]:checked'), function (x) { return x.value; }); }, bt = this;
+        bt.disabled = true; api('dlgSave', { late: g('late'), ent: g('ent') }).then(function () { toast('✓ حُفظ التفويض'); bt.disabled = false; }).catch(function (e) { bt.disabled = false; toast(e.message, 5000); });
+      };
+    }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('dgb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
   var HON = { per: 'w', c: '' };
   function viewHonor() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
@@ -1493,7 +1514,7 @@
     var box = document.getElementById('mylate'); if (!box || !state.token) return;
     api('lateGet', { lite: 1 }, 45000).then(function (j) {
       if (!j.can || j.holiday || j.mgr) { box.innerHTML = ''; return; }
-      box.innerHTML = '<a class="card" href="#/late" style="display:block;border-inline-start:5px solid #e67e22;text-decoration:none;color:inherit"><b>🕗 أنت المناوب رقم 1 اليوم</b><div class="muted" style="font-size:13px">اضغط هنا لرصد الطلاب المتأخرين عن الطابور الصباحي وعن الحصة الأولى</div></a>';
+      box.innerHTML = '<a class="card" href="#/late" style="display:block;border-inline-start:5px solid #e67e22;text-decoration:none;color:inherit"><b>🕗 ' + (j.deleg ? 'أنت مفوَّض برصد التأخر الصباحي' : 'أنت المناوب رقم 1 اليوم') + '</b><div class="muted" style="font-size:13px">اضغط هنا لرصد الطلاب المتأخرين عن الطابور الصباحي وعن الحصة الأولى</div></a>';
     }).catch(function () {});
   }
   var LATE = { type: 'a', c: '', sel: {} };
@@ -4229,7 +4250,7 @@
 
   function viewRecMiss() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
-    var R = { date: get('rm_date_d', '') === todayISO() ? get('rm_date', todayISO()) : todayISO(), upTo: get('rm_upto', ''), tab: get('rm_tab', 't'), data: null };
+    var R = { date: get('rm_date_d', '') === todayISO() ? get('rm_date', todayISO()) : todayISO(), upTo: get('rm_upto_d', '') === todayISO() ? get('rm_upto', '') : '', tab: get('rm_tab', 't'), data: null };
     var shell = function (body) {
       var po = '<option value="">كل الحصص</option>'; for (var i = 1; i <= 7; i++) po += '<option value="' + i + '"' + (String(R.upTo) === String(i) ? ' selected' : '') + '>حتى الحصة ' + i + '</option>';
       h(back + '<h1>📋 حصر عدم رصد الغياب</h1>' +
@@ -4238,7 +4259,7 @@
         '<div class="muted" style="font-size:13px">يقارن جدول الحصص بإرسالات نموذج الغياب. حصص الانتظار تُحسب على المعلم المنتظر. لليوم الجاري اختر «حتى الحصة» الحالية حتى لا تظهر الحصص التي لم تبدأ.</div></div>' +
         '<div id="rmb">' + body + '</div>');
       document.getElementById('rmd').onchange = function () { R.date = this.value || todayISO(); set('rm_date', R.date); set('rm_date_d', todayISO()); load(); };
-      document.getElementById('rmp').onchange = function () { R.upTo = this.value; set('rm_upto', R.upTo); load(); };
+      document.getElementById('rmp').onchange = function () { R.upTo = this.value; set('rm_upto', R.upTo); set('rm_upto_d', todayISO()); load(); };
       document.getElementById('rmr').onclick = load;
     };
     var lineOf = function (x) { return 'الحصة ' + x.p + ' – ' + x.c + ' (' + x.s + ')' + (x.sub ? ' – انتظار بدل أ. ' + x.sub : ''); };
@@ -5333,7 +5354,8 @@
     if (m[1] === 'risk') return (isMgr() || canSlv()) ? viewRisk() : viewHome();
     if (m[1] === 'kiosksetup') return /admin|director/.test(((state.user || {}).roles || []).join(',')) ? viewKioskSetup() : viewHome();
     if (m[1] === 'kiosk') return viewHome();
-    if (m[1] === 'ent') return isMgr() ? viewEnt() : viewHome();
+    if (m[1] === 'ent') return (isMgr() || ((state.user || {}).del || {}).ent) ? viewEnt() : viewHome();
+    if (m[1] === 'deleg') return isMgr() ? viewDeleg() : viewHome();
     if (m[1] === 'gm') return isMgr() ? viewGm() : viewHome();
     if (m[1] === 'viol') return viewViol();
     if (m[1] === 'violq') return viewViolQ();
