@@ -547,7 +547,7 @@
         tile('#/evt', 'cal', 'فعالية / رحلة', 'فصلك في رحلة أو احتفال؟ سجّلها فلا تُحسب حصتك «لم تُرصد»', 'form'),
         tile('#/myvis', 'clip', 'تقارير زياراتي', 'تقارير الزيارات الصفية: الاطلاع والتوقيع الحي', 'tool'),
         tile('#/mtg', 'file', 'محاضر الاجتماعات', 'اطلب اجتماعاً واكتب محضره بقالب جاهز وتوقيعك، وتابع قراراته', 'tool'),
-        (!mgr && (u.del || {}).dsm) ? tile('#/dsm', 'users', 'انصراف الطلاب', 'أنت مناوب اليوم: سجّل استلام الطلاب ومن تأخر استلامه', 'tool') : '',
+        (!mgr && (u.del || {}).dsm) ? tile('#/dsm', 'users', 'انصراف الطلاب', 'للمعلمين المناوبين: سجّل انصراف الطلاب بلمسة (الغائب والمستأذن لا يظهران)', 'tool') : '',
         (!mgr && (u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'مفوَّض: في وقته أو متأخر أو لم يدخل', 'tool') : '',
         (!mgr && (u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '',
         mgr ? '' : tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'),
@@ -1256,38 +1256,36 @@
   var DSM = { c: '' };
   function viewDsm() {
     h(BK + '<h1>🚪 انصراف الطلاب نهاية اليوم</h1><div id="dsb"><div class="loading">جارٍ التحميل…</div></div>');
+    var ICON = { 'استُلم': '✓ استُلم', 'انصرف بالحافلة': '🚌 حافلة', 'انصرف وحده': '🚶 وحده', 'تأخر استلامه': '⏳ تأخر' };
     var draw = function (j) {
       var b = document.getElementById('dsb'); if (!b) return;
-      var tot = 0, gone = 0, abs = 0, late = 0;
-      j.classes.forEach(function (c) { c.kids.forEach(function (k) { tot++; if (k.abs) abs++; else if (k.d) { if (k.d.st === 'تأخر استلامه') late++; else gone++; } }); });
-      var left = tot - abs - gone - late;
+      var tot = 0, gone = 0, abs = 0, lv = 0, late = 0;
+      var out = function (k) { return k.abs || k.lv; };
+      j.classes.forEach(function (c) { c.kids.forEach(function (k) { tot++; if (k.abs) abs++; else if (k.lv) lv++; else if (k.d) { if (k.d.st === 'تأخر استلامه') late++; else gone++; } }); });
+      var left = tot - abs - lv - gone - late;
       if (!DSM.c || !j.classes.some(function (c) { return c.c === DSM.c; })) DSM.c = (j.classes[0] || {}).c || '';
       var C = j.classes.filter(function (c) { return c.c === DSM.c; })[0] || { kids: [] };
-      var html = '<div class="card" style="text-align:center"><b>' + esc(j.txt) + '</b><div style="display:flex;justify-content:space-around;flex-wrap:wrap;margin-top:6px;font-size:15px"><span>✓ انصرف: <b>' + gone + '</b></span><span style="color:#c0392b">⏳ تأخر استلامه: <b>' + late + '</b></span><span>🏫 لم يُسجَّل بعد: <b>' + left + '</b></span><span class="muted">غائب اليوم: ' + abs + '</span></div></div>' +
-        '<div class="ptabs" style="flex-wrap:wrap">' + j.classes.map(function (c) { var w = c.kids.filter(function (k) { return !k.abs && !k.d; }).length; return '<button class="btn small ' + (c.c === DSM.c ? '' : 'ghost') + '" data-dc="' + esc(c.c) + '">' + esc(c.c) + (w ? ' (' + w + ')' : ' ✓') + '</button>'; }).join('') + '</div>' +
-        '<div class="card"><div class="toolbar" style="gap:6px;flex-wrap:wrap"><button class="btn small" data-all="استُلم">✓ الكل استُلموا</button><button class="btn small ghost" data-all="انصرف بالحافلة">🚌 الكل بالحافلة</button></div>' +
-        '<div class="muted" style="font-size:12.5px;margin-top:4px">الأزرار الجماعية تسجّل فقط من لم يُسجَّل بعد في هذا الفصل.</div></div>' +
-        C.kids.map(function (k, i) {
-          if (k.abs) return '<div class="card" style="padding:8px 12px;opacity:.55">' + esc(k.k) + ' <small>— غائب اليوم</small></div>';
-          var d = k.d;
-          return '<div class="card" style="padding:8px 12px;border-inline-start:5px solid ' + (!d ? '#d4a017' : d.st === 'تأخر استلامه' ? '#c0392b' : 'var(--green)') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center"><b>' + esc(k.k) + '</b>' +
-            (d ? '<span class="chip">' + esc(d.st) + ' · ' + esc(d.at) + (d.who ? ' · ' + esc(d.who) + (d.rel ? ' (' + esc(d.rel) + ')' : '') : '') + '</span>' : '') + '</div>' +
-            '<div class="vbtns" style="gap:5px;margin-top:5px">' + j.st.map(function (s) { return '<button class="btn small ' + (d && d.st === s ? '' : 'ghost') + '" data-ds="' + i + '" data-st="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + (d ? '<button class="btn small ghost" data-du="' + i + '">↩️ تراجع</button>' : '') + '</div></div>';
-        }).join('');
+      var wait = [], done = [], away = [];
+      C.kids.forEach(function (k, i) { k.i = i; if (out(k)) away.push(k); else if (k.d) done.push(k); else wait.push(k); });
+      var html = '<div class="card" style="text-align:center"><b>' + esc(j.txt) + '</b><div style="display:flex;justify-content:space-around;flex-wrap:wrap;gap:4px;margin-top:6px;font-size:14.5px"><span>🏫 متبقٍ: <b>' + left + '</b></span><span>✓ انصرف: <b>' + gone + '</b></span><span style="color:#c0392b">⏳ تأخر: <b>' + late + '</b></span><span class="muted">غائب: ' + abs + ' · مستأذن: ' + lv + '</span></div></div>' +
+        '<div class="ptabs" style="flex-wrap:wrap">' + j.classes.map(function (c) { var w = c.kids.filter(function (k) { return !out(k) && !k.d; }).length; return '<button class="btn small ' + (c.c === DSM.c ? '' : 'ghost') + '" data-dc="' + esc(c.c) + '">' + esc(c.c) + (w ? ' (' + w + ')' : ' ✓') + '</button>'; }).join('') + '</div>';
+      if (wait.length) html += '<div class="card" style="padding:8px 12px"><div class="toolbar" style="gap:6px;flex-wrap:wrap"><b style="align-self:center">الكل (' + wait.length + '):</b><button class="btn small" data-all="استُلم">✓ استُلموا</button><button class="btn small ghost" data-all="انصرف بالحافلة">🚌 بالحافلة</button></div></div>';
+      else html += '<div class="infoline">✓ سُجّل انصراف كل طلاب ' + esc(C.c || '') + ' الحاضرين.</div>';
+      html += wait.map(function (k) {
+        return '<div class="card" style="padding:8px 12px;border-inline-start:5px solid #d4a017"><b style="font-size:15px">' + esc(k.k) + '</b><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:6px">' +
+          j.st.map(function (s) { return '<button class="btn small ghost" style="padding:8px 2px" data-ds="' + k.i + '" data-st="' + esc(s) + '">' + esc(ICON[s] || s) + '</button>'; }).join('') + '</div></div>';
+      }).join('');
+      if (done.length) html += '<details' + (wait.length ? '' : ' open') + ' class="card" style="padding:8px 12px"><summary><b>تم تسجيلهم (' + done.length + ')</b></summary>' + done.map(function (k) {
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-top:1px solid #eef1f3"><span>' + esc(k.k) + ' <small class="chip" style="' + (k.d.st === 'تأخر استلامه' ? 'color:#c0392b' : '') + '">' + esc(ICON[k.d.st] || k.d.st) + ' ' + esc(k.d.at) + '</small></span><button class="btn small ghost" data-du="' + k.i + '">↩️</button></div>';
+      }).join('') + '</details>';
+      if (away.length) html += '<div class="card" style="padding:8px 12px;opacity:.75;font-size:13.5px">' + away.map(function (k) { return '<div>' + esc(k.k) + ' — <b>' + (k.abs ? 'غائب اليوم' : 'استأذن' + (k.lv.t ? ' ' + esc(k.lv.t) : '')) + '</b></div>'; }).join('') + '</div>';
       b.innerHTML = html;
       b.querySelectorAll('[data-dc]').forEach(function (x) { x.onclick = function () { DSM.c = x.dataset.dc; draw(j); }; });
       var send = function (o, btn) { if (btn) btn.disabled = true; o.c = DSM.c; api('dsmMark', o, 60000).then(function (r) { draw(r); }).catch(function (e) { if (btn) btn.disabled = false; apiErr('dsb')(e); }); };
-      b.querySelectorAll('[data-ds]').forEach(function (x) {
-        x.onclick = function () {
-          var k = C.kids[+x.dataset.ds].k, st = x.dataset.st, o = { k: [k], st: st };
-          if (st === 'استُلم') { var w = prompt('اسم المستلم (اختياري):', ''); if (w === null) return; o.who = w; if (w) o.rel = prompt('صلة القرابة (أب، أخ، سائق…):', '') || ''; }
-          if (st === 'تأخر استلامه') o.note = prompt('ملاحظة (اختياري):', '') || '';
-          send(o, x);
-        };
-      });
+      b.querySelectorAll('[data-ds]').forEach(function (x) { x.onclick = function () { send({ k: [C.kids[+x.dataset.ds].k], st: x.dataset.st }, x); }; });
       b.querySelectorAll('[data-du]').forEach(function (x) { x.onclick = function () { send({ k: [C.kids[+x.dataset.du].k], undo: 1 }, x); }; });
       b.querySelectorAll('[data-all]').forEach(function (x) {
-        x.onclick = function () { var ks = C.kids.filter(function (k) { return !k.abs && !k.d; }).map(function (k) { return k.k; }); if (!ks.length) return toast('كل طلاب الفصل مسجّلون'); if (!confirm('تسجيل ' + ks.length + ' طالب: ' + x.dataset.all + '؟')) return; send({ k: ks, st: x.dataset.all }, x); };
+        x.onclick = function () { var ks = wait.map(function (k) { return k.k; }); if (!confirm('تسجيل ' + ks.length + ' طالب: ' + x.dataset.all + '؟')) return; send({ k: ks, st: x.dataset.all }, x); };
       });
     };
     api('dsmGet', {}, 60000).then(draw).catch(apiErr('dsb'));
