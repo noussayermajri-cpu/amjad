@@ -545,6 +545,7 @@
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب', 'طلاب فصولك: الغياب والتأخر والخروج والسلوك والنقاط', 'tool'),
         tile('#/evt', 'cal', 'فعالية / رحلة', 'فصلك في رحلة أو احتفال؟ سجّلها فلا تُحسب حصتك «لم تُرصد»', 'form'),
+        tile('#/myvis', 'clip', 'تقارير زياراتي', 'تقارير الزيارات الصفية: الاطلاع والتوقيع الحي', 'tool'),
         (!mgr && (u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'مفوَّض: في وقته أو متأخر أو لم يدخل', 'tool') : '',
         (!mgr && (u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '',
         mgr ? '' : tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'),
@@ -1226,6 +1227,26 @@
         bt.disabled = true; api('dlgSave', { late: g('late'), ent: g('ent') }).then(function () { toast('✓ حُفظ التفويض'); bt.disabled = false; }).catch(function (e) { bt.disabled = false; toast(e.message, 5000); });
       };
     }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('dgb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  // ---------- تقارير زياراتي (المعلم): الاطلاع والتوقيع الحي ----------
+  function viewMyVis() {
+    h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>📄 تقارير زياراتي الصفية</h1><div class="card muted" style="font-size:13px">افتح تقرير الزيارة واطّلع عليه، ثم وقّع بإصبعك أو بالقلم. يُضاف توقيعك إلى التقرير PDF مباشرة.</div><div id="mvb"><div class="loading">جارٍ التحميل…</div></div>');
+    api('visMine', {}, 60000).then(function (j) {
+      var b = document.getElementById('mvb'); if (!b) return;
+      b.innerHTML = j.list.length ? j.list.map(function (x) {
+        return '<div class="card" style="border-inline-start:5px solid ' + (x.signed ? 'var(--green)' : '#d4a017') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + esc(x.day + ' ' + x.date) + ' · الحصة ' + esc(x.p) + ' · ' + esc(x.c) + '</b><span class="chip ' + (x.signed ? 'ok' : 'warn') + '">' + (x.signed ? '✓ وقّعت' : 'بانتظار توقيعك') + '</span></div>' +
+          '<div style="font-size:14px">' + esc(x.s) + (x.topic ? ' – ' + esc(x.topic) : '') + ' · النسبة ' + esc(x.pct) + '% – ' + esc(x.grade) + '</div><div class="muted" style="font-size:13px">الزائر: ' + esc(x.by) + (x.bySigned ? ' (وقّع)' : '') + '</div>' +
+          '<div class="vbtns" style="gap:6px;margin-top:6px"><a class="btn small ghost" target="_blank" rel="noopener" href="' + safeUrl(x.pdf) + '">📄 فتح التقرير</a><button class="btn small" data-mvs="' + esc(x.id) + '">' + (x.signed ? '✍️ إعادة التوقيع' : '✍️ توقيع المعلم') + '</button></div></div>';
+      }).join('') : '<div class="infoline">لا توجد تقارير زيارات معتمدة لك بعد.</div>';
+      b.querySelectorAll('[data-mvs]').forEach(function (btn) {
+        btn.onclick = function () {
+          var id = btn.dataset.mvs;
+          sigPad('توقيع المعلم – ' + ((state.user || {}).name || ''), function (img) {
+            return api('sigSave', { doc: 'vis', id: id, role: 't', name: (state.user || {}).name || '', img: img }, 90000).then(function () { toast('✓ حُفظ توقيعك وأُضيف إلى التقرير'); viewMyVis(); });
+          });
+        };
+      });
+    }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('mvb'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
   }
   // ---------- فعالية/رحلة: حصص لا يُرصد فيها الغياب بعذر (لا تُحسب «لم تُرصد») ----------
   var EVT_TYPES = ['رحلة مدرسية', 'احتفال اليوم الوطني', 'يوم التأسيس', 'فعالية / نشاط مدرسي', 'اختبار', 'برنامج أو زيارة خارجية', 'أخرى'];
@@ -5329,7 +5350,7 @@
       '<label class="q">موضوع الدرس</label><input type="text" id="etopic" value="' + esc(E.topic) + '" placeholder="عنوان الدرس الذي حضرته"></div>' +
       '<div class="vscore" id="escore"></div>' +
       (fin ? '<div class="card" id="erep"><b>📄 التقرير جاهز</b><div class="vbtns"><a class="btn small" target="_blank" rel="noopener" href="' + safeUrl(v.pdf) + '">فتح التقرير PDF</a>' +
-        '<button class="btn small" id="email">📧 إرسال بالبريد للمعلم</button><a class="btn small wa" id="ewa" target="_blank" rel="noopener" href="#">📲 واتساب</a><button class="btn small ghost" id="esig">✍️ التوقيعات</button></div>' +
+        '<button class="btn small" id="email">📧 إرسال بالبريد للمعلم</button><a class="btn small wa" id="ewa" target="_blank" rel="noopener" href="#">📲 واتساب</a><button class="btn small" id="esig">✍️ التوقيع الحي (المعلم والزائر)</button></div>' +
         '<p class="help" style="margin:6px 0 0">يمكنك تعديل التقييم وإعادة الاعتماد لإنشاء تقرير محدّث' + (sent ? ' (أُرسل سابقاً للمعلم)' : '') + '.</p></div>' : '');
     var lab = {}; j.scale.forEach(function (x) { lab[x[0]] = x[1]; });
     j.crit.forEach(function (g) {
@@ -5390,6 +5411,7 @@
         var i = VS.data.visits.map(function (x) { return x.id; }).indexOf(v.id); if (i >= 0) VS.data.visits[i] = r.visit;
         toast(final ? 'تم اعتماد التقييم وإنشاء التقرير ✓' : 'تم حفظ المسودة ✓');
         renderEval(r.visit, VS.data);
+        if (final) setTimeout(function () { var sb = document.getElementById('esig'); if (sb) sb.click(); }, 400); // التوقيع الحي بعد الاعتماد مباشرة
       }).catch(function (e) { b.disabled = false; b.textContent = t; if (e.auth) return logout(true); toast(e.message, 5000); });
     };
     document.getElementById('edraft').onclick = function () { send(false); };
@@ -5488,6 +5510,7 @@
     if (m[1] === 'violq') return viewViolQ();
     if (m[1] === 'recmiss') return viewRecMiss();
     if (m[1] === 'evt') return viewEvt();
+    if (m[1] === 'myvis') return viewMyVis();
     if (m[1] === 'duty') return viewDuty();
     if (m[1] === 'teacher') return viewTeacher();
     if (m[1] === 'abswarn') return viewAbsWarn();
