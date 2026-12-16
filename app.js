@@ -1232,7 +1232,7 @@
   function viewEvt() {
     var d = get('evt_d_d', '') === todayISO() ? get('evt_d', todayISO()) : todayISO();
     h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>📌 فعالية / رحلة – حصص بلا رصد غياب</h1><div class="card"><label>اليوم <input type="date" id="evd" value="' + esc(d) + '"></label>' +
-      '<div class="muted" style="font-size:13px;margin-top:6px">إذا كان الفصل في رحلة أو احتفال أو فعالية فلم يُرصد الغياب، سجّل ذلك هنا: لا تُحسب هذه الحصص «لم تُرصد»، ويظهر سببها في حصر عدم رصد الغياب وفي التقرير اليومي.</div></div><div id="evb"><div class="loading">جارٍ التحميل…</div></div>');
+      '<div class="muted" style="font-size:13px;margin-top:6px">إذا كان الفصل في رحلة أو احتفال أو فعالية فلم يُرصد الغياب، سجّل ذلك هنا: تُحسب هذه الحصص مرصودة، ويظهر سببها في حصر عدم رصد الغياب وفي التقرير اليومي.</div></div><div id="evb"><div class="loading">جارٍ التحميل…</div></div>');
     document.getElementById('evd').onchange = function () { set('evt_d', this.value || todayISO()); set('evt_d_d', todayISO()); viewEvt(); };
     var fail = function (e, btn) { if (btn) btn.disabled = false; if (e.auth) return logout(true); toast(e.net ? 'تعذر الاتصال' : e.message, 5000); };
     var draw = function (j) {
@@ -4348,7 +4348,7 @@
       var html = '<div class="card" style="text-align:center"><div style="font-size:15px">' + esc(j.day + ' ' + j.txt) + (j.upTo ? ' · حتى الحصة ' + j.upTo : '') + '</div>' +
         '<div style="font-size:26px;font-weight:800;color:' + (pct >= 90 ? 'var(--green)' : pct >= 70 ? '#d07a1f' : '#c0392b') + '">' + j.done + ' / ' + j.total + ' <small style="font-size:15px">(' + pct + '%)</small></div>' +
         '<div class="muted">حصة مرصودة · ' + j.miss.length + ' غير مرصودة · ' + Object.keys(by).length + ' معلم</div></div>';
-      if (j.ev && j.ev.length) html += '<details class="card" style="border-inline-start:5px solid #1A9BD7"><summary style="cursor:pointer"><b>📌 ' + j.ev.length + ' حصة بعذر فعالية</b> <small class="muted">(لا تُحسب)</small></summary><ul style="margin:6px 0">' + j.ev.map(function (x) { return '<li>' + esc(lineOf(x)) + ' – أ. ' + esc(x.t) + ' – <b>' + esc(x.ev) + '</b></li>'; }).join('') + '</ul></details>';
+      if (j.ev && j.ev.length) html += '<details class="card" style="border-inline-start:5px solid #1A9BD7"><summary style="cursor:pointer"><b>📌 ' + j.ev.length + ' حصة بعذر فعالية</b> <small class="muted">(تُحسب مرصودة)</small></summary><ul style="margin:6px 0">' + j.ev.map(function (x) { return '<li>' + esc(lineOf(x)) + ' – أ. ' + esc(x.t) + ' – <b>' + esc(x.ev) + '</b></li>'; }).join('') + '</ul></details>';
       if (!j.miss.length) { document.getElementById('rmb').innerHTML = html + '<div class="infoline">✓ كل الحصص مرصودة</div>'; return; }
       html += '<div class="vbtns" style="flex-wrap:wrap;gap:6px;margin:8px 0">' +
         '<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(msgAll(by, j)) + '">📲 إرسال الحصر كاملاً (واتساب)</a>' +
@@ -4491,10 +4491,10 @@
     function kindOf(r) { return /ملغاة/.test(colVal(SEC, r, /القرار ▼|③ القرار|^القرار$/)) ? 'cancel' : stKind(colVal(SEC, r, /^الحالة$/)); }
     function stKind(st) { return /مغلق|✅/.test(st) ? 'done' : /بانتظار قرار/.test(st) ? 'dec' : 'wait'; }
     function draw() {
-      var rows = SEC.rows.filter(function (r) { return colVal(SEC, r, /^رقم$/).trim() && colVal(SEC, r, /^المعلم$/).trim(); }).slice().reverse();
+      var rows = SEC.rows.filter(function (r) { return colVal(SEC, r, /^رقم$/).trim() && colVal(SEC, r, /^المعلم$/).trim() && kindOf(r) !== 'cancel'; }).slice().reverse();
       var cnt = { cancel: 0, all: rows.length, dec: 0, wait: 0, done: 0 };
       rows.forEach(function (r) { cnt[kindOf(r)]++; });
-      var tabs = [['all', 'الكل'], ['cancel', 'ملغاة'], ['dec', 'ردّ المعلم – بانتظار القرار'], ['wait', 'بانتظار رد المعلم'], ['done', 'مغلقة']];
+      var tabs = [['all', 'الكل'], ['dec', 'ردّ المعلم – بانتظار القرار'], ['wait', 'بانتظار رد المعلم'], ['done', 'مغلقة']];
       var q = (document.getElementById('vq') || {}).value || '';
       var html = back + '<h1>📄 نماذج المساءلات</h1>' +
         '<a class="btn small" href="#/violq" style="margin-bottom:8px">✏️ تعديل مساءلة قبل إرسالها</a>' +
