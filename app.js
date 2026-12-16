@@ -544,6 +544,7 @@
     S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب', 'طلاب فصولك: الغياب والتأخر والخروج والسلوك والنقاط', 'tool'),
+        tile('#/evt', 'cal', 'فعالية / رحلة', 'فصلك في رحلة أو احتفال؟ سجّلها فلا تُحسب حصتك «لم تُرصد»', 'form'),
         (!mgr && (u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'مفوَّض: في وقته أو متأخر أو لم يدخل', 'tool') : '',
         (!mgr && (u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '',
         mgr ? '' : tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'),
@@ -595,6 +596,7 @@
         tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل، مع تنبيه للمعلم ومساءلة تلقائية عند تأخره مرتين في الأسبوع', 'tool'),
         tile('#/leave', 'cal', 'استئذان المعلمين', 'اعتماد طلبات الاستئذان مع الحصص والمناوبة وقت الخروج والحد الشهري', 'tool', 't_leave'),
         tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool'),
+        tile('#/evt', 'cal', 'فعاليات ورحلات اليوم', 'حصص لا يُرصد فيها الغياب بعذر (رحلة، احتفال، يوم وطني…): لا تُحسب «لم تُرصد»', 'tool'),
         tile('#/deleg', 'users', 'تفويض الرصد', 'تفويض معلم أو إداري لرصد التأخر الصباحي ودخول المعلمين الحصص', 'tool'),
         tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool'),
         tile('#/visitors', 'users', 'سجل زوار المدرسة', 'من في المدرسة الآن من أولياء الأمور وزوار الشركة ولمن جاؤوا، مع إبلاغ المقصود وتسجيل الخروج وملصق QR للبوابة', 'tool', 't_gst')]) +
@@ -1224,6 +1226,51 @@
         bt.disabled = true; api('dlgSave', { late: g('late'), ent: g('ent') }).then(function () { toast('✓ حُفظ التفويض'); bt.disabled = false; }).catch(function (e) { bt.disabled = false; toast(e.message, 5000); });
       };
     }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('dgb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  // ---------- فعالية/رحلة: حصص لا يُرصد فيها الغياب بعذر (لا تُحسب «لم تُرصد») ----------
+  var EVT_TYPES = ['رحلة مدرسية', 'احتفال اليوم الوطني', 'يوم التأسيس', 'فعالية / نشاط مدرسي', 'اختبار', 'برنامج أو زيارة خارجية', 'أخرى'];
+  function viewEvt() {
+    var d = get('evt_d_d', '') === todayISO() ? get('evt_d', todayISO()) : todayISO();
+    h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>📌 فعالية / رحلة – حصص بلا رصد غياب</h1><div class="card"><label>اليوم <input type="date" id="evd" value="' + esc(d) + '"></label>' +
+      '<div class="muted" style="font-size:13px;margin-top:6px">إذا كان الفصل في رحلة أو احتفال أو فعالية فلم يُرصد الغياب، سجّل ذلك هنا: لا تُحسب هذه الحصص «لم تُرصد»، ويظهر سببها في حصر عدم رصد الغياب وفي التقرير اليومي.</div></div><div id="evb"><div class="loading">جارٍ التحميل…</div></div>');
+    document.getElementById('evd').onchange = function () { set('evt_d', this.value || todayISO()); set('evt_d_d', todayISO()); viewEvt(); };
+    var fail = function (e, btn) { if (btn) btn.disabled = false; if (e.auth) return logout(true); toast(e.net ? 'تعذر الاتصال' : e.message, 5000); };
+    var draw = function (j) {
+      var b = document.getElementById('evb'); if (!b) return;
+      if (j.holiday) { b.innerHTML = '<div class="infoline">هذا اليوم إجازة أو عطلة نهاية الأسبوع.</div>'; return; }
+      var po = function (id, v) { var s = '<select id="' + id + '">'; for (var i = 1; i <= 7; i++) s += '<option' + (i === v ? ' selected' : '') + '>' + i + '</option>'; return s + '</select>'; };
+      var html = '<div class="card"><h3 style="margin:0 0 8px">➕ تسجيل فعالية</h3>' +
+        '<label>النوع <select id="evt">' + EVT_TYPES.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
+        '<input id="evs" placeholder="الوصف (مثال: رحلة إلى متحف …)" style="width:100%;margin:8px 0;box-sizing:border-box">' +
+        '<div class="toolbar" style="gap:10px;flex-wrap:wrap"><label>من الحصة ' + po('ev1', 1) + '</label><label>إلى الحصة ' + po('ev2', 7) + '</label></div>' +
+        (j.all ? '' : (j.lessons.length ? '<div class="muted" style="font-size:13px;margin-top:6px">حصصك هذا اليوم: ' + j.lessons.map(function (x) { return 'ح' + x.p + ' ' + esc(x.c); }).join(' · ') + '</div>' : '<div class="infoline">لا توجد لك حصص في هذا اليوم.</div>')) +
+        '<div style="margin:8px 0"><b>الفصول:</b> <label><input type="checkbox" id="evall"> الكل</label><div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px">' +
+        j.classes.map(function (c) { return '<label><input type="checkbox" class="evc" value="' + esc(c) + '"> ' + esc(c) + '</label>'; }).join('') + '</div></div>' +
+        '<div class="muted" style="font-size:12.5px">' + (j.all ? 'تسجيل الإدارة يشمل كل المعلمين في هذه الفصول والحصص.' : 'تسجيلك يشمل حصصك أنت فقط في هذه الفصول والحصص.') + '</div>' +
+        '<button class="btn" id="evsv" style="margin-top:8px">💾 تسجيل الفعالية</button></div>';
+      html += '<h3>فعاليات ' + esc(j.day + ' ' + j.txt) + ' (' + j.list.length + ')</h3>' + (j.list.length ? j.list.map(function (e) {
+        return '<div class="card" style="border-inline-start:5px solid #1A9BD7;padding:9px 12px"><b>📌 ' + esc(e.type) + '</b>' + (e.desc ? ' – ' + esc(e.desc) : '') +
+          '<div style="font-size:13.5px">الحصص ' + e.p1 + (e.p2 !== e.p1 ? '–' + e.p2 : '') + ' · الفصول: ' + esc(e.cls.join('، ')) + ' · ' + (e.t ? 'حصص أ. ' + esc(e.t) : 'كل المعلمين') + '</div>' +
+          '<small class="muted">سجّلها ' + esc(e.by) + ' · ' + esc(e.at) + '</small>' + (e.can ? ' <button class="btn small ghost" data-evx="' + esc(e.id) + '">✖ إلغاء</button>' : '') + '</div>';
+      }).join('') : '<div class="infoline">لا توجد فعاليات مسجّلة في هذا اليوم.</div>');
+      b.innerHTML = html;
+      document.getElementById('evall').onchange = function () { var v = this.checked; Array.prototype.forEach.call(document.querySelectorAll('.evc'), function (x) { x.checked = v; }); };
+      document.getElementById('evsv').onclick = function () {
+        var btn = this, cls = Array.prototype.filter.call(document.querySelectorAll('.evc'), function (x) { return x.checked; }).map(function (x) { return x.value; });
+        if (!cls.length) return toast('اختر فصلاً واحداً على الأقل');
+        btn.disabled = true;
+        api('evtAdd', { d: j.d, type: document.getElementById('evt').value, desc: document.getElementById('evs').value, p1: document.getElementById('ev1').value, p2: document.getElementById('ev2').value, cls: cls }, 60000)
+          .then(function (r) { toast('✓ سُجّلت الفعالية'); draw(r); }).catch(function (e) { fail(e, btn); });
+      };
+      Array.prototype.forEach.call(document.querySelectorAll('[data-evx]'), function (x) {
+        x.onclick = function () {
+          if (!confirm('إلغاء هذه الفعالية؟ ستعود حصصها تُحسب «لم تُرصد» إن لم يُرصد غيابها.')) return;
+          x.disabled = true;
+          api('evtCancel', { id: x.getAttribute('data-evx'), d: j.d }, 60000).then(function (r) { toast('✓ أُلغيت الفعالية'); draw(r); }).catch(function (e) { fail(e, x); });
+        };
+      });
+    };
+    api('evtGet', { d: d }, 60000).then(draw).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('evb'); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال' : e.message) + '</div>'; });
   }
   // ---------- سجل الحالات السلوكية ليوم (المفتوحة والمغلقة) ----------
   function viewBehDay() {
@@ -4274,7 +4321,7 @@
       var po = '<option value="">كل الحصص</option>'; for (var i = 1; i <= 7; i++) po += '<option value="' + i + '"' + (String(R.upTo) === String(i) ? ' selected' : '') + '>حتى الحصة ' + i + '</option>';
       h(back + '<h1>📋 حصر عدم رصد الغياب</h1>' +
         '<div class="card"><div class="toolbar" style="gap:8px;flex-wrap:wrap"><label>اليوم <input type="date" id="rmd" value="' + esc(R.date) + '"></label>' +
-        '<label><select id="rmp">' + po + '</select></label><button class="btn small ghost" id="rmr">↻ تحديث</button></div>' +
+        '<label><select id="rmp">' + po + '</select></label><button class="btn small ghost" id="rmr">↻ تحديث</button><a class="btn small ghost" href="#/evt">📌 فعالية / رحلة</a></div>' +
         '<div class="muted" style="font-size:13px">يقارن جدول الحصص بإرسالات نموذج الغياب. حصص الانتظار تُحسب على المعلم المنتظر. لليوم الجاري اختر «حتى الحصة» الحالية حتى لا تظهر الحصص التي لم تبدأ.</div></div>' +
         '<div id="rmb">' + body + '</div>');
       document.getElementById('rmd').onchange = function () { R.date = this.value || todayISO(); set('rm_date', R.date); set('rm_date_d', todayISO()); load(); };
@@ -4301,6 +4348,7 @@
       var html = '<div class="card" style="text-align:center"><div style="font-size:15px">' + esc(j.day + ' ' + j.txt) + (j.upTo ? ' · حتى الحصة ' + j.upTo : '') + '</div>' +
         '<div style="font-size:26px;font-weight:800;color:' + (pct >= 90 ? 'var(--green)' : pct >= 70 ? '#d07a1f' : '#c0392b') + '">' + j.done + ' / ' + j.total + ' <small style="font-size:15px">(' + pct + '%)</small></div>' +
         '<div class="muted">حصة مرصودة · ' + j.miss.length + ' غير مرصودة · ' + Object.keys(by).length + ' معلم</div></div>';
+      if (j.ev && j.ev.length) html += '<details class="card" style="border-inline-start:5px solid #1A9BD7"><summary style="cursor:pointer"><b>📌 ' + j.ev.length + ' حصة بعذر فعالية</b> <small class="muted">(لا تُحسب)</small></summary><ul style="margin:6px 0">' + j.ev.map(function (x) { return '<li>' + esc(lineOf(x)) + ' – أ. ' + esc(x.t) + ' – <b>' + esc(x.ev) + '</b></li>'; }).join('') + '</ul></details>';
       if (!j.miss.length) { document.getElementById('rmb').innerHTML = html + '<div class="infoline">✓ كل الحصص مرصودة</div>'; return; }
       html += '<div class="vbtns" style="flex-wrap:wrap;gap:6px;margin:8px 0">' +
         '<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(msgAll(by, j)) + '">📲 إرسال الحصر كاملاً (واتساب)</a>' +
@@ -5381,6 +5429,7 @@
     if (m[1] === 'viol') return viewViol();
     if (m[1] === 'violq') return viewViolQ();
     if (m[1] === 'recmiss') return viewRecMiss();
+    if (m[1] === 'evt') return viewEvt();
     if (m[1] === 'duty') return viewDuty();
     if (m[1] === 'teacher') return viewTeacher();
     if (m[1] === 'abswarn') return viewAbsWarn();
