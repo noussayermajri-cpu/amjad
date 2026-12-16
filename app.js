@@ -541,11 +541,12 @@
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
     var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form'), tile('#/dsm', 'users', 'انصراف الطلاب', 'استلام الطلاب نهاية اليوم ومن تأخر استلامه', 'tool'), tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'تسجيل الحالة والإجراء وإبلاغ ولي الأمر', 'tool'), tile('#/srv', 'alert', 'بلاغ خدمات مساندة', 'نظافة أو صيانة أو مقصف أو سلامة: أرسل البلاغ بالصورة', 'form')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب', 'طلاب فصولك: الغياب والتأخر والخروج والسلوك والنقاط', 'tool'),
         tile('#/evt', 'cal', 'فعالية / رحلة', 'فصلك في رحلة أو احتفال؟ سجّلها فلا تُحسب حصتك «لم تُرصد»', 'form'),
         tile('#/myvis', 'clip', 'تقارير زياراتي', 'تقارير الزيارات الصفية: الاطلاع والتوقيع الحي', 'tool'),
+        (!mgr && (u.del || {}).dsm) ? tile('#/dsm', 'users', 'انصراف الطلاب', 'أنت مناوب اليوم: سجّل استلام الطلاب ومن تأخر استلامه', 'tool') : '',
         (!mgr && (u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'مفوَّض: في وقته أو متأخر أو لم يدخل', 'tool') : '',
         (!mgr && (u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '',
         mgr ? '' : tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'),
@@ -560,6 +561,8 @@
         tile('#/stu', 'users', 'ملف الطالب الموحد', 'غيابه وتأخره وخروجه واستئذانه وسلوكه ونقاطه في صفحة واحدة، مع طباعة الملف', 'tool'),
         tile('#/perabs', 'calx', 'غياب الحصص حسب المادة', 'الغياب عن حصص دون اليوم الكامل: لكل طالب وفصل ومادة، برسم بياني', 'tool'),
         tile('#/behday', 'clip', 'سجل الحالات السلوكية ليوم', 'كل الحالات المرصودة في يوم معيّن، المفتوحة والمغلقة', 'tool'),
+        tile('#/dsm', 'users', 'انصراف الطلاب نهاية اليوم', 'من استُلم ومتى ومن المستلم، ومن تأخر استلامه', 'tool'),
+        tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'زيارات العيادة والإجراء وإبلاغ ولي الأمر بواتساب', 'tool'),
         tile('#/passdur', 'chart', 'مدة الخروج من الفصل', 'كم دقيقة قضاها الطلاب خارج الفصل في دورة المياه والمقصف والإدارة، برسم بياني', 'tool'),
         tile('#/missing', 'alert', 'غير موجودين في الفصل', 'طلاب حاضرون في المدرسة ولم يُوجدوا في حصصهم، يبلّغ عنهم المعلم بضغطة من رصد الغياب', 'tool', 't_mis'),
         tile('#/kiosksetup', 'monitor', 'الشاشات الذكية في الفصول', 'تهيئة شاشة كل فصل ورموز دخول المعلمين: غياب، خروج طلاب، نجوم، مرآة الفصل', 'tool'),
@@ -598,6 +601,9 @@
         tile('#/leave', 'cal', 'استئذان المعلمين', 'اعتماد طلبات الاستئذان مع الحصص والمناوبة وقت الخروج والحد الشهري', 'tool', 't_leave'),
         tile('#/recmiss', 'calx', 'حصر عدم رصد الغياب', 'من لم يرصد الغياب وأي الفصول لم تُرصد، مع إرسال تذكير لكل معلم', 'tool'),
         tile('#/evt', 'cal', 'فعاليات ورحلات اليوم', 'حصص لا يُرصد فيها الغياب بعذر (رحلة، احتفال، يوم وطني…): لا تُحسب «لم تُرصد»', 'tool'),
+        tile('#/absexp', 'upload', 'كشف الغياب (Excel)', 'كشف عام لكل طالب ويوم للنسخ إلى نور', 'tool'),
+        tile('#/tchmonth', 'chart', 'تقرير المعلمين الشهري', 'الغياب والتأخر والاستئذان والمناوبة لكل معلم – للموارد البشرية', 'tool'),
+        tile('#/mtg', 'file', 'محاضر الاجتماعات واللجان', 'محضر PDF، والقرارات تتحول لمهام متابعة بمسؤول وموعد', 'tool'),
         tile('#/deleg', 'users', 'تفويض الرصد', 'تفويض معلم أو إداري لرصد التأخر الصباحي ودخول المعلمين الحصص', 'tool'),
         tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool'),
         tile('#/visitors', 'users', 'سجل زوار المدرسة', 'من في المدرسة الآن من أولياء الأمور وزوار الشركة ولمن جاؤوا، مع إبلاغ المقصود وتسجيل الخروج وملصق QR للبوابة', 'tool', 't_gst')]) +
@@ -608,7 +614,11 @@
         tile('#/tamkeen', 'award', mgr ? 'برنامج تمكين' : 'تمكين – روزنامتي', mgr ? 'روزنامة المجموعات والمعلمين المشرفين وفعاليات كل أسبوع' : 'الإذاعة وكلمة بعد الصلاة وبرنامج الاثنين وفعالية الأسبوع', 'tool'),
         mgr ? tile('#/tmkswap', 'repeat', 'تأجيل تمكين لغياب مشرف', 'تبديل الإذاعة أو الكلمة مع مجموعة اليوم التالي وإبلاغ المشرفَين', 'tool') : '']) +
       vGroups('prg');
-    var SECS = [['gen', 'globe', 'الإدارة العامة', 'c3'], ['adm', 'brief', 'إدارة الأقسام', 'c1'], ['tch', 'clip', isStf ? 'الإداري' : 'المعلم', 'c2'], ['stu', 'users', 'الطالب', 'c5'], ['prg', 'award', 'البرامج', 'c6']]
+    var isLog = /logistics/.test((u.roles || []).join(','));
+    S.srv = (isLog || mgr || isGmH || isSecH) ? grid('الخدمات المساندة', 'brief', [tile('#/srv', 'alert', 'بلاغات الخدمات المساندة', 'النظافة والصيانة والمقصف والسلامة: بلاغ بالصورة، إسناد للفني أو حمادة، إغلاق بصورة', 'tool', 't_srv'),
+      tile('#/safe', 'shield', 'جولة السلامة الشهرية', 'الطفايات ومخارج الطوارئ والإنارة والإسعافات: كل خلل يتحول بلاغاً عاجلاً', 'tool'), mgr ? tile('#/clean', 'check', 'متابعة النظافة', 'جولات النظافة اليومية والأسبوعية والشهرية', 'tool') : '']) +
+      ((isGmH || isSecH) ? grid('المحاضر والتقارير', 'file', [tile('#/mtg', 'file', 'محاضر الاجتماعات واللجان', 'محضر PDF، والقرارات تتحول لمهام متابعة', 'tool'), tile('#/absexp', 'upload', 'كشف الغياب (Excel)', 'كشف عام لكل طالب ويوم', 'tool'), tile('#/tchmonth', 'chart', 'تقرير المعلمين الشهري', 'للموارد البشرية', 'tool')]) : '') : '';
+    var SECS = [['gen', 'globe', 'الإدارة العامة', 'c3'], ['adm', 'brief', 'إدارة الأقسام', 'c1'], ['srv', 'shield', 'الخدمات المساندة', 'c4'], ['tch', 'clip', isStf ? 'الإداري' : 'المعلم', 'c2'], ['stu', 'users', 'الطالب', 'c5'], ['prg', 'award', 'البرامج', 'c6']]
       .filter(function (x) { return S[x[0]] && S[x[0]].replace(/<div id="[a-z]+"><\/div>/g, '').length > 0; });
     var cur = get('home_sec', '');
     if (!SECS.some(function (x) { return x[0] === cur; })) cur = isT ? 'tch' : mgr && S.adm ? 'adm' : (SECS[0] || ['adm'])[0];
@@ -1227,6 +1237,217 @@
         bt.disabled = true; api('dlgSave', { late: g('late'), ent: g('ent') }).then(function () { toast('✓ حُفظ التفويض'); bt.disabled = false; }).catch(function (e) { bt.disabled = false; toast(e.message, 5000); });
       };
     }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('dgb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  // ==================== وحدات 16 ديسمبر: الانصراف، العيادة، الخدمات المساندة، الكشوف، المحاضر ====================
+  var BK = '<button class="back" data-go="#/home">→ الرئيسية</button>';
+  var apiErr = function (box) { return function (e) { if (e.auth) return logout(true); var b = document.getElementById(box); if (b) b.innerHTML = '<div class="err">' + esc(e.net ? 'تعذر الاتصال بالإنترنت' : e.message) + '</div>'; else toast(e.message, 5000); }; };
+  function csvDown(name, head, rows) {
+    var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var txt = '﻿' + [head].concat(rows).map(function (r) { return r.map(q).join(','); }).join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })); a.download = name + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  function imgPick(input, cb) {
+    var f = input.files && input.files[0]; if (!f) return cb('');
+    var rd = new FileReader(); rd.onload = function () { var im = new Image(); im.onload = function () { var s = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', 0.8)); }; im.onerror = function () { cb(''); }; im.src = rd.result; }; rd.readAsDataURL(f);
+  }
+  // ---------- انصراف الطلاب نهاية اليوم ----------
+  var DSM = { c: '' };
+  function viewDsm() {
+    h(BK + '<h1>🚪 انصراف الطلاب نهاية اليوم</h1><div id="dsb"><div class="loading">جارٍ التحميل…</div></div>');
+    var draw = function (j) {
+      var b = document.getElementById('dsb'); if (!b) return;
+      var tot = 0, gone = 0, abs = 0, late = 0;
+      j.classes.forEach(function (c) { c.kids.forEach(function (k) { tot++; if (k.abs) abs++; else if (k.d) { if (k.d.st === 'تأخر استلامه') late++; else gone++; } }); });
+      var left = tot - abs - gone - late;
+      if (!DSM.c || !j.classes.some(function (c) { return c.c === DSM.c; })) DSM.c = (j.classes[0] || {}).c || '';
+      var C = j.classes.filter(function (c) { return c.c === DSM.c; })[0] || { kids: [] };
+      var html = '<div class="card" style="text-align:center"><b>' + esc(j.txt) + '</b><div style="display:flex;justify-content:space-around;flex-wrap:wrap;margin-top:6px;font-size:15px"><span>✓ انصرف: <b>' + gone + '</b></span><span style="color:#c0392b">⏳ تأخر استلامه: <b>' + late + '</b></span><span>🏫 لم يُسجَّل بعد: <b>' + left + '</b></span><span class="muted">غائب اليوم: ' + abs + '</span></div></div>' +
+        '<div class="ptabs" style="flex-wrap:wrap">' + j.classes.map(function (c) { var w = c.kids.filter(function (k) { return !k.abs && !k.d; }).length; return '<button class="btn small ' + (c.c === DSM.c ? '' : 'ghost') + '" data-dc="' + esc(c.c) + '">' + esc(c.c) + (w ? ' (' + w + ')' : ' ✓') + '</button>'; }).join('') + '</div>' +
+        '<div class="card"><div class="toolbar" style="gap:6px;flex-wrap:wrap"><button class="btn small" data-all="استُلم">✓ الكل استُلموا</button><button class="btn small ghost" data-all="انصرف بالحافلة">🚌 الكل بالحافلة</button></div>' +
+        '<div class="muted" style="font-size:12.5px;margin-top:4px">الأزرار الجماعية تسجّل فقط من لم يُسجَّل بعد في هذا الفصل.</div></div>' +
+        C.kids.map(function (k, i) {
+          if (k.abs) return '<div class="card" style="padding:8px 12px;opacity:.55">' + esc(k.k) + ' <small>— غائب اليوم</small></div>';
+          var d = k.d;
+          return '<div class="card" style="padding:8px 12px;border-inline-start:5px solid ' + (!d ? '#d4a017' : d.st === 'تأخر استلامه' ? '#c0392b' : 'var(--green)') + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center"><b>' + esc(k.k) + '</b>' +
+            (d ? '<span class="chip">' + esc(d.st) + ' · ' + esc(d.at) + (d.who ? ' · ' + esc(d.who) + (d.rel ? ' (' + esc(d.rel) + ')' : '') : '') + '</span>' : '') + '</div>' +
+            '<div class="vbtns" style="gap:5px;margin-top:5px">' + j.st.map(function (s) { return '<button class="btn small ' + (d && d.st === s ? '' : 'ghost') + '" data-ds="' + i + '" data-st="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + (d ? '<button class="btn small ghost" data-du="' + i + '">↩️ تراجع</button>' : '') + '</div></div>';
+        }).join('');
+      b.innerHTML = html;
+      b.querySelectorAll('[data-dc]').forEach(function (x) { x.onclick = function () { DSM.c = x.dataset.dc; draw(j); }; });
+      var send = function (o, btn) { if (btn) btn.disabled = true; o.c = DSM.c; api('dsmMark', o, 60000).then(function (r) { draw(r); }).catch(function (e) { if (btn) btn.disabled = false; apiErr('dsb')(e); }); };
+      b.querySelectorAll('[data-ds]').forEach(function (x) {
+        x.onclick = function () {
+          var k = C.kids[+x.dataset.ds].k, st = x.dataset.st, o = { k: [k], st: st };
+          if (st === 'استُلم') { var w = prompt('اسم المستلم (اختياري):', ''); if (w === null) return; o.who = w; if (w) o.rel = prompt('صلة القرابة (أب، أخ، سائق…):', '') || ''; }
+          if (st === 'تأخر استلامه') o.note = prompt('ملاحظة (اختياري):', '') || '';
+          send(o, x);
+        };
+      });
+      b.querySelectorAll('[data-du]').forEach(function (x) { x.onclick = function () { send({ k: [C.kids[+x.dataset.du].k], undo: 1 }, x); }; });
+      b.querySelectorAll('[data-all]').forEach(function (x) {
+        x.onclick = function () { var ks = C.kids.filter(function (k) { return !k.abs && !k.d; }).map(function (k) { return k.k; }); if (!ks.length) return toast('كل طلاب الفصل مسجّلون'); if (!confirm('تسجيل ' + ks.length + ' طالب: ' + x.dataset.all + '؟')) return; send({ k: ks, st: x.dataset.all }, x); };
+      });
+    };
+    api('dsmGet', {}, 60000).then(draw).catch(apiErr('dsb'));
+  }
+  // ---------- العيادة والحالات المرضية ----------
+  function viewClinic() {
+    h(BK + '<h1>🩺 العيادة والحالات المرضية</h1><div id="clb"><div class="loading">جارٍ التحميل…</div></div>');
+    var draw = function (j) {
+      var b = document.getElementById('clb'); if (!b) return;
+      var cls = Object.keys(j.roster).sort(function (a, c) { return a.localeCompare(c, 'en', { numeric: true }); });
+      var html = '<div class="card"><h3 style="margin:0 0 6px">➕ تسجيل حالة</h3><div class="toolbar" style="gap:6px;flex-wrap:wrap"><select id="clc"><option value="">الفصل</option>' + cls.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select><select id="clk" style="min-width:200px"><option value="">الطالب</option></select></div>' +
+        '<input id="clp" placeholder="الشكوى / الحالة (مثال: صداع، ارتفاع حرارة، إصابة في الملعب)" style="width:100%;margin:8px 0;box-sizing:border-box">' +
+        '<label>الإجراء <select id="cla">' + j.act.map(function (a) { return '<option>' + esc(a) + '</option>'; }).join('') + '</select></label>' +
+        '<input id="cln" placeholder="ملاحظة (اختياري)" style="width:100%;margin:8px 0;box-sizing:border-box"><button class="btn" id="clsv">💾 تسجيل</button></div>' +
+        '<h3>حالات اليوم (' + j.list.length + ')</h3>' + (j.list.length ? j.list.map(function (x) {
+          var msg = 'السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب ' + x.k + ' (' + x.c + ') المحترم،\nنفيدكم بأن ابنكم راجع العيادة المدرسية اليوم الساعة ' + x.at + ' بسبب: ' + x.comp + '.\nالإجراء: ' + x.act + '.\nنتمنى له دوام الصحة والعافية.\nوكالة شؤون الطلاب – مدارس الأمجاد العالمية';
+          return '<div class="card" style="border-inline-start:5px solid ' + (/مستشفى/.test(x.act) ? '#c0392b' : '#1A9BD7') + ';padding:9px 12px"><b>' + esc(x.k) + '</b> · ' + esc(x.c) + ' <small class="muted">' + esc(x.at) + '</small><div style="font-size:14px">' + esc(x.comp) + ' — <b>' + esc(x.act) + '</b></div>' + (x.note ? '<div class="muted" style="font-size:13px">' + esc(x.note) + '</div>' : '') +
+            '<div class="vbtns" style="gap:6px;margin-top:5px">' + (x.fam ? '<span class="chip ok">✓ أُبلغت الأسرة ' + esc(x.famAt) + '</span>' : '<a class="btn small wa" target="_blank" rel="noopener" data-fam="' + esc(x.id) + '" href="https://wa.me/' + (waNum(x.ph) || '') + '?text=' + encodeURIComponent(msg) + '">📲 إبلاغ ولي الأمر' + (x.ph ? '' : ' (لا يوجد رقم)') + '</a>') + '</div></div>';
+        }).join('') : '<div class="infoline">لا توجد حالات مسجّلة اليوم.</div>');
+      b.innerHTML = html;
+      var $c = document.getElementById('clc'), $k = document.getElementById('clk');
+      $c.onchange = function () { $k.innerHTML = '<option value="">الطالب</option>' + (j.roster[$c.value] || []).map(function (k) { return '<option>' + esc(k) + '</option>'; }).join(''); };
+      document.getElementById('clsv').onclick = function () {
+        var btn = this; if (!$c.value || !$k.value) return toast('اختر الفصل والطالب'); btn.disabled = true;
+        api('cliAdd', { c: $c.value, k: $k.value, comp: document.getElementById('clp').value, act: document.getElementById('cla').value, note: document.getElementById('cln').value }, 60000)
+          .then(function (r) { toast('✓ سُجّلت الحالة، أبلغ ولي الأمر من الزر'); draw(r); }).catch(function (e) { btn.disabled = false; apiErr('clb')(e); });
+      };
+      b.querySelectorAll('[data-fam]').forEach(function (a) { a.addEventListener('click', function () { api('cliFam', { id: a.dataset.fam }, 60000).then(function (r) { setTimeout(function () { draw(r); }, 800); }).catch(function () {}); }); });
+    };
+    api('cliList', {}, 60000).then(draw).catch(apiErr('clb'));
+  }
+  // ---------- الخدمات المساندة: البلاغات ----------
+  var SRV = { f: 'open' };
+  function viewSrv() {
+    h(BK + '<h1>🛠️ الخدمات المساندة – البلاغات</h1><div id="svb"><div class="loading">جارٍ التحميل…</div></div>');
+    var img = '', draw = function (j) {
+      var b = document.getElementById('svb'); if (!b) return;
+      var stCol = { 'جديد': '#c0392b', 'مُسند': '#d4a017', 'قيد التنفيذ': '#1A9BD7', 'مغلق': 'var(--green)' };
+      var L = j.list.filter(function (x) { return SRV.f === 'all' || (SRV.f === 'open' ? x.st !== 'مغلق' : x.st === 'مغلق'); });
+      var html = '<details class="card"' + (j.mgr ? '' : ' open') + '><summary style="cursor:pointer;font-weight:800">➕ بلاغ جديد</summary><div style="margin-top:8px">' +
+        '<div class="toolbar" style="gap:6px;flex-wrap:wrap"><label>القسم <select id="svc">' + j.cat.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></label><label>الأولوية <select id="svp">' + j.pri.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></label></div>' +
+        '<input id="svl" placeholder="الموقع (مثال: فصل 8A، دورات مياه الدور الثاني، المقصف)" style="width:100%;margin:8px 0;box-sizing:border-box"><textarea id="svd" placeholder="وصف المشكلة" style="width:100%;min-height:70px;box-sizing:border-box"></textarea>' +
+        '<label class="btn small ghost" style="margin-top:6px">📷 صورة (اختياري)<input type="file" id="svi" accept="image/*" capture="environment" hidden></label> <span id="svin" class="muted" style="font-size:13px"></span>' +
+        '<div><button class="btn" id="svsv" style="margin-top:8px">📨 إرسال البلاغ لمسؤول الخدمات المساندة</button></div></div></details>' +
+        '<div class="ptabs">' + [['open', 'المفتوحة'], ['done', 'المغلقة'], ['all', 'الكل']].map(function (t) { return '<button class="btn small ' + (SRV.f === t[0] ? '' : 'ghost') + '" data-sf="' + t[0] + '">' + t[1] + ' (' + j.list.filter(function (x) { return t[0] === 'all' || (t[0] === 'open' ? x.st !== 'مغلق' : x.st === 'مغلق'); }).length + ')</button>'; }).join('') + '</div>' +
+        (L.length ? L.map(function (x) {
+          return '<div class="card" style="border-inline-start:5px solid ' + (stCol[x.st] || '#999') + ';padding:9px 12px"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + esc(x.no) + ' · ' + esc(x.cat) + (x.pri !== 'عادي' ? ' <span class="chip bad">' + esc(x.pri) + '</span>' : '') + '</b><span class="chip">' + esc(x.st) + (x.to ? ' · ' + esc(x.to) : '') + '</span></div>' +
+            '<div style="font-size:14px">' + (x.loc ? '📍 ' + esc(x.loc) + ' — ' : '') + esc(x.desc) + '</div><small class="muted">' + esc(x.d + ' ' + x.at) + ' · ' + esc(x.by) + (x.src && x.src !== 'بلاغ' ? ' · ' + esc(x.src) : '') + '</small>' +
+            (x.img ? ' <a href="' + safeUrl(x.img) + '" target="_blank" rel="noopener">📷 الصورة</a>' : '') + (x.cnote || x.cimg ? '<div style="font-size:13px;margin-top:3px">✅ ' + esc(x.cnote) + (x.cimg ? ' <a href="' + safeUrl(x.cimg) + '" target="_blank" rel="noopener">📷 بعد الإصلاح</a>' : '') + ' <small class="muted">' + esc(x.closed) + '</small></div>' : '') +
+            (j.mgr && x.st !== 'مغلق' ? '<div class="toolbar" style="gap:5px;flex-wrap:wrap;margin-top:6px"><select data-sto="' + esc(x.no) + '"><option value="">إسناد إلى…</option>' + j.to.map(function (t) { return '<option' + (t === x.to ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>' +
+              '<button class="btn small ghost" data-sst="' + esc(x.no) + '" data-v="قيد التنفيذ">🔧 قيد التنفيذ</button><button class="btn small" data-scl="' + esc(x.no) + '">✅ إغلاق</button></div>' : '') + '</div>';
+        }).join('') : '<div class="infoline">لا توجد بلاغات هنا.</div>');
+      b.innerHTML = html;
+      var fi = document.getElementById('svi'); fi.onchange = function () { document.getElementById('svin').textContent = '⏳'; imgPick(fi, function (d) { img = d; document.getElementById('svin').textContent = d ? '✓ أُرفقت الصورة' : 'تعذرت قراءة الصورة'; }); };
+      document.getElementById('svsv').onclick = function () {
+        var btn = this, d = document.getElementById('svd').value.trim(); if (!d) return toast('اكتب وصف المشكلة'); btn.disabled = true; btn.textContent = '⏳ جارٍ الإرسال…';
+        api('srvAdd', { cat: document.getElementById('svc').value, pri: document.getElementById('svp').value, loc: document.getElementById('svl').value, desc: d, img: img }, 90000)
+          .then(function (r) { img = ''; toast('✓ أُرسل البلاغ لمسؤول الخدمات المساندة'); draw(r); }).catch(function (e) { btn.disabled = false; btn.textContent = '📨 إرسال البلاغ'; apiErr('svb')(e); });
+      };
+      b.querySelectorAll('[data-sf]').forEach(function (x) { x.onclick = function () { SRV.f = x.dataset.sf; draw(j); }; });
+      var upd = function (o) { api('srvUpd', o, 90000).then(function (r) { toast('✓ حُدّث البلاغ'); draw(r); }).catch(apiErr('svb')); };
+      b.querySelectorAll('[data-sto]').forEach(function (x) { x.onchange = function () { if (x.value) upd({ no: x.dataset.sto, to: x.value }); }; });
+      b.querySelectorAll('[data-sst]').forEach(function (x) { x.onclick = function () { upd({ no: x.dataset.sst, st: x.dataset.v }); }; });
+      b.querySelectorAll('[data-scl]').forEach(function (x) {
+        x.onclick = function () {
+          var note = prompt('ما الذي تم؟ (ملاحظة الإغلاق)', 'تم الإصلاح'); if (note === null) return;
+          var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+          if (confirm('إرفاق صورة بعد الإصلاح؟')) { inp.onchange = function () { imgPick(inp, function (d) { upd({ no: x.dataset.scl, st: 'مغلق', cnote: note, img: d }); }); }; inp.click(); }
+          else upd({ no: x.dataset.scl, st: 'مغلق', cnote: note });
+        };
+      });
+    };
+    api('srvList', {}, 60000).then(draw).catch(apiErr('svb'));
+  }
+  // ---------- جولة السلامة الشهرية ----------
+  function viewSafe() {
+    h(BK + '<h1>🧯 جولة السلامة الشهرية</h1><div id="sfb"><div class="loading">جارٍ التحميل…</div></div>');
+    var draw = function (j) {
+      var b = document.getElementById('sfb'); if (!b) return; var R = {};
+      b.innerHTML = '<div class="card"><div class="muted" style="font-size:13px">لكل بند اختر ✓ سليم أو ✗ يحتاج معالجة. كل بند «يحتاج معالجة» يتحول تلقائياً إلى بلاغ عاجل لمسؤول الخدمات المساندة.</div>' +
+        '<input id="sfl" placeholder="المبنى / الدور (مثال: مبنى المتوسط والثانوي)" style="width:100%;margin:8px 0;box-sizing:border-box">' +
+        j.items.map(function (it, i) { return '<div style="border-bottom:1px solid #eee;padding:7px 0"><div>' + esc(it) + '</div><div class="vbtns" style="gap:5px;margin-top:4px"><button class="btn small ghost" data-si="' + i + '" data-v="ok">✓ سليم</button><button class="btn small ghost" data-si="' + i + '" data-v="bad">✗ يحتاج معالجة</button><input data-sn="' + i + '" placeholder="ملاحظة" style="flex:1;min-width:120px"></div></div>'; }).join('') +
+        '<textarea id="sfn" placeholder="ملاحظات عامة" style="width:100%;min-height:50px;margin-top:8px;box-sizing:border-box"></textarea><button class="btn" id="sfsv" style="margin-top:8px">💾 حفظ الجولة</button></div>' +
+        '<h3>الجولات السابقة</h3>' + (j.list.length ? j.list.map(function (x) { return '<details class="card" style="padding:8px 12px"><summary style="cursor:pointer"><b>' + esc(x.d) + '</b> · ' + esc(x.pct) + '% · ' + esc(x.by) + (x.tk ? ' · بلاغات: ' + esc(x.tk) : '') + '</summary><div style="white-space:pre-line;font-size:13.5px;margin-top:6px">' + esc(x.res) + (x.note ? '\n\n' + esc(x.note) : '') + '</div></details>'; }).join('') : '<div class="infoline">لا توجد جولات بعد.</div>');
+      b.querySelectorAll('[data-si]').forEach(function (x) { x.onclick = function () { R[x.dataset.si] = x.dataset.v; b.querySelectorAll('[data-si="' + x.dataset.si + '"]').forEach(function (y) { y.classList.toggle('ghost', y !== x); }); }; });
+      document.getElementById('sfsv').onclick = function () {
+        var btn = this, N = {}; b.querySelectorAll('[data-sn]').forEach(function (x) { if (x.value) N[x.dataset.sn] = x.value; });
+        if (Object.keys(R).length < 5) return toast('قيّم 5 بنود على الأقل'); btn.disabled = true;
+        api('srvSafeAdd', { res: R, notes: N, loc: document.getElementById('sfl').value, note: document.getElementById('sfn').value }, 120000).then(function (r) { toast('✓ حُفظت الجولة'); draw(r); }).catch(function (e) { btn.disabled = false; apiErr('sfb')(e); });
+      };
+    };
+    api('srvSafe', {}, 60000).then(draw).catch(apiErr('sfb'));
+  }
+  // ---------- كشف الغياب العام + تقرير المعلمين الشهري ----------
+  function viewAbsExp() {
+    var t = todayISO();
+    h(BK + '<h1>📥 كشف الغياب (Excel)</h1><div class="card"><div class="toolbar" style="gap:8px;flex-wrap:wrap"><label>من <input type="date" id="axf" value="' + t + '"></label><label>إلى <input type="date" id="axt" value="' + t + '"></label><button class="btn small" id="axgo">عرض</button></div>' +
+      '<div class="muted" style="font-size:13px">كشف لكل طالب ويوم: غائب يوماً كاملاً، أو غائب عن عدد من الحصص، أو متأخر، أو استأذن. نزّله Excel وانسخ منه إلى نور.</div></div><div id="axb"></div>');
+    document.getElementById('axgo').onclick = function () {
+      var b = document.getElementById('axb'); b.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
+      api('absExport', { from: document.getElementById('axf').value, to: document.getElementById('axt').value }, 90000).then(function (j) {
+        var H = ['التاريخ', 'الفصل', 'الطالب', 'الحالة', 'النوع'], cnt = {}; j.rows.forEach(function (r) { cnt[r[4]] = (cnt[r[4]] || 0) + 1; });
+        b.innerHTML = '<div class="card"><b>' + j.rows.length + ' سجل</b> ' + Object.keys(cnt).map(function (k) { return '<span class="chip">' + esc(k) + ' ' + cnt[k] + '</span>'; }).join(' ') + ' <button class="btn small" id="axdl">⬇️ تنزيل Excel</button></div>' +
+          '<div class="card" style="overflow:auto;max-height:60vh"><table class="tbl" style="width:100%;font-size:13px"><tr>' + H.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + j.rows.slice(0, 400).map(function (r) { return '<tr>' + r.map(function (x) { return '<td>' + esc(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>' + (j.rows.length > 400 ? '<div class="muted">يظهر أول 400 سجل، والملف فيه الكل.</div>' : '') + '</div>';
+        document.getElementById('axdl').onclick = function () { csvDown('كشف الغياب ' + j.from + (j.to !== j.from ? ' إلى ' + j.to : ''), H, j.rows); };
+      }).catch(apiErr('axb'));
+    };
+    document.getElementById('axgo').click();
+  }
+  function viewTchMonth() {
+    var mo = todayISO().slice(0, 7);
+    h(BK + '<h1>🗂️ تقرير المعلمين الشهري (الموارد البشرية)</h1><div class="card"><label>الشهر <input type="month" id="tmm" value="' + mo + '"></label> <button class="btn small" id="tmgo">عرض</button><div class="muted" style="font-size:13px;margin-top:4px">من غياب المعلمين، وسجل حضور الدوام والمناوبة، ورصد دخول الحصص، والاستئذانات المعتمدة.</div></div><div id="tmb"></div>');
+    var go = function () {
+      var b = document.getElementById('tmb'); b.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
+      api('tchMonth', { m: document.getElementById('tmm').value }, 90000).then(function (j) {
+        b.innerHTML = '<div class="card"><button class="btn small" id="tmdl">⬇️ تنزيل Excel</button></div><div class="card" style="overflow:auto"><table class="tbl" style="width:100%;font-size:13px"><tr>' + j.head.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr>' +
+          j.rows.map(function (r) { var any = r.slice(1).some(function (v) { return +v > 0; }); return '<tr' + (any ? '' : ' style="opacity:.55"') + '>' + r.map(function (x, i) { return '<td' + (i && +x > 0 ? ' style="font-weight:800;color:#c0392b"' : '') + '>' + esc(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+        document.getElementById('tmdl').onclick = function () { csvDown('تقرير المعلمين الشهري ' + j.m, j.head, j.rows); };
+      }).catch(apiErr('tmb'));
+    };
+    document.getElementById('tmgo').onclick = go; go();
+  }
+  // ---------- محاضر الاجتماعات والقرارات ----------
+  var MTG = { tab: 'min' };
+  function viewMtg() {
+    h(BK + '<h1>📝 محاضر الاجتماعات واللجان</h1><div id="mtb"><div class="loading">جارٍ التحميل…</div></div>');
+    var draw = function (j) {
+      var b = document.getElementById('mtb'); if (!b) return;
+      var late = j.decs.filter(function (d) { return d.late; }).length, open = j.decs.filter(function (d) { return d.st !== 'منفّذ'; }).length;
+      var html = '<div class="ptabs">' + [['new', '➕ محضر جديد'], ['min', 'المحاضر (' + j.mins.length + ')'], ['dec', 'متابعة القرارات (' + open + (late ? ' · متأخر ' + late : '') + ')']].map(function (t) { return '<button class="btn small ' + (MTG.tab === t[0] ? '' : 'ghost') + '" data-mt="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+      var dl = '<datalist id="mtnames">' + j.names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
+      if (MTG.tab === 'new') {
+        html += dl + '<div class="card"><div class="toolbar" style="gap:6px;flex-wrap:wrap"><label>النوع <select id="mty">' + j.types.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label><label>التاريخ <input type="date" id="mtd" value="' + todayISO() + '"></label><label>الوقت <input type="time" id="mtt"></label></div>' +
+          '<input id="mtp" placeholder="المكان" style="width:100%;margin:6px 0;box-sizing:border-box"><input id="mth" list="mtnames" placeholder="رئيس الاجتماع" style="width:100%;margin:6px 0;box-sizing:border-box">' +
+          '<textarea id="mta" placeholder="الحضور (افصل بين الأسماء بفاصلة)" style="width:100%;min-height:50px;box-sizing:border-box"></textarea><input id="mtx" placeholder="الغائبون (اختياري)" style="width:100%;margin:6px 0;box-sizing:border-box">' +
+          '<textarea id="mtg" placeholder="جدول الأعمال (كل بند في سطر)" style="width:100%;min-height:70px;box-sizing:border-box"></textarea><textarea id="mts" placeholder="المناقشات (كل نقطة في سطر)" style="width:100%;min-height:90px;margin-top:6px;box-sizing:border-box"></textarea>' +
+          '<h3 style="margin:10px 0 4px">القرارات (تتحول لمهام متابعة)</h3><div id="mtdl"></div><button class="btn small ghost" id="mtadd">➕ قرار</button>' +
+          '<div><button class="btn" id="mtsv" style="margin-top:10px">💾 حفظ المحضر وإنشاء PDF</button></div></div>';
+      } else if (MTG.tab === 'min') {
+        html += j.mins.length ? j.mins.map(function (m) { return '<div class="card" style="padding:9px 12px"><b>' + esc(m.type) + '</b> · ' + esc(m.d) + ' <small class="muted">' + esc(m.no) + '</small><div style="font-size:13px" class="muted">الحضور: ' + esc(m.att) + '</div><div class="vbtns" style="margin-top:5px"><a class="btn small ghost" target="_blank" rel="noopener" href="' + safeUrl(m.pdf) + '">📄 المحضر PDF</a></div></div>'; }).join('') : '<div class="infoline">لا توجد محاضر بعد.</div>';
+      } else {
+        html += j.decs.length ? j.decs.map(function (d) {
+          return '<div class="card" style="padding:9px 12px;border-inline-start:5px solid ' + (d.st === 'منفّذ' ? 'var(--green)' : d.late ? '#c0392b' : '#d4a017') + '"><div style="font-size:14.5px">' + esc(d.txt) + '</div><small class="muted">' + esc(d.type) + ' ' + esc(d.d) + ' · المسؤول: <b>' + esc(d.who || '—') + '</b> · الموعد: ' + esc(d.due || '—') + (d.late ? ' · <b style="color:#c0392b">متأخر</b>' : '') + '</small>' +
+            (d.note ? '<div style="font-size:13px">📝 ' + esc(d.note) + '</div>' : '') + '<div class="vbtns" style="gap:5px;margin-top:5px">' + j.st.map(function (s) { return '<button class="btn small ' + (d.st === s ? '' : 'ghost') + '" data-dd="' + esc(d.id) + '" data-st="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div></div>';
+        }).join('') : '<div class="infoline">لا توجد قرارات بعد.</div>';
+      }
+      b.innerHTML = html;
+      b.querySelectorAll('[data-mt]').forEach(function (x) { x.onclick = function () { MTG.tab = x.dataset.mt; draw(j); }; });
+      b.querySelectorAll('[data-dd]').forEach(function (x) { x.onclick = function () { var note = prompt('ملاحظة المتابعة (اختياري):', '') ; if (note === null) return; api('mtgDec', { id: x.dataset.dd, st: x.dataset.st, note: note }, 60000).then(function (r) { toast('✓ حُدّث القرار'); draw(r); }).catch(apiErr('mtb')); }; });
+      if (MTG.tab === 'new') {
+        var box = document.getElementById('mtdl'), row = function () { var d = document.createElement('div'); d.className = 'mtr'; d.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap;margin-bottom:5px'; d.innerHTML = '<input class="mdt" placeholder="نص القرار" style="flex:3;min-width:180px"><input class="mdw" list="mtnames" placeholder="المسؤول" style="flex:1;min-width:120px"><input class="mdd" type="date" style="flex:1;min-width:130px">'; box.appendChild(d); };
+        row(); row(); document.getElementById('mtadd').onclick = row;
+        document.getElementById('mtsv').onclick = function () {
+          var btn = this, decs = Array.prototype.map.call(box.querySelectorAll('.mtr'), function (r) { return { txt: r.querySelector('.mdt').value, who: r.querySelector('.mdw').value, due: r.querySelector('.mdd').value }; }).filter(function (x) { return x.txt.trim(); });
+          var v = function (id) { return document.getElementById(id).value; };
+          if (!v('mta').trim()) return toast('اكتب أسماء الحضور'); btn.disabled = true; btn.textContent = '⏳ جارٍ إنشاء المحضر…';
+          api('mtgSave', { type: v('mty'), d: v('mtd'), at: v('mtt'), place: v('mtp'), head: v('mth'), att: v('mta'), absn: v('mtx'), agenda: v('mtg'), disc: v('mts'), decs: decs }, 120000)
+            .then(function (r) { toast('✓ حُفظ المحضر وأُنشئ PDF'); MTG.tab = 'min'; draw(r); }).catch(function (e) { btn.disabled = false; btn.textContent = '💾 حفظ المحضر وإنشاء PDF'; apiErr('mtb')(e); });
+        };
+      }
+    };
+    api('mtgList', {}, 60000).then(draw).catch(apiErr('mtb'));
   }
   // ---------- تقارير زياراتي (المعلم): الاطلاع والتوقيع الحي ----------
   function viewMyVis() {
@@ -5511,6 +5732,13 @@
     if (m[1] === 'recmiss') return viewRecMiss();
     if (m[1] === 'evt') return viewEvt();
     if (m[1] === 'myvis') return viewMyVis();
+    if (m[1] === 'dsm') return viewDsm();
+    if (m[1] === 'clinic') return viewClinic();
+    if (m[1] === 'srv') return viewSrv();
+    if (m[1] === 'safe') return viewSafe();
+    if (m[1] === 'absexp') return viewAbsExp();
+    if (m[1] === 'tchmonth') return viewTchMonth();
+    if (m[1] === 'mtg') return viewMtg();
     if (m[1] === 'duty') return viewDuty();
     if (m[1] === 'teacher') return viewTeacher();
     if (m[1] === 'abswarn') return viewAbsWarn();
