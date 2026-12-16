@@ -541,7 +541,7 @@
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
     var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form'), tile('#/dsm', 'users', 'انصراف الطلاب', 'استلام الطلاب نهاية اليوم ومن تأخر استلامه', 'tool'), tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'تسجيل الحالة والإجراء وإبلاغ ولي الأمر', 'tool'), tile('#/srv', 'alert', 'بلاغ خدمات مساندة', 'نظافة أو صيانة أو مقصف أو سلامة: أرسل البلاغ بالصورة', 'form')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form'), tile('#/dsm', 'users', 'انصراف الطلاب', 'استلام الطلاب نهاية اليوم ومن تأخر استلامه', 'tool'), tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'تسجيل الحالة والإجراء وإبلاغ ولي الأمر', 'tool'), tile('#/srv', 'alert', 'بلاغ خدمات مساندة', 'نظافة أو صيانة أو مقصف أو سلامة: أرسل البلاغ بالصورة', 'form'), tile('#/rq', 'file', 'نماذج الخدمات', 'صرف مواد، تأمين باص، سند استلام مواد – بتوقيع حي', 'form')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب', 'طلاب فصولك: الغياب والتأخر والخروج والسلوك والنقاط', 'tool'),
         tile('#/evt', 'cal', 'فعالية / رحلة', 'فصلك في رحلة أو احتفال؟ سجّلها فلا تُحسب حصتك «لم تُرصد»', 'form'),
@@ -616,6 +616,7 @@
       vGroups('prg');
     var isLog = /logistics/.test((u.roles || []).join(','));
     S.srv = (isLog || mgr || isGmH || isSecH) ? grid('الخدمات المساندة', 'brief', [tile('#/srv', 'alert', 'بلاغات الخدمات المساندة', 'النظافة والصيانة والمقصف والسلامة: بلاغ بالصورة، إسناد للفني أو حمادة، إغلاق بصورة', 'tool', 't_srv'),
+      tile('#/rq', 'file', 'نماذج الخدمات (صرف مواد، تأمين باص، استلام مواد)', 'تعبئة النموذج وتوقيعه حياً، ويصل لمسؤول الخدمات بالبريد وفي التطبيق مع PDF', 'form'),
       tile('#/safe', 'shield', 'جولة السلامة الشهرية', 'الطفايات ومخارج الطوارئ والإنارة والإسعافات: كل خلل يتحول بلاغاً عاجلاً', 'tool'), (mgr || isLog) ? tile('#/clean', 'check', 'متابعة النظافة', 'جولات النظافة اليومية والأسبوعية والشهرية لكل قسم وعامله', 'tool') : '']) +
       ((isGmH || isSecH) ? grid('المحاضر والتقارير', 'file', [tile('#/mtg', 'file', 'محاضر الاجتماعات واللجان', 'محضر PDF، والقرارات تتحول لمهام متابعة', 'tool'), tile('#/absexp', 'upload', 'كشف الغياب (Excel)', 'كشف عام لكل طالب ويوم', 'tool'), tile('#/tchmonth', 'chart', 'تقرير المعلمين الشهري', 'للموارد البشرية', 'tool')]) : '') : '';
     var SECS = [['gen', 'globe', 'الإدارة العامة', 'c3'], ['adm', 'brief', 'إدارة الأقسام', 'c1'], ['srv', 'shield', 'الخدمات المساندة', 'c4'], ['tch', 'clip', isStf ? 'الإداري' : 'المعلم', 'c2'], ['stu', 'users', 'الطالب', 'c5'], ['prg', 'award', 'البرامج', 'c6']]
@@ -1448,6 +1449,71 @@
       }
     };
     api('mtgList', {}, 60000).then(draw).catch(apiErr('mtb'));
+  }
+  // ---------- نماذج الخدمات المساندة (صرف مواد، تأمين باص، استلام مواد) بتوقيع حي ----------
+  var RQ = { tab: 'list', type: 'mat' };
+  function viewRq() {
+    h(BK + '<h1>📑 نماذج الخدمات المساندة</h1><div id="rqb"><div class="loading">جارٍ التحميل…</div></div>');
+    var SEC = ['الابتدائي', 'المتوسط', 'الثانوي', 'الإدارة', 'الخدمات'];
+    var draw = function (j) {
+      var b = document.getElementById('rqb'); if (!b) return;
+      var stC = function (s) { return s === 'جديد' ? '#d4a017' : s === 'مرفوض' ? '#c0392b' : 'var(--green)'; };
+      var html = '<div class="ptabs">' + [['new', '➕ نموذج جديد'], ['list', 'النماذج (' + j.list.length + ')']].map(function (t) { return '<button class="btn small ' + (RQ.tab === t[0] ? '' : 'ghost') + '" data-rt="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+      if (RQ.tab === 'new') {
+        var it = RQ.type !== 'bus';
+        html += '<div class="card"><div class="ptabs">' + Object.keys(j.types).map(function (k) { return '<button class="btn small ' + (RQ.type === k ? '' : 'ghost') + '" data-ry="' + k + '">' + esc(j.types[k]) + '</button>'; }).join('') + '</div>' +
+          '<label>القسم <select id="rqs">' + SEC.map(function (s) { return '<option>' + s + '</option>'; }).join('') + '</select></label>' +
+          (RQ.type === 'rcv' ? ' <label>النوع <select id="rqk"><option>مواد مستهلكة</option><option>عهدة دائمة</option></select></label><div class="toolbar" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input id="rqrn" placeholder="اسم المستلم" value="' + esc((state.user || {}).name || '') + '"><input id="rqrj" placeholder="الوظيفة"></div>' : '') +
+          (RQ.type === 'bus' ? '<div class="toolbar" style="gap:6px;flex-wrap:wrap;margin-top:8px"><label>التاريخ <input type="date" id="bd"></label><label>الساعة <input type="time" id="bt"></label><input id="bj" placeholder="الوظيفة"><input id="bp" placeholder="رقم الجوال" inputmode="tel"><input id="bn" placeholder="عدد الطلاب" inputmode="numeric" style="width:110px"><input id="bl" placeholder="المكان"></div><textarea id="bg" placeholder="الغرض من تأمين الباص" style="width:100%;min-height:60px;margin-top:6px;box-sizing:border-box"></textarea>' : '') +
+          (it ? '<h3 style="margin:10px 0 4px">' + (RQ.type === 'mat' ? 'المواد المطلوب صرفها' : 'المواد المستلمة') + '</h3><div id="rqi"></div><button class="btn small ghost" id="rqadd">➕ سطر</button>' : '') +
+          '<div class="muted" style="font-size:13px;margin-top:8px">عند الضغط على «توقيع وإرسال» تظهر لوحة التوقيع الحي، ثم يُنشأ النموذج PDF ويصل لمسؤول الخدمات المساندة بالبريد وفي التطبيق.</div>' +
+          '<button class="btn" id="rqsv" style="margin-top:8px">✍️ توقيع وإرسال</button></div>';
+      } else {
+        html += j.list.length ? j.list.map(function (x) {
+          var sig = Object.keys(x.sig).map(function (k) { var s = x.sig[k]; return '<span class="chip ' + (s.done ? 'ok' : '') + '" style="margin:2px">' + (s.done ? '✓ ' : '') + esc(s.label) + '</span>' + (s.can && !s.done ? '<button class="btn small ghost" data-rs="' + esc(x.no) + '" data-rr="' + k + '">✍️ توقيع ' + esc(s.label) + '</button>' : ''); }).join(' ');
+          var d = x.data || {}, sum = x.type === 'bus' ? esc((d.date || '') + ' ' + (d.time || '') + ' – ' + (d.purpose || '') + (d.place ? ' – ' + d.place : '')) : esc((d.items || []).map(function (r) { return r.a + (r.q ? ' × ' + r.q + (r.u ? ' ' + r.u : '') : ''); }).join('، '));
+          return '<div class="card" style="padding:9px 12px;border-inline-start:5px solid ' + stC(x.st) + '"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + esc(x.title) + ' · ' + esc(x.no) + '</b><span class="chip">' + esc(x.st) + '</span></div>' +
+            '<div style="font-size:14px">' + sum + '</div><small class="muted">' + esc(x.d + ' ' + x.at) + ' · ' + esc(x.sec) + ' · ' + esc(x.by) + '</small>' + (x.op ? '<div style="font-size:13px">📝 ' + esc(x.op) + '</div>' : '') +
+            '<div style="margin-top:5px">' + sig + '</div><div class="vbtns" style="gap:5px;margin-top:6px"><a class="btn small ghost" target="_blank" rel="noopener" href="' + safeUrl(x.pdf) + '">📄 النموذج PDF</a>' +
+            (j.srv && x.st !== 'منفّذ' ? '<button class="btn small" data-rd="' + esc(x.no) + '" data-v="ok">✅ لا مانع / جاري التنفيذ</button><button class="btn small ghost" data-rd="' + esc(x.no) + '" data-v="reject">✖ رفض</button>' + (x.st !== 'جديد' ? '<button class="btn small ghost" data-rd="' + esc(x.no) + '" data-v="done">✔ تم التنفيذ</button>' : '') : '') +
+            (j.srv && x.type === 'bus' && x.st !== 'مرفوض' ? '<button class="btn small ghost" data-rb="' + esc(x.no) + '">🚌 أمر خروج السيارة</button>' : '') + '</div></div>';
+        }).join('') : '<div class="infoline">لا توجد نماذج بعد.</div>';
+      }
+      b.innerHTML = html;
+      b.querySelectorAll('[data-rt]').forEach(function (x) { x.onclick = function () { RQ.tab = x.dataset.rt; draw(j); }; });
+      b.querySelectorAll('[data-ry]').forEach(function (x) { x.onclick = function () { RQ.type = x.dataset.ry; draw(j); }; });
+      var act = function (o, ok) { return api('rqAct', o, 120000).then(function (r) { toast(ok || '✓ تم'); draw(r); }); };
+      b.querySelectorAll('[data-rs]').forEach(function (x) {
+        x.onclick = function () { var role = x.dataset.rr, lbl = x.textContent.replace('✍️ توقيع ', ''), nm = role === 'drv' ? prompt('اسم السائق:', '') : (state.user || {}).name || ''; if (nm === null) return;
+          sigPad('توقيع ' + lbl + ' – ' + x.dataset.rs, function (img) { return act({ no: x.dataset.rs, role: role, name: nm, img: img }, '✓ حُفظ التوقيع وحُدّث النموذج'); }); };
+      });
+      b.querySelectorAll('[data-rd]').forEach(function (x) {
+        x.onclick = function () { var v = x.dataset.v, op = prompt(v === 'reject' ? 'سبب الرفض:' : 'ملاحظة (اختياري):', ''); if (op === null) return; if (v === 'reject' && !op.trim()) return toast('اكتب سبب الرفض');
+          var sv = function (img) { return act({ no: x.dataset.rd, dec: v, op: op, role: img ? 'srv' : '', img: img || '' }, '✓ حُفظ القرار وأُبلغ مقدم الطلب'); };
+          if (v !== 'done' && confirm('توقيع مدير الخدمات الآن على النموذج؟')) sigPad('توقيع مدير الخدمات – ' + x.dataset.rd, sv); else sv('').catch(apiErr('rqb')); };
+      });
+      b.querySelectorAll('[data-rb]').forEach(function (x) {
+        x.onclick = function () { var drv = prompt('اسم السائق:', ''); if (drv === null) return; var no = prompt('رقم الباص:', '') || '', out = prompt('توقيت الخروج:', '') || '', back = prompt('توقيت عودة السيارة (اتركه فارغاً إن لم تعد بعد):', '') || '';
+          api('rqAct', { no: x.dataset.rb, dec: 'ok', op: '', bus: { drv: drv, busNo: no, out: out, back: back } }, 120000).then(function (r) { toast('✓ حُفظ أمر الخروج'); draw(r); }).catch(apiErr('rqb')); };
+      });
+      if (RQ.tab === 'new') {
+        var box = document.getElementById('rqi'), row = function () { if (!box) return; var d = document.createElement('div'); d.className = 'rqr'; d.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap;margin-bottom:5px';
+          d.innerHTML = RQ.type === 'mat' ? '<input class="ra" placeholder="الصنف" style="flex:3;min-width:150px"><input class="rq" placeholder="الكمية" inputmode="numeric" style="width:80px"><select class="ru"><option>حبة</option><option>كرتون</option><option>علبة</option><option>رزمة</option></select><input class="rn" placeholder="ملاحظات" style="flex:2;min-width:110px">'
+            : '<input class="ra" placeholder="البيان" style="flex:3;min-width:150px"><input class="rq" placeholder="الكمية رقماً" inputmode="numeric" style="width:100px"><input class="rw" placeholder="الكمية كتابةً" style="width:130px"><input class="rn" placeholder="ملاحظات" style="flex:2;min-width:110px">';
+          box.appendChild(d); };
+        row(); row(); row(); var ad = document.getElementById('rqadd'); if (ad) ad.onclick = row;
+        document.getElementById('rqsv').onclick = function () {
+          var v = function (id) { var e = document.getElementById(id); return e ? e.value : ''; }, data = {};
+          if (RQ.type === 'bus') { var dt = v('bd'); data = { day: dt ? new Date(dt + 'T12:00').toLocaleDateString('ar-SA', { weekday: 'long' }) : '', date: dt, time: v('bt'), purpose: v('bg'), job: v('bj'), phone: v('bp'), n: v('bn'), place: v('bl') }; if (!dt || !data.time || !data.purpose.trim()) return toast('اكتب التاريخ والساعة والغرض'); }
+          else { data.items = Array.prototype.map.call(box.querySelectorAll('.rqr'), function (r) { var g = function (c) { var e = r.querySelector(c); return e ? e.value : ''; }; return { a: g('.ra'), q: g('.rq'), u: g('.ru'), w: g('.rw'), n: g('.rn') }; }).filter(function (x) { return x.a.trim(); });
+            if (!data.items.length) return toast('أضف سطراً واحداً على الأقل'); if (RQ.type === 'rcv') { data.kind = v('rqk'); data.rname = v('rqrn'); data.rjob = v('rqrj'); } }
+          sigPad('توقيع ' + (RQ.type === 'rcv' ? 'المستلم' : 'مقدم الطلب') + ' – ' + j.types[RQ.type], function (img) {
+            return api('rqAdd', { type: RQ.type, sec: v('rqs'), data: data, img: img }, 120000).then(function (r) { toast('✓ أُرسل النموذج لمسؤول الخدمات المساندة'); RQ.tab = 'list'; draw(r); });
+          });
+        };
+      }
+    };
+    api('rqList', {}, 60000).then(draw).catch(apiErr('rqb'));
   }
   // ---------- تقارير زياراتي (المعلم): الاطلاع والتوقيع الحي ----------
   function viewMyVis() {
@@ -5735,6 +5801,7 @@
     if (m[1] === 'dsm') return viewDsm();
     if (m[1] === 'clinic') return viewClinic();
     if (m[1] === 'srv') return viewSrv();
+    if (m[1] === 'rq') return viewRq();
     if (m[1] === 'safe') return viewSafe();
     if (m[1] === 'absexp') return viewAbsExp();
     if (m[1] === 'tchmonth') return viewTchMonth();
