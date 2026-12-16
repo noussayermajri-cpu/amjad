@@ -1506,7 +1506,7 @@
           '<div class="muted" style="font-size:12.5px">القالب يعبّئ العنوان وجدول الأعمال والأسباب والآليات والحلول والنتائج والقرارات والحضور، وكلها قابلة للتعديل.</div></div>' +
           '<div class="card"><div class="toolbar" style="gap:6px;flex-wrap:wrap"><label>النوع <select id="mty">' + j.types.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label><label>التاريخ <input type="date" id="mtd" value="' + todayISO() + '"></label><label>الوقت <input type="time" id="mtt"></label>' +
           '<label>المكان <select id="mtp">' + j.places.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '</select></label></div>' +
-          '<input id="mtti" list="mttitles" placeholder="عنوان الاجتماع" style="width:100%;margin:8px 0;box-sizing:border-box">' +
+          '<label class="q">✏️ عنوان الاجتماع (اكتبه يدوياً أو اختر عنواناً جاهزاً)</label><input id="mtti" placeholder="اكتب عنوان الاجتماع هنا" autocomplete="off" style="width:100%;margin:4px 0;box-sizing:border-box"><select id="mtts" style="width:100%;margin-bottom:8px"><option value="">— أو اختر عنواناً جاهزاً —</option>' + MTG_TPL.map(function (t) { return '<option>' + esc(t.title) + '</option>'; }).join('') + '</select>' +
           '<label>رئيس / المسؤول عن الاجتماع <select id="mth">' + names.map(function (n) { return '<option' + (n === j.me ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' +
           '<label class="q">👥 الحضور (اختر المعنيين)</label><div class="toolbar" style="gap:5px;flex-wrap:wrap"><button class="btn small ghost" data-pk="adm">الإدارة</button><button class="btn small ghost" data-pk="tch">كل المعلمين</button><button class="btn small ghost" data-pk="all">الكل</button><button class="btn small ghost" data-pk="none">إلغاء التحديد</button></div>' +
           '<div id="mtpl" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 10px;margin:6px 0;max-height:260px;overflow:auto;border:1px solid #e3e8ec;border-radius:10px;padding:6px">' + j.people.map(function (p, i) { return '<label style="font-size:14px"><input type="checkbox" class="mpc" value="' + i + '"> ' + esc(p.n) + ' <small class="muted">' + esc(p.r) + '</small></label>'; }).join('') + '</div>' +
@@ -1536,6 +1536,7 @@
       };
       b.querySelectorAll('[data-pk]').forEach(function (x) { x.onclick = function () { pick(x.dataset.pk); }; });
       var set = function (id, v) { var e = document.getElementById(id); if (e) e.value = v || ''; };
+      document.getElementById('mtts').onchange = function () { if (this.value) { set('mtti', this.value); document.getElementById('mtti').focus(); } };
       document.getElementById('mttp').onchange = function () {
         var t = MTG_TPL[+this.value]; if (!t) return;
         set('mty', t.type); set('mtti', t.title); set('mtg', t.agenda); set('mtc', t.cause); set('mtm', t.mech); set('mts', t.sol); set('mtr', t.res);
