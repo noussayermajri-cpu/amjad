@@ -5261,9 +5261,65 @@
       .catch(function (e) { if (e.auth) return logout(true); h('<div class="err">' + esc(e.message) + '</div>'); });
   }
 
+  // ---------- توليد تلقائي لنقاط القوة والضعف والخطة والتوصيات من الدرجات وملاحظات الزائر (قواعد ثابتة، بلا ذكاء اصطناعي) ----------
+  var VIS_RULES = [
+    [/عنوان|اهداف|أهداف|الهدف/, 'كتابة عنوان الدرس وأهدافه بوضوح', 'عدم كتابة عنوان الدرس وأهدافه على السبورة', 'كتابة عنوان الدرس وأهدافه على السبورة في بداية كل حصة، وربطها بما سيتعلمه الطالب', 'كتابة العنوان والأهداف في أول كل حصة | من الحصة القادمة | جولة صفية خلال أسبوع'],
+    [/الخطة|خطة|تخطيط|التحضير|تحضير/, 'الالتزام بالخطة الأسبوعية', 'عدم الالتزام بالخطة الأسبوعية المعتمدة', 'الالتزام بالخطة الأسبوعية المعتمدة، وتعديلها مسبقاً وإبلاغ الوكيل عند تغيير موضوع الدرس', 'مطابقة الحصص مع الخطة الأسبوعية وتعويض الدروس المؤجلة | أسبوعياً | مقارنة الخطة بما يُنفّذ في الجولات'],
+    [/استراتيج|التعلم النشط|التعلّم النشط|تعلم تعاوني|مجموعات/, 'تنويع الاستراتيجيات التعليمية', 'ضعف توظيف الاستراتيجيات التعليمية المتنوعة', 'توظيف استراتيجية تعلّم نشط واحدة على الأقل في كل حصة، وذكرها في الخطة', 'تطبيق استراتيجيات التعلّم النشط وتوثيقها في الخطة | أسبوعان | زيارة صفية متابعة'],
+    [/ورقة عمل|اوراق عمل|أوراق عمل|ورقة العمل/, 'توظيف أوراق العمل', 'الاعتماد على ورقة العمل بدل شرح الدرس', 'ربط ورقة العمل بأهداف الدرس واستخدامها للتقويم بعد الشرح لا بديلاً عنه', 'إعداد أوراق عمل مرتبطة بأهداف الدرس | أسبوع | مراجعة أوراق العمل'],
+    [/ضبط|انضباط|فوضى|فوضي|إزعاج|ازعاج|هدوء|سلوك الطلاب/, 'ضبط الصف وإدارته بفاعلية', 'ضعف ضبط الصف وإدارته', 'وضع قواعد صفية واضحة ومتابعة تطبيقها وتعزيز السلوك الإيجابي', 'الاتفاق مع الطلاب على قواعد الصف وتطبيقها | أسبوعان | جولة صفية قصيرة'],
+    [/تفاعل|مشاركة|المشاركة|سلبي/, 'تفاعل الطلاب ومشاركتهم', 'ضعف تفاعل الطلاب ومشاركتهم', 'إشراك جميع الطلاب بالأسئلة والأنشطة وتوزيع الأدوار بينهم', 'تفعيل مشاركة الطلاب بأنشطة قصيرة في كل حصة | أسبوعان | زيارة صفية متابعة'],
+    [/وسائل|وسيلة|تقنية|السبورة الذكية|الشاشة|عرض تقديمي|بوربوينت/, 'توظيف الوسائل والتقنية', 'ضعف توظيف الوسائل التعليمية والتقنية', 'توظيف الوسائل التعليمية والشاشة الذكية بما يخدم أهداف الدرس', 'إعداد وسيلة أو عرض مناسب لكل درس | أسبوعان | زيارة صفية متابعة'],
+    [/الوقت|زمن|تأخر|متأخر|التأخر/, 'إدارة وقت الحصة', 'ضعف إدارة وقت الحصة', 'توزيع زمن الحصة على مراحل الدرس (تمهيد، شرح، تطبيق، تقويم، غلق)', 'تحديد زمن كل مرحلة في التحضير والالتزام به | أسبوع | جولة صفية'],
+    [/تقويم|أسئلة|اسئلة|التحقق من الفهم/, 'التقويم المستمر أثناء الدرس', 'ضعف التقويم التكويني أثناء الدرس', 'استخدام أسئلة وتقويم تكويني قصير بعد كل جزء من الدرس للتحقق من الفهم', 'تقويم قصير في كل حصة وتسجيل نتائجه | أسبوعان | مراجعة سجل التقويم'],
+    [/الفروق الفردية|ضعاف|المتعثر|المتفوق|متفاوت/, 'مراعاة الفروق الفردية', 'ضعف مراعاة الفروق الفردية بين الطلاب', 'تنويع الأنشطة والأسئلة بحسب مستويات الطلاب ومتابعة المتعثرين', 'خطة دعم للطلاب المتعثرين وإثراء للمتفوقين | شهر | متابعة نتائج الطلاب'],
+    [/واجب|الواجبات/, 'متابعة الواجبات', 'ضعف متابعة الواجبات', 'تصحيح الواجبات ومتابعتها وتقديم تغذية راجعة مكتوبة للطلاب', 'متابعة الواجبات وتصحيحها أسبوعياً | أسبوعياً | مراجعة دفاتر الطلاب'],
+    [/غلق|خاتمة|تلخيص|ملخص/, 'غلق الدرس وتلخيصه', 'عدم غلق الدرس وتلخيصه', 'تخصيص دقائق في نهاية الحصة لتلخيص الدرس وربطه بالأهداف', 'غلق الدرس بتلخيص أو سؤال ختامي في كل حصة | من الحصة القادمة | جولة صفية'],
+    [/تغذية راجعة|التغذية الراجعة/, 'التغذية الراجعة للطلاب', 'ضعف التغذية الراجعة للطلاب', 'تقديم تغذية راجعة فورية ومحددة لإجابات الطلاب', 'تقديم تغذية راجعة فورية ومكتوبة | أسبوعان | زيارة صفية متابعة'],
+    [/السبورة|خط المعلم|خطه|الخط غير/, 'تنظيم السبورة', 'ضعف تنظيم السبورة', 'تنظيم السبورة وكتابة العناصر الأساسية للدرس بخط واضح', 'تقسيم السبورة (العنوان، الأهداف، الشرح، التطبيق) | أسبوع | جولة صفية'],
+    [/رصد الغياب|الغياب|التحضير الإلكتروني/, 'رصد الغياب في وقته', 'عدم رصد الغياب في وقته', 'رصد غياب الطلاب في التطبيق في أول الحصة', 'رصد الغياب في أول كل حصة | من الحصة القادمة | حصر عدم رصد الغياب'],
+    [/نظافة|ترتيب الفصل|بيئة الفصل/, 'تنظيم بيئة الفصل ونظافتها', 'ضعف تنظيم بيئة الفصل ونظافتها', 'الاهتمام بنظافة الفصل وترتيبه قبل بدء الحصة', 'متابعة نظافة الفصل وترتيبه يومياً | أسبوع | جولة صفية'],
+    [/لغة|الفصحى|النطق|المصطلح/, 'سلامة اللغة ووضوحها', 'ضعف سلامة اللغة المستخدمة في الشرح', 'استخدام لغة سليمة وواضحة ومصطلحات المادة الصحيحة', 'مراجعة لغة الشرح والمصطلحات | أسبوعان | زيارة صفية متابعة']
+  ];
+  var VIS_NEG = /(^|\s)(لم|لا|عدم|غير|ضعف|ضعيف|قلة|قلّة|بدون|دون|غياب|يحتاج|تحتاج|ناقص|نقص|مكتوب|بدلا|بدل|لكن|بينما|متأخر|تأخر|سلبي|فوضى)/;
+  var VIS_POS = /(ممتاز|جيد|متميز|متميّز|رائع|واضح|ناجح|أحسن|أبدع|متمكن|متفاعل|منضبط|منظم|مميز)/;
+  var VIS_DO = /^(كتابة|الالتزام|التزام|تفعيل|استخدام|توظيف|مراعاة|الاهتمام|اهتمام|ضبط|تنويع|ربط|متابعة|تحسين|تنظيم|إشراك|اشراك|تحضير|إعداد|اعداد|تقديم|رصد|غلق|تلخيص)/;
+  function visGen(E, crit) {
+    var all = []; crit.forEach(function (g) { g.items.forEach(function (it) { all.push(it); }); });
+    var sc = function (it) { return E.scores[it.id]; };
+    var str = [], imp = [], rec = [], plan = [], seen = {}, negR = [];
+    var add = function (A, x) { x = String(x || '').trim(); if (x && !seen[A.length + '|' + x] && A.indexOf(x) < 0) A.push(x); };
+    // 1) ملاحظات الزائر
+    String(E.obs || '').split(/\n+|[.؛;]+|،\s+(?=[^\s])/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 3; }).forEach(function (sn) {
+      var neg = VIS_NEG.test(sn) || VIS_DO.test(sn), pos = !neg && VIS_POS.test(sn), hit = 0;
+      VIS_RULES.forEach(function (R) {
+        if (!R[0].test(sn)) return; hit++;
+        if (pos) return add(str, R[1]);
+        negR.push(R[0]); var w = R[2];
+        if (/الخطة|خطة/.test(R[0].source) && /مكتوب|المكتوب/.test(sn)) { var m = sn.match(/في الخطة[\s\S]*/) || sn.match(/بالخطة[\s\S]*/); if (m) w += ': ' + m[0]; }
+        add(imp, w); add(rec, R[3]); add(plan, R[4]);
+      });
+      if (!hit) {
+        if (pos) add(str, sn);
+        else if (VIS_DO.test(sn)) { add(imp, 'لوحظ الحاجة إلى ' + sn); add(rec, sn); add(plan, sn + ' | أسبوعان | زيارة صفية متابعة'); }
+        else if (neg) { add(imp, sn); add(rec, 'معالجة ما لوحظ: ' + sn); add(plan, 'معالجة: ' + sn + ' | أسبوعان | زيارة صفية متابعة'); }
+        else add(str, sn);
+      }
+    });
+    // 2) الدرجات
+    var hi = all.filter(function (it) { return sc(it) === 5; }); if (hi.length < 3) hi = hi.concat(all.filter(function (it) { return sc(it) === 4; }));
+    hi.filter(function (it) { return !negR.some(function (re) { return re.test(it.t + ' ' + it.s); }); }).slice(0, 7).forEach(function (it) { add(str, it.s); }); // لا تُكتب قوةً ما لاحظه الزائر ضعفاً
+    var low = all.filter(function (it) { return sc(it) >= 1 && sc(it) <= 2; }), mid = all.filter(function (it) { return sc(it) === 3; });
+    low.forEach(function (it) { add(imp, it.t + ' (يحتاج تحسيناً)'); add(rec, it.r); add(plan, it.r + ' | أسبوعان | زيارة صفية متابعة'); });
+    mid.forEach(function (it) { add(imp, it.t + ' (متمكن ويمكن تطويره)'); add(rec, it.r); });
+    if (!plan.length && (imp.length || rec.length)) add(plan, 'تطبيق التوصيات الواردة في التقرير | أسبوعان | جولة صفية متابعة');
+    if (!rec.length && str.length) add(rec, 'الاستمرار على هذا المستوى المتميز، ومشاركة الممارسات الناجحة مع الزملاء في مجتمع التعلّم المهني');
+    return { str: str.join('\n'), imp: imp.join('\n'), rec: rec.join('\n'), plan: plan.slice(0, 8).join('\n') };
+  }
   function renderEval(v, j) {
     var key = 'vis_' + v.id, loc = get(key, null);
     var E = loc && loc.scores ? loc : { scores: v.scores || {}, topic: v.topic || '', str: v.str || '', imp: v.imp || '', rec: v.rec || '' };
+    if (E.obs == null) E.obs = v.obs || ''; if (E.plan == null) E.plan = v.plan || ''; if (E.auto == null) E.auto = !(E.str || E.imp || E.rec);
     E.scores = numScores(E.scores);
     var fin = /معتمدة|أُرسلت/.test(v.st), sent = /أُرسلت/.test(v.st);
     var save = function () { E.at = new Date().toISOString(); set(key, E); };
@@ -5286,9 +5342,12 @@
           }).join('') + '</div></div>';
       });
     });
-    html += '<div class="card"><button class="btn ghost small" id="esug" style="width:100%">✨ اقتراح الملاحظات والتوصيات من التقييم</button>' +
+    html += '<div class="card"><label class="q">📝 ملاحظات الزائر أثناء الحصة</label><textarea id="eobs" style="min-height:90px" placeholder="اكتب ما لاحظته في الحصة، كل ملاحظة في سطر (مثال: لم يكتب عنوان الدرس وأهدافه، في الخطة مكتوب درس كذا وفي الحصة شرح ورقة عمل، تفاعل الطلاب ممتاز…)">' + esc(E.obs) + '</textarea>' +
+      '<p class="help" style="margin:4px 0 8px">تُكتب نقاط القوة والضعف والخطة العلاجية والتوصيات <b>تلقائياً</b> من الدرجات وهذه الملاحظات، وتظهر في التقرير. يمكنك تعديلها بعد ذلك.</p>' +
+      '<button class="btn ghost small" id="esug" style="width:100%">✨ إعادة كتابة الملاحظات والخطة والتوصيات تلقائياً</button>' +
       '<label class="q">✔ نقاط القوة</label><textarea id="estr" placeholder="كل ملاحظة في سطر">' + esc(E.str) + '</textarea>' +
       '<label class="q">● ما لوحظ ويحتاج تحسيناً</label><textarea id="eimp" placeholder="كل ملاحظة في سطر">' + esc(E.imp) + '</textarea>' +
+      '<label class="q">📋 الخطة العلاجية</label><textarea id="eplan" placeholder="كل سطر: الإجراء | المدة | المتابعة">' + esc(E.plan) + '</textarea>' +
       '<label class="q">➜ التوصيات وما يجب على المعلم فعله</label><textarea id="erec" placeholder="كل توصية في سطر">' + esc(E.rec) + '</textarea></div>' +
       '<div class="actions"><button class="btn ghost" id="edraft">💾 حفظ مسودة</button><button class="btn green" id="efin">✅ اعتماد وإنشاء التقرير</button></div>';
     h(html);
@@ -5302,11 +5361,14 @@
         var it = b.parentNode.dataset.it, n = +b.dataset.n;
         if (E.scores[it] === n) delete E.scores[it]; else E.scores[it] = n;
         b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', E.scores[it] === +x.dataset.n); });
-        save(); score();
+        save(); score(); autoFill();
       };
     });
-    [['etopic', 'topic'], ['estr', 'str'], ['eimp', 'imp'], ['erec', 'rec']].forEach(function (p) {
-      document.getElementById(p[0]).addEventListener('input', function () { E[p[1]] = this.value; save(); });
+    var autoT = null, fillNow = function () { var G = visGen(E, j.crit); E.str = G.str; E.imp = G.imp; E.rec = G.rec; E.plan = G.plan;
+      [['estr', 'str'], ['eimp', 'imp'], ['erec', 'rec'], ['eplan', 'plan']].forEach(function (p) { document.getElementById(p[0]).value = E[p[1]]; }); save(); };
+    var autoFill = function () { if (!E.auto) return; clearTimeout(autoT); autoT = setTimeout(fillNow, 400); };
+    [['etopic', 'topic'], ['estr', 'str'], ['eimp', 'imp'], ['erec', 'rec'], ['eplan', 'plan'], ['eobs', 'obs']].forEach(function (p) {
+      document.getElementById(p[0]).addEventListener('input', function () { E[p[1]] = this.value; if (/^(str|imp|rec|plan)$/.test(p[1])) E.auto = false; save(); if (p[1] === 'obs') autoFill(); });
     });
     document.getElementById('esug').onclick = function () {
       var all = []; j.crit.forEach(function (g) { g.items.forEach(function (it) { all.push(it); }); });
@@ -5316,18 +5378,14 @@
       var low = all.filter(function (it) { return sc(it) >= 1 && sc(it) <= 2; });
       var mid = all.filter(function (it) { return sc(it) === 3; });
       var recs = low.concat(mid).slice(0, 6);
-      if (!hi.length && !recs.length) return toast('قيّم البنود أولاً ثم اضغط الاقتراح');
-      if ((E.str || E.imp || E.rec) && !confirm('سيتم استبدال النصوص الحالية بالاقتراح. متابعة؟')) return;
-      E.str = hi.map(function (it) { return it.s; }).join('\n');
-      E.imp = low.map(function (it) { return it.t + ' (يحتاج تحسيناً)'; }).concat(mid.map(function (it) { return it.t + ' (متمكن ويمكن تطويره)'; })).join('\n');
-      E.rec = recs.map(function (it) { return it.r; }).join('\n');
-      document.getElementById('estr').value = E.str; document.getElementById('eimp').value = E.imp; document.getElementById('erec').value = E.rec;
-      save(); toast('تمت تعبئة الاقتراح، عدّله بما لاحظته في الحصة');
+      if (!hi.length && !recs.length && !String(E.obs || '').trim()) return toast('قيّم البنود أو اكتب ملاحظاتك أولاً');
+      if (!E.auto && (E.str || E.imp || E.rec || E.plan) && !confirm('سيتم استبدال النصوص الحالية بما يُكتب تلقائياً. متابعة؟')) return;
+      E.auto = true; fillNow(); toast('✓ كُتبت الملاحظات والخطة والتوصيات تلقائياً، ويمكنك تعديلها');
     };
     var send = function (final) {
       var b = document.getElementById(final ? 'efin' : 'edraft'), t = b.textContent;
       b.disabled = true; b.textContent = final ? 'جارٍ إنشاء التقرير…' : 'جارٍ الحفظ…';
-      api('visSave', { id: v.id, scores: E.scores, topic: E.topic, str: E.str, imp: E.imp, rec: E.rec, final: !!final }, 90000).then(function (r) {
+      api('visSave', { id: v.id, scores: E.scores, topic: E.topic, str: E.str, imp: E.imp, rec: E.rec, obs: E.obs || '', plan: E.plan || '', final: !!final }, 90000).then(function (r) {
         del(key);
         var i = VS.data.visits.map(function (x) { return x.id; }).indexOf(v.id); if (i >= 0) VS.data.visits[i] = r.visit;
         toast(final ? 'تم اعتماد التقييم وإنشاء التقرير ✓' : 'تم حفظ المسودة ✓');
