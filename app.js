@@ -541,11 +541,12 @@
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
     var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form'), tile('#/dsm', 'users', 'انصراف الطلاب', 'استلام الطلاب نهاية اليوم ومن تأخر استلامه', 'tool'), tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'تسجيل الحالة والإجراء وإبلاغ ولي الأمر', 'tool'), tile('#/srv', 'alert', 'بلاغ خدمات مساندة', 'نظافة أو صيانة أو مقصف أو سلامة: أرسل البلاغ بالصورة', 'form'), tile('#/rq', 'file', 'نماذج الخدمات', 'صرف مواد، تأمين باص، سند استلام مواد – بتوقيع حي', 'form')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form'), tile('#/dsm', 'users', 'انصراف الطلاب', 'استلام الطلاب نهاية اليوم ومن تأخر استلامه', 'tool'), tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'تسجيل الحالة والإجراء وإبلاغ ولي الأمر', 'tool'), tile('#/srv', 'alert', 'بلاغ خدمات مساندة', 'نظافة أو صيانة أو مقصف أو سلامة: أرسل البلاغ بالصورة', 'form'), tile('#/rq', 'file', 'نماذج الخدمات', 'صرف مواد، تأمين باص، سند استلام مواد – بتوقيع حي', 'form'), tile('#/mtg', 'file', 'محاضر الاجتماعات', 'محضر بقالب جاهز وتوقيع المسؤول', 'tool')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب', 'طلاب فصولك: الغياب والتأخر والخروج والسلوك والنقاط', 'tool'),
         tile('#/evt', 'cal', 'فعالية / رحلة', 'فصلك في رحلة أو احتفال؟ سجّلها فلا تُحسب حصتك «لم تُرصد»', 'form'),
         tile('#/myvis', 'clip', 'تقارير زياراتي', 'تقارير الزيارات الصفية: الاطلاع والتوقيع الحي', 'tool'),
+        tile('#/mtg', 'file', 'محاضر الاجتماعات', 'اطلب اجتماعاً واكتب محضره بقالب جاهز وتوقيعك، وتابع قراراته', 'tool'),
         (!mgr && (u.del || {}).dsm) ? tile('#/dsm', 'users', 'انصراف الطلاب', 'أنت مناوب اليوم: سجّل استلام الطلاب ومن تأخر استلامه', 'tool') : '',
         (!mgr && (u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'مفوَّض: في وقته أو متأخر أو لم يدخل', 'tool') : '',
         (!mgr && (u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '',
@@ -1409,24 +1410,113 @@
     };
     document.getElementById('tmgo').onclick = go; go();
   }
-  // ---------- محاضر الاجتماعات والقرارات ----------
+  // ---------- محاضر الاجتماعات والقرارات (قوالب جاهزة قابلة للتعديل + حضور بالاختيار + توقيع المسؤول) ----------
   var MTG = { tab: 'min' };
+  var MTG_ADM = ['المدير العام', 'مدير الأقسام', 'الوكيل', 'المشرف التعليمي'];
+  var MTG_TPL = [
+    { type: 'اجتماع الإدارة الأسبوعي', title: 'متابعة رصد الغياب والتزام المعلمين بالرصد', att: ['adm'],
+      agenda: 'مراجعة نسبة رصد الغياب الأسبوعية من «حصر عدم رصد الغياب» والتقرير اليومي\nالحصص غير المرصودة حسب المعلم والفصل\nتسجيل الفعاليات والرحلات في التطبيق\nإجراءات المتابعة والمساءلة عند التكرار',
+      cause: 'عدم رصد الغياب في بداية الحصة\nانشغال بعض المعلمين بالشرح ونسيان الرصد\nرصد حصة واحدة عن حصتين غير متتاليتين مع الفصل نفسه\nعدم تسجيل الفعاليات والرحلات في التطبيق قبل تنفيذها',
+      mech: 'التقرير اليومي وحصر عدم رصد الغياب في التطبيق\nتذكير المعلم بالبريد وواتساب من صفحة الحصر\nمرآة المعلم التي تعرض له حصصه غير المرصودة',
+      sol: 'رصد الغياب في أول خمس دقائق من كل حصة\nتذكير يومي لمن لم يرصد قبل نهاية الحصة الرابعة\nتسجيل الفعالية أو الرحلة في التطبيق يوم تنفيذها\nعرض نسبة التزام كل معلم أسبوعياً، ومساءلة عند التكرار ثلاث مرات',
+      res: 'نسبة التزام المعلمين بالرصد 95% فأكثر\nأقل من 5 حصص غير مرصودة أسبوعياً\nتقرير يومي دقيق يُعتمد عليه في مخاطبة أولياء الأمور',
+      decs: [['إرسال تذكير يومي لمن لم يرصد الغياب', 'الوكيل', 7], ['عرض نسبة الالتزام بالرصد في اجتماع المعلمين القادم', 'مدير الأقسام', 7], ['تسجيل الفعاليات والرحلات في التطبيق قبل تنفيذها', 'جميع المعلمين', 3]] },
+    { type: 'لجنة التوجيه والإرشاد', title: 'الطلاب المعرّضون للخطر: الغياب المتكرر والسلوك', att: ['adm', 'cns'],
+      agenda: 'استعراض قائمة الطلاب المعرّضين للخطر من التطبيق\nتصنيف الحالات (غياب، غياب حصص، تأخر، خروج من الفصل، سلوك)\nخطط علاجية فردية للحالات الحمراء\nالتواصل مع أولياء الأمور',
+      cause: 'تكرار الغياب الكامل أو غياب حصص بعينها\nالتأخر الصباحي المتكرر\nكثرة الخروج من الفصل\nمشكلات سلوكية متكررة وضعف المتابعة الأسرية',
+      mech: 'ملف الطالب الموحد في التطبيق (الغياب، الحصص، التأخر، الخروج، السلوك، النقاط)\nقائمة الطلاب المعرّضين للخطر\nإنذارات الغياب لأولياء الأمور',
+      sol: 'خطة علاجية فردية لكل حالة حمراء يتابعها الموجه الطلابي\nاستدعاء ولي الأمر للحالات المتكررة وتوقيع تعهد\nتحفيز الطلاب المنضبطين بنقاط التحفيز ونجم الأسبوع\nمتابعة أسبوعية للحالات حتى خروجها من القائمة',
+      res: 'خفض عدد الطلاب في القائمة الحمراء 30% خلال شهر\nتحسن نسبة حضور الطلاب إلى 95%\nتوثيق كل حالة بخطة ومتابعة (شاهد للهيئة)',
+      decs: [['إعداد خطة علاجية فردية لكل طالب في القائمة الحمراء', 'الموجه الطلابي', 7], ['استدعاء أولياء أمور الحالات المتكررة', 'الوكيل', 10], ['مراجعة القائمة في الاجتماع القادم', 'الموجه الطلابي', 14]] },
+    { type: 'لجنة التميز', title: 'الاستعداد لمراجعة هيئة تقويم التعليم والتدريب', att: ['adm'],
+      agenda: 'حالة شواهد المؤشرات في مجلد التقويم الذاتي\nنسبة تنفيذ الخطة التشغيلية وخطة التحسين 1448\nتوزيع المؤشرات الناقصة على المسؤولين\nالجدول الزمني للاكتمال',
+      cause: 'شواهد ناقصة أو غير مرتبة لبعض المؤشرات\nبرامج في الخطة التشغيلية بلا شاهد تنفيذ\nعدم وضوح المسؤول عن كل مؤشر',
+      mech: 'مجلد الشواهد في Drive مرتب حسب المؤشر\nتقارير التطبيق (الغياب، السلوك، الزيارات، النظافة، السلامة، المحاضر) شواهد جاهزة\nرموز QR للتقويم الذاتي',
+      sol: 'تكليف مسؤول لكل مجال بشواهده وموعد تسليم\nتصدير تقارير التطبيق شهرياً إلى مجلد المؤشر\nمراجعة أسبوعية لنسبة الاكتمال',
+      res: 'اكتمال شواهد 100% من المؤشرات قبل الموعد\nلكل برنامج في الخطة شاهد تنفيذ موثق',
+      decs: [['حصر المؤشرات الناقصة وتوزيعها على المسؤولين', 'الوكيل', 7], ['رفع تقارير التطبيق الشهرية إلى مجلد الشواهد', 'المشرف التعليمي', 14]] },
+    { type: 'اجتماع المعلمين', title: 'الالتزام بالخطة الأسبوعية وكتابة عنوان الدرس وأهدافه', att: ['adm', 'tch'],
+      agenda: 'نتائج الزيارات الصفية الأخيرة\nالالتزام بالخطة الأسبوعية وموعد تسليمها (الثلاثاء 12:30)\nكتابة عنوان الدرس وأهدافه على السبورة\nتوظيف الاستراتيجيات وأوراق العمل',
+      cause: 'تنفيذ دروس تختلف عما في الخطة الأسبوعية\nعدم كتابة العنوان والأهداف في بداية الحصة\nالاعتماد على ورقة العمل بدل الشرح\nتأخر تسليم الخطة الأسبوعية',
+      mech: 'تقارير الزيارات الصفية بالتوقيع الحي\nمتابعة تسليم الخطة الأسبوعية في التطبيق\nالجولات الصفية القصيرة',
+      sol: 'مطابقة كل حصة مع الخطة، وتعديل الخطة مسبقاً عند التغيير\nكتابة العنوان والأهداف أول كل حصة\nربط ورقة العمل بالأهداف واستخدامها للتقويم بعد الشرح\nتسليم الخطة قبل الثلاثاء 12:30',
+      res: 'التزام 100% بتسليم الخطة في موعدها\nتحسن متوسط الزيارات الصفية في بند التخطيط\nكتابة العنوان والأهداف في كل الجولات القادمة',
+      decs: [['تسليم الخطة الأسبوعية قبل الثلاثاء 12:30', 'جميع المعلمين', 7], ['جولات صفية للتحقق من العنوان والأهداف', 'مدير الأقسام', 14]] },
+    { type: 'مجتمع التعلم المهني', title: 'توظيف استراتيجيات التعلّم النشط والتقويم التكويني', att: ['tch', 'sup'],
+      agenda: 'تبادل الخبرات في استراتيجيات التعلّم النشط\nأمثلة تقويم تكويني سريع داخل الحصة\nدرس تطبيقي وزيارات تبادلية',
+      cause: 'غلبة الإلقاء على الحصة\nضعف التحقق من فهم الطلاب أثناء الدرس\nقلة تبادل الخبرات بين المعلمين',
+      mech: 'درس تطبيقي من معلم متميز\nزيارات تبادلية بين معلمي القسم\nمشاركة نماذج أوراق العمل والأنشطة',
+      sol: 'استراتيجية تعلّم نشط واحدة على الأقل في كل حصة\nتقويم تكويني قصير بعد كل جزء من الدرس\nزيارة تبادلية واحدة لكل معلم خلال الشهر',
+      res: 'تحسن بنود الاستراتيجيات والتقويم في الزيارات الصفية\nبنك أنشطة مشترك لكل قسم',
+      decs: [['تنفيذ درس تطبيقي في التعلّم النشط', 'المشرف التعليمي', 14], ['زيارة تبادلية لكل معلم', 'جميع المعلمين', 30]] },
+    { type: 'اجتماع الخدمات المساندة', title: 'النظافة والصيانة والنقل والسلامة', att: ['adm', 'log'],
+      agenda: 'البلاغات المفتوحة في التطبيق وزمن إغلاقها\nنتائج جولات النظافة اليومية والأسبوعية\nالحافلات والنقل: الأعطال والسلامة والمرافقون\nنتائج جولة السلامة الشهرية والطفايات ومخارج الطوارئ',
+      cause: 'تأخر إغلاق بعض البلاغات\nانخفاض نظافة بعض المرافق في أوقات معينة\nأعطال في الحافلات أو نقص المرافقين\nبنود سلامة تحتاج معالجة (طفايات، إنارة طوارئ)',
+      mech: 'بلاغات الخدمات المساندة بالصور في التطبيق\nجولات النظافة وتقاريرها\nجولة السلامة الشهرية التي تحوّل كل خلل إلى بلاغ',
+      sol: 'إغلاق البلاغ العاجل خلال 24 ساعة والعادي خلال 3 أيام\nجدول نظافة واضح لكل عامل ومتابعة حمادة اليومية\nفحص أسبوعي للحافلات وكشف بأسماء الطلاب مع المرافق\nمعالجة بنود السلامة قبل الجولة القادمة',
+      res: 'متوسط نظافة 90% فأكثر\nإغلاق 95% من البلاغات في موعدها\nجولة سلامة بنسبة 100%',
+      decs: [['معالجة البلاغات المفتوحة المتأخرة', 'إبراهيم أيوب', 3], ['فحص الحافلات وتوثيقه', 'إبراهيم أيوب', 7], ['تنفيذ جولة السلامة الشهرية', 'إبراهيم أيوب', 30]] },
+    { type: 'اجتماع الإدارة الأسبوعي', title: 'انضباط المعلمين: الحضور ودخول الحصص والمناوبة', att: ['adm'],
+      agenda: 'تقرير غياب وتأخر المعلمين الشهري\nرصد دخول المعلمين الحصص\nالمناوبة والإشراف والطابور\nحصص الانتظار وعدالة توزيعها',
+      cause: 'التأخر عن بداية الحصة\nالغياب عن المناوبة أو الإشراف\nكثرة حصص الانتظار على معلمين بعينهم',
+      mech: 'رصد دخول الحصص في التطبيق\nسجل المناوبة والإشراف\nتقرير المعلمين الشهري للموارد البشرية',
+      sol: 'تنبيه المعلم عند أول تأخر ومساءلة عند التكرار\nتوزيع حصص الانتظار آلياً حسب النصاب\nمتابعة المناوبين يومياً',
+      res: 'انخفاض التأخر عن الحصص 50%\nالتزام كامل بالمناوبة والإشراف',
+      decs: [['متابعة يومية لدخول الحصص', 'الوكيل', 7], ['رفع التقرير الشهري للموارد البشرية', 'الوكيل', 30]] },
+    { type: 'لجنة التوجيه والإرشاد', title: 'التأخر الصباحي وخروج الطلاب من الفصل', att: ['adm', 'cns'],
+      agenda: 'إحصائية التأخر الصباحي الأسبوعية\nخروج الطلاب من الفصل ومدته\nالطلاب الأكثر تكراراً',
+      cause: 'تأخر النقل أو الاستيقاظ\nكثرة الخروج لدورات المياه والمقصف أثناء الحصص',
+      mech: 'سجل المتأخرين الصباحي في التطبيق\nسجل الخروج من الفصل ومدته في ملف الطالب',
+      sol: 'إشعار ولي الأمر عند التأخر الثالث\nتحديد الخروج بطالب واحد في الحصة\nتحفيز الفصول الأكثر انضباطاً',
+      res: 'خفض التأخر الصباحي 40%\nخفض متوسط مدة الخروج من الفصل',
+      decs: [['إشعار أولياء أمور المتأخرين المتكررين', 'الموجه الطلابي', 7]] },
+    { type: 'اجتماع المعلمين', title: 'التعليم عن بُعد للمرحلة الابتدائية عبر كلاسيرا', att: ['adm', 'tch'],
+      agenda: 'الجدول الطارئ وأوقات الحصص\nحضور الطلاب في الفصول الافتراضية\nالواجبات والتقويم عن بُعد',
+      cause: 'ضعف حضور بعض الطلاب في الفصول الافتراضية\nمشكلات تقنية في الدخول',
+      mech: 'تقارير كلاسيرا اليومية والفصول الافتراضية\nالتواصل مع أولياء الأمور',
+      sol: 'بدء الحصة في وقتها وتسجيل الحضور\nواجب قصير لكل حصة\nالتواصل مع ولي أمر الطالب الغائب',
+      res: 'حضور 90% في الفصول الافتراضية',
+      decs: [['متابعة تقرير كلاسيرا اليومي', 'الوكيل', 7]] },
+    { type: 'لجنة التميز', title: 'تفعيل الشراكة مع الأسرة (برنامج وصل)', att: ['adm', 'cns'],
+      agenda: 'تشكيل مجلس أولياء الأمور «وصل»\nقنوات التواصل مع الأسرة\nاستبانة رضا أولياء الأمور',
+      cause: 'ضعف مشاركة بعض الأسر في متابعة أبنائهم',
+      mech: 'رسائل واتساب من التطبيق\nصفحة ولي الأمر ونقاط التحفيز',
+      sol: 'لقاء شهري لمجلس وصل\nاستبانة رضا في نهاية كل فصل',
+      res: 'نسبة رضا أولياء الأمور 85% فأكثر',
+      decs: [['الإعداد لأول لقاء لمجلس وصل', 'الوكيل', 14]] },
+    { type: 'اجتماع الإدارة الأسبوعي', title: 'تجربة الإخلاء الوهمي والاستعداد للاختبارات', att: ['adm', 'log'],
+      agenda: 'خطة الإخلاء ونقاط التجمع والمسؤوليات\nموعد التجربة وتقييمها\nجداول الاختبارات واللجان والملاحظين',
+      cause: 'الحاجة لتوثيق تجربة إخلاء كل فصل دراسي\nتنظيم اللجان والملاحظين',
+      mech: 'جولة السلامة الشهرية\nتوزيع الملاحظين حسب الجدول',
+      sol: 'تنفيذ تجربة إخلاء وتوثيقها بالصور والزمن\nجدول ملاحظة عادل',
+      res: 'إخلاء المبنى في أقل من 3 دقائق\nاختبارات منظمة بلا ملاحظات',
+      decs: [['تنفيذ تجربة الإخلاء وتوثيقها', 'إبراهيم أيوب', 14], ['إعداد جدول الملاحظين', 'مدير الأقسام', 14]] }
+  ];
   function viewMtg() {
     h(BK + '<h1>📝 محاضر الاجتماعات واللجان</h1><div id="mtb"><div class="loading">جارٍ التحميل…</div></div>');
     var draw = function (j) {
       var b = document.getElementById('mtb'); if (!b) return;
       var late = j.decs.filter(function (d) { return d.late; }).length, open = j.decs.filter(function (d) { return d.st !== 'منفّذ'; }).length;
       var html = '<div class="ptabs">' + [['new', '➕ محضر جديد'], ['min', 'المحاضر (' + j.mins.length + ')'], ['dec', 'متابعة القرارات (' + open + (late ? ' · متأخر ' + late : '') + ')']].map(function (t) { return '<button class="btn small ' + (MTG.tab === t[0] ? '' : 'ghost') + '" data-mt="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
-      var dl = '<datalist id="mtnames">' + j.names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
+      var names = j.people.map(function (p) { return p.n; });
       if (MTG.tab === 'new') {
-        html += dl + '<div class="card"><div class="toolbar" style="gap:6px;flex-wrap:wrap"><label>النوع <select id="mty">' + j.types.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label><label>التاريخ <input type="date" id="mtd" value="' + todayISO() + '"></label><label>الوقت <input type="time" id="mtt"></label></div>' +
-          '<input id="mtp" placeholder="المكان" style="width:100%;margin:6px 0;box-sizing:border-box"><input id="mth" list="mtnames" placeholder="رئيس الاجتماع" style="width:100%;margin:6px 0;box-sizing:border-box">' +
-          '<textarea id="mta" placeholder="الحضور (افصل بين الأسماء بفاصلة)" style="width:100%;min-height:50px;box-sizing:border-box"></textarea><input id="mtx" placeholder="الغائبون (اختياري)" style="width:100%;margin:6px 0;box-sizing:border-box">' +
-          '<textarea id="mtg" placeholder="جدول الأعمال (كل بند في سطر)" style="width:100%;min-height:70px;box-sizing:border-box"></textarea><textarea id="mts" placeholder="المناقشات (كل نقطة في سطر)" style="width:100%;min-height:90px;margin-top:6px;box-sizing:border-box"></textarea>' +
-          '<h3 style="margin:10px 0 4px">القرارات (تتحول لمهام متابعة)</h3><div id="mtdl"></div><button class="btn small ghost" id="mtadd">➕ قرار</button>' +
-          '<div><button class="btn" id="mtsv" style="margin-top:10px">💾 حفظ المحضر وإنشاء PDF</button></div></div>';
+        var ta = function (id, ph, h) { return '<label class="q">' + ph + '</label><textarea id="' + id + '" style="width:100%;min-height:' + (h || 70) + 'px;box-sizing:border-box" placeholder="كل نقطة في سطر"></textarea>'; };
+        html += '<datalist id="mtnames">' + names.concat(['جميع المعلمين']).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><datalist id="mttitles">' + MTG_TPL.map(function (t) { return '<option value="' + esc(t.title) + '">'; }).join('') + '</datalist>' +
+          '<div class="card"><label class="q">📋 قالب جاهز (اختياري)</label><select id="mttp" style="width:100%"><option value="">— بدون قالب —</option>' + MTG_TPL.map(function (t, i) { return '<option value="' + i + '">' + esc(t.type + ': ' + t.title) + '</option>'; }).join('') + '</select>' +
+          '<div class="muted" style="font-size:12.5px">القالب يعبّئ العنوان وجدول الأعمال والأسباب والآليات والحلول والنتائج والقرارات والحضور، وكلها قابلة للتعديل.</div></div>' +
+          '<div class="card"><div class="toolbar" style="gap:6px;flex-wrap:wrap"><label>النوع <select id="mty">' + j.types.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label><label>التاريخ <input type="date" id="mtd" value="' + todayISO() + '"></label><label>الوقت <input type="time" id="mtt"></label>' +
+          '<label>المكان <select id="mtp">' + j.places.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '</select></label></div>' +
+          '<input id="mtti" list="mttitles" placeholder="عنوان الاجتماع" style="width:100%;margin:8px 0;box-sizing:border-box">' +
+          '<label>رئيس / المسؤول عن الاجتماع <select id="mth">' + names.map(function (n) { return '<option' + (n === j.me ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' +
+          '<label class="q">👥 الحضور (اختر المعنيين)</label><div class="toolbar" style="gap:5px;flex-wrap:wrap"><button class="btn small ghost" data-pk="adm">الإدارة</button><button class="btn small ghost" data-pk="tch">كل المعلمين</button><button class="btn small ghost" data-pk="all">الكل</button><button class="btn small ghost" data-pk="none">إلغاء التحديد</button></div>' +
+          '<div id="mtpl" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 10px;margin:6px 0;max-height:260px;overflow:auto;border:1px solid #e3e8ec;border-radius:10px;padding:6px">' + j.people.map(function (p, i) { return '<label style="font-size:14px"><input type="checkbox" class="mpc" value="' + i + '"> ' + esc(p.n) + ' <small class="muted">' + esc(p.r) + '</small></label>'; }).join('') + '</div>' +
+          '<input id="mtx" placeholder="الغائبون (اختياري)" style="width:100%;margin:6px 0;box-sizing:border-box">' +
+          ta('mtg', '🗂️ جدول الأعمال') + ta('mtc', '❓ الأسباب') + ta('mtm', '⚙️ الآليات') + ta('mts', '💡 الحلول') + ta('mtn', '💬 المناقشات (اختياري)', 50) + ta('mtr', '📈 النتائج المتوقعة / مؤشرات القياس') +
+          '<h3 style="margin:10px 0 4px">✅ القرارات (تتحول لمهام متابعة)</h3><div id="mtdl"></div><button class="btn small ghost" id="mtadd">➕ قرار</button>' +
+          '<div class="muted" style="font-size:12.5px;margin-top:8px">عند الحفظ تظهر لوحة التوقيع الحي للمسؤول عن الاجتماع، ثم يُنشأ المحضر PDF بتوقيعه.</div>' +
+          '<div><button class="btn" id="mtsv" style="margin-top:8px">✍️ توقيع المسؤول وحفظ المحضر</button></div></div>';
       } else if (MTG.tab === 'min') {
-        html += j.mins.length ? j.mins.map(function (m) { return '<div class="card" style="padding:9px 12px"><b>' + esc(m.type) + '</b> · ' + esc(m.d) + ' <small class="muted">' + esc(m.no) + '</small><div style="font-size:13px" class="muted">الحضور: ' + esc(m.att) + '</div><div class="vbtns" style="margin-top:5px"><a class="btn small ghost" target="_blank" rel="noopener" href="' + safeUrl(m.pdf) + '">📄 المحضر PDF</a></div></div>'; }).join('') : '<div class="infoline">لا توجد محاضر بعد.</div>';
+        html += j.mins.length ? j.mins.map(function (m) { return '<div class="card" style="padding:9px 12px"><b>' + esc(m.type) + '</b>' + (m.title ? ' – ' + esc(m.title) : '') + ' · ' + esc(m.d) + ' <small class="muted">' + esc(m.no) + ' · ' + esc(m.place) + '</small><div style="font-size:13px" class="muted">الحضور: ' + esc(m.att) + '</div><div class="vbtns" style="margin-top:5px"><a class="btn small ghost" target="_blank" rel="noopener" href="' + safeUrl(m.pdf) + '">📄 المحضر PDF</a></div></div>'; }).join('') : '<div class="infoline">لا توجد محاضر بعد.</div>';
       } else {
         html += j.decs.length ? j.decs.map(function (d) {
           return '<div class="card" style="padding:9px 12px;border-inline-start:5px solid ' + (d.st === 'منفّذ' ? 'var(--green)' : d.late ? '#c0392b' : '#d4a017') + '"><div style="font-size:14.5px">' + esc(d.txt) + '</div><small class="muted">' + esc(d.type) + ' ' + esc(d.d) + ' · المسؤول: <b>' + esc(d.who || '—') + '</b> · الموعد: ' + esc(d.due || '—') + (d.late ? ' · <b style="color:#c0392b">متأخر</b>' : '') + '</small>' +
@@ -1435,18 +1525,35 @@
       }
       b.innerHTML = html;
       b.querySelectorAll('[data-mt]').forEach(function (x) { x.onclick = function () { MTG.tab = x.dataset.mt; draw(j); }; });
-      b.querySelectorAll('[data-dd]').forEach(function (x) { x.onclick = function () { var note = prompt('ملاحظة المتابعة (اختياري):', '') ; if (note === null) return; api('mtgDec', { id: x.dataset.dd, st: x.dataset.st, note: note }, 60000).then(function (r) { toast('✓ حُدّث القرار'); draw(r); }).catch(apiErr('mtb')); }; });
-      if (MTG.tab === 'new') {
-        var box = document.getElementById('mtdl'), row = function () { var d = document.createElement('div'); d.className = 'mtr'; d.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap;margin-bottom:5px'; d.innerHTML = '<input class="mdt" placeholder="نص القرار" style="flex:3;min-width:180px"><input class="mdw" list="mtnames" placeholder="المسؤول" style="flex:1;min-width:120px"><input class="mdd" type="date" style="flex:1;min-width:130px">'; box.appendChild(d); };
-        row(); row(); document.getElementById('mtadd').onclick = row;
-        document.getElementById('mtsv').onclick = function () {
-          var btn = this, decs = Array.prototype.map.call(box.querySelectorAll('.mtr'), function (r) { return { txt: r.querySelector('.mdt').value, who: r.querySelector('.mdw').value, due: r.querySelector('.mdd').value }; }).filter(function (x) { return x.txt.trim(); });
-          var v = function (id) { return document.getElementById(id).value; };
-          if (!v('mta').trim()) return toast('اكتب أسماء الحضور'); btn.disabled = true; btn.textContent = '⏳ جارٍ إنشاء المحضر…';
-          api('mtgSave', { type: v('mty'), d: v('mtd'), at: v('mtt'), place: v('mtp'), head: v('mth'), att: v('mta'), absn: v('mtx'), agenda: v('mtg'), disc: v('mts'), decs: decs }, 120000)
-            .then(function (r) { toast('✓ حُفظ المحضر وأُنشئ PDF'); MTG.tab = 'min'; draw(r); }).catch(function (e) { btn.disabled = false; btn.textContent = '💾 حفظ المحضر وإنشاء PDF'; apiErr('mtb')(e); });
-        };
-      }
+      b.querySelectorAll('[data-dd]').forEach(function (x) { x.onclick = function () { var note = prompt('ملاحظة المتابعة (اختياري):', ''); if (note === null) return; api('mtgDec', { id: x.dataset.dd, st: x.dataset.st, note: note }, 60000).then(function (r) { toast('✓ حُدّث القرار'); draw(r); }).catch(apiErr('mtb')); }; });
+      if (MTG.tab !== 'new') return;
+      var box = document.getElementById('mtdl'), row = function (v) { v = v || []; var d = document.createElement('div'); d.className = 'mtr'; d.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap;margin-bottom:5px';
+        d.innerHTML = '<input class="mdt" placeholder="نص القرار" style="flex:3;min-width:180px"><input class="mdw" list="mtnames" placeholder="المسؤول" style="flex:1;min-width:120px"><input class="mdd" type="date" style="flex:1;min-width:130px">';
+        d.querySelector('.mdt').value = v[0] || ''; d.querySelector('.mdw').value = v[1] || ''; d.querySelector('.mdd').value = v[2] || ''; box.appendChild(d); };
+      row(); row(); document.getElementById('mtadd').onclick = function () { row(); };
+      var cbs = b.querySelectorAll('.mpc'), pick = function (k, on) {
+        cbs.forEach(function (c) { var p = j.people[+c.value], m = k === 'all' || (k === 'adm' && MTG_ADM.indexOf(p.r) >= 0) || (k === 'tch' && /^معلم/.test(p.r)) || (k === 'log' && /الخدمات المساندة/.test(p.r)) || (k === 'cns' && /الموجه/.test(p.r)) || (k === 'sup' && p.r === 'المشرف التعليمي'); if (k === 'none') c.checked = false; else if (m) c.checked = on !== false; });
+      };
+      b.querySelectorAll('[data-pk]').forEach(function (x) { x.onclick = function () { pick(x.dataset.pk); }; });
+      var set = function (id, v) { var e = document.getElementById(id); if (e) e.value = v || ''; };
+      document.getElementById('mttp').onchange = function () {
+        var t = MTG_TPL[+this.value]; if (!t) return;
+        set('mty', t.type); set('mtti', t.title); set('mtg', t.agenda); set('mtc', t.cause); set('mtm', t.mech); set('mts', t.sol); set('mtr', t.res);
+        pick('none'); (t.att || []).forEach(function (k) { pick(k); });
+        box.innerHTML = ''; (t.decs || []).forEach(function (dc) { var dd = new Date(); dd.setDate(dd.getDate() + (dc[2] || 7)); row([dc[0], dc[1], dd.toISOString().slice(0, 10)]); }); row();
+        toast('✓ عُبّئ القالب، عدّله كما تريد');
+      };
+      document.getElementById('mtsv').onclick = function () {
+        var v = function (id) { return document.getElementById(id).value; };
+        var att = Array.prototype.filter.call(cbs, function (c) { return c.checked; }).map(function (c) { return j.people[+c.value].n; });
+        if (!att.length) return toast('اختر الحضور');
+        var decs = Array.prototype.map.call(box.querySelectorAll('.mtr'), function (r) { return { txt: r.querySelector('.mdt').value, who: r.querySelector('.mdw').value, due: r.querySelector('.mdd').value }; }).filter(function (x) { return x.txt.trim(); });
+        if (!v('mtg').trim() && !decs.length) return toast('اكتب جدول الأعمال أو القرارات');
+        sigPad('توقيع المسؤول عن الاجتماع – ' + v('mth'), function (img) {
+          return api('mtgSave', { type: v('mty'), title: v('mtti'), d: v('mtd'), at: v('mtt'), place: v('mtp'), head: v('mth'), att: att, absn: v('mtx'), agenda: v('mtg'), cause: v('mtc'), mech: v('mtm'), sol: v('mts'), disc: v('mtn'), res: v('mtr'), decs: decs, img: img }, 120000)
+            .then(function (r) { toast('✓ حُفظ المحضر وأُنشئ PDF بالتوقيع'); MTG.tab = 'min'; draw(r); });
+        });
+      };
     };
     api('mtgList', {}, 60000).then(draw).catch(apiErr('mtb'));
   }
