@@ -395,57 +395,58 @@
     w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 1200);
   }
 
-  // ---------- الاختبارات النهائية – لجنة التحكم والضبط ----------
+  // ---------- الاختبارات النهائية – لجنة التحكم والضبط (للإدارة ورئيس اللجنة فقط) ----------
   function exD(iso) { return String(iso).split('-').reverse().join('/'); }
+  function exGroup(d) { var K = {}; d.rows.forEach(function (r) { var o = K[r.c] = K[r.c] || { r: r, f: {} }; (o.f[r.p] = o.f[r.p] || []).push(r); }); return K; }
+  function exNames(L) { return (L || []).map(function (r) { return r.t ? esc(r.t) : '<span style="color:#c0392b">نقص</span>'; }).join('<br>') || '—'; }
+  function exWaText(J, d, t) {
+    var L = d.rows.filter(function (r) { return r.t === t; });
+    return 'السلام عليكم أ. ' + t + '\nلجنتك في اختبارات الفصل الدراسي الأول – ' + d.day + ' ' + exD(d.iso) + ':\n' +
+      L.map(function (r) { return '• لجنة ' + r.c + (r.room ? ' (' + r.room + ')' : '') + ' – الفترة ' + (r.p == 1 ? 'الأولى ' : 'الثانية ') + (d.time[r.p] || '') + ' – ' + r.subj; }).join('\n') +
+      '\nمدة الاختبار ' + (J.min || 120) + ' دقيقة (' + (d.time.all || '') + ')، وفي كل لجنة مراقبان. نأمل الحضور قبل البداية بعشر دقائق والتوقيع على كشف المراقبة.\nلجنة التحكم والضبط – مدارس الأمجاد العالمية';
+  }
   function viewExams() {
     var J = null, sel = '', tab = 'day', $ = function (id) { return document.getElementById(id); };
     h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>📝 الاختبارات النهائية</h1><div id="exb"><div class="loading">جارٍ التحميل…</div></div>');
-    var staff = function () { return J.role !== 'teacher'; };
-    var dayCard = function (d) {
-      var cls = {}; d.rows.forEach(function (r) { (cls[r.c] = cls[r.c] || { r: r, p: {} }).p[r.p] = r; });
-      var keys = Object.keys(cls).sort(function (a, b) { return a - b; });
-      var notes = d.rows.filter(function (r) { return r.note; });
+    var dayCard = function (d, wa) {
+      var K = exGroup(d), keys = Object.keys(K).sort(function (a, b) { return a - b; });
+      var names = []; d.rows.forEach(function (r) { if (r.t && names.indexOf(r.t) < 0) names.push(r.t); });
+      var short = d.rows.filter(function (r) { return !r.t; }).length;
       return '<div class="card"><b>' + esc(d.day) + ' ' + esc(exD(d.iso)) + '</b><div class="muted" style="font-size:13px">' +
-        (d.g1 ? 'الصفوف 4–8: ' + esc(d.g1) : 'الصفوف 4–8: لا اختبار') + ' · ' + (d.g2 ? 'الصفوف 9–12: ' + esc(d.g2) : 'الصفوف 9–12: لا اختبار') +
-        '<br>الحصة 4: ' + esc(d.time[4] || '—') + ' · الحصة 5: ' + esc(d.time[5] || '—') + '</div>' +
-        (keys.length ? '<div class="tscroll" style="overflow-x:auto"><table class="vt" style="width:100%;font-size:13px;font-weight:400;border-spacing:8px 6px"><thead><tr><th>اللجنة</th><th>الصفوف</th><th>الطلاب</th><th>المادة</th><th>ملاحظ الحصة 4</th><th>ملاحظ الحصة 5</th></tr></thead><tbody>' +
-          keys.map(function (k) { var x = cls[k], r = x.r; return '<tr><td><b>' + esc(k) + '</b>' + (r.room ? '<br><span class="muted">' + esc(r.room) + '</span>' : '') + '</td><td>' + esc(r.grades.join('، ')) + '</td><td>' + esc(r.n) + '</td><td>' + esc(r.subj) + '</td><td>' + esc((x.p[4] || {}).t || '—') + '</td><td>' + esc((x.p[5] || {}).t || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted">لا لجان في هذا اليوم.</p>') +
-        (notes.length ? '<div style="margin-top:6px;font-size:13px"><b>حصص بديلة:</b><br>' + notes.map(function (r) { return '• ' + esc(r.t) + ': ' + esc(r.note); }).join('<br>') + '</div>' : '') + '</div>';
+        'الصفوف 4–8: ' + esc(d.g1 || 'لا اختبار') + ' · الصفوف 9–12: ' + esc(d.g2 || 'لا اختبار') +
+        '<br>مدة الاختبار ' + (J.min || 120) + ' دقيقة: ' + esc(d.time.all || '') + ' · الفترة الأولى ' + esc(d.time[1] || '') + ' · الفترة الثانية ' + esc(d.time[2] || '') + '</div>' +
+        (short ? '<div class="chip" style="margin-top:6px;background:#fdecea;color:#c0392b">نقص ' + short + ' مراقب – عدّله في الملف ثم «إصدار PDF جديد»</div>' : '') +
+        (keys.length ? '<div class="tscroll" style="overflow-x:auto"><table class="vt" style="width:100%;font-size:13px;font-weight:400;border-spacing:8px 6px"><thead><tr><th>اللجنة</th><th>الصفوف</th><th>الطلاب</th><th>المادة</th><th>مراقبا الفترة الأولى</th><th>مراقبا الفترة الثانية</th></tr></thead><tbody>' +
+          keys.map(function (k) { var x = K[k], r = x.r; return '<tr><td><b>' + esc(k) + '</b>' + (r.room ? '<br><span class="muted">' + esc(r.room) + '</span>' : '') + '</td><td>' + esc(r.grades.join('، ')) + '</td><td>' + esc(r.n) + '</td><td>' + esc(r.subj) + '</td><td>' + exNames(x.f[1]) + '</td><td>' + exNames(x.f[2]) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted">لا لجان في هذا اليوم.</p>') +
+        (wa && names.length ? '<details style="margin-top:8px"><summary><b>📲 إبلاغ المراقبين عبر واتساب (' + names.length + ')</b></summary><div class="muted" style="font-size:12px;margin:4px 0">اضغط اسم المعلم ثم «إرسال» في واتساب (مجاني).</div><div class="vtools" style="flex-wrap:wrap">' +
+          names.map(function (t) { var ph = (J.ph || {})[t]; return ph ? '<a class="btn small ghost" style="border-color:#25D366;color:#128C7E" target="_blank" rel="noopener" href="https://wa.me/' + esc(ph) + '?text=' + encodeURIComponent(exWaText(J, d, t)) + '">' + esc(t) + '</a>' : '<span class="btn small ghost" style="opacity:.5">' + esc(t) + ' (لا جوال)</span>'; }).join('') + '</div></details>' : '') + '</div>';
     };
     var draw = function () {
       if (!J || !$('exb')) return;
-      var html = '';
-      if (staff()) {
-        html += '<div class="card"><div class="muted" style="font-size:13px">رئيس لجنة التحكم والضبط: <b>' + esc(J.head) + '</b> · الأعضاء: ' + esc(J.ctrl.join('، ')) + '<br>المشرفون اليوميون: ' + esc(J.sup.join('، ')) +
-          '<br>لجان الابتدائي (8–10) عن بُعد، فلا يُوزَّع عليها ملاحظون.</div>' +
-          (J.saved ? '<div class="chip ok" style="margin-top:6px">✓ التوزيع معتمد' + (J.pdfAt ? ' · آخر PDF: ' + esc(J.pdfAt) : '') + '</div>' : '<div class="chip" style="margin-top:6px;background:#fff3cd">مسودة تلقائية – لم يُعتمد بعد</div>') +
-          '<div class="vtools" style="margin-top:8px;flex-wrap:wrap">' + (J.role === 'mgr' || J.role === 'head' ? '<button class="btn" id="exsave">' + (J.saved ? '🔄 إعادة التوزيع واعتماده' : '✅ اعتماد التوزيع') + '</button>' : '') +
-          (J.pdf ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(J.pdf) + '">📄 PDF المعتمد (للتوقيع والأرشفة)</a>' : '') +
-          (J.saved && (J.role === 'mgr' || J.role === 'head') ? '<button class="btn ghost" id="expdf">🔄 إصدار PDF جديد</button>' : '') +
-          '<button class="btn ghost" id="exprint">🖨️ طباعة سريعة</button>' + (J.saved && (J.role === 'mgr' || J.role === 'head') ? '<button class="btn ghost" id="exmail">📧 إرسال لجان اليوم المختار للمعلمين</button>' : '') +
-          (J.url ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(J.url) + '">📄 الملف (للتعديل اليدوي)</a>' : '') + '</div></div>' +
-          '<div class="vtools" style="flex-wrap:wrap;margin-bottom:8px"><button class="btn small' + (tab === 'day' ? '' : ' ghost') + '" data-tab="day">التوزيع اليومي</button><button class="btn small' + (tab === 'all' ? '' : ' ghost') + '" data-tab="all">كل الأيام</button><button class="btn small' + (tab === 'com' ? '' : ' ghost') + '" data-tab="com">اللجان والطلاب</button><button class="btn small' + (tab === 'load' ? '' : ' ghost') + '" data-tab="load">عدد حصص كل ملاحظ</button></div>';
-        if (tab === 'day') html += '<div class="vtools" style="flex-wrap:wrap;margin-bottom:8px">' + J.days.map(function (d) { return '<button class="btn small' + (d.iso === sel ? '' : ' ghost') + '" data-d="' + d.iso + '">' + esc(d.day) + ' ' + esc(exD(d.iso).slice(0, 5)) + '</button>'; }).join('') + '</div>' + dayCard(J.days.filter(function (d) { return d.iso === sel; })[0] || J.days[0]);
-        if (tab === 'all') html += J.days.map(dayCard).join('');
-        if (tab === 'com') html += J.committees.map(function (c) { return '<details class="card"><summary><b>لجنة ' + c.no + '</b> – الصفوف ' + esc(c.grades.join('، ')) + ' – ' + c.n + ' طالباً' + (c.remote ? ' (ابتدائي – عن بُعد)' : '') + (c.room ? ' – ' + esc(c.room) : '') + '</summary>' +
-          (c.st ? '<div class="tscroll" style="overflow-x:auto"><table class="vt" style="width:100%;font-size:13px;font-weight:400"><thead><tr><th>رقم الجلوس</th><th>الطالب</th><th>الصف</th></tr></thead><tbody>' + c.st.map(function (s) { return '<tr><td>' + esc(s.seat) + '</td><td>' + esc(s.n) + '</td><td>' + esc(s.g) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') + '</details>'; }).join('');
-        if (tab === 'load') { var L = {}; J.days.forEach(function (d) { d.rows.forEach(function (r) { if (r.t) L[r.t] = (L[r.t] || 0) + 1; }); });
-          html += '<div class="card"><table class="vt" style="width:100%;font-size:13px;font-weight:400"><thead><tr><th>الملاحظ</th><th>عدد الحصص</th></tr></thead><tbody>' + Object.keys(L).sort(function (a, b) { return L[b] - L[a] || a.localeCompare(b, 'ar'); }).map(function (t) { return '<tr><td>' + esc(t) + '</td><td>' + L[t] + '</td></tr>'; }).join('') + '</tbody></table></div>'; }
-      } else {
-        var mine = J.days.filter(function (d) { return d.rows.length; });
-        html += '<div class="card"><b>لجاني في الاختبارات النهائية</b>' + (J.saved ? '' : '<div class="muted" style="font-size:13px">التوزيع لم يُعتمد بعد وقد يتغير.</div>') + '</div>' +
-          (mine.length ? mine.map(function (d) { return '<div class="card"><b>' + esc(d.day) + ' ' + esc(exD(d.iso)) + '</b>' + d.rows.map(function (r) { return '<div style="margin-top:6px">لجنة <b>' + esc(r.c) + '</b>' + (r.room ? ' – ' + esc(r.room) : '') + ' · الحصة ' + esc(r.p) + ' (' + esc(d.time[r.p] || '') + ')<br><span class="muted">' + esc(r.subj) + ' · ' + esc(r.n) + ' طالباً</span>' + (r.note ? '<br><small>' + esc(r.note) + '</small>' : '') + '</div>'; }).join('') + '</div>'; }).join('') : '<div class="okbox">لا توجد لك ملاحظة في اللجان.</div>') +
-          '<div class="card muted" style="font-size:13px">احضر إلى اللجنة قبل بداية الاختبار بعشر دقائق، واستلم الأسئلة من لجنة التحكم والضبط.</div>';
-      }
+      var mg = J.role === 'mgr' || J.role === 'head', html = '<div class="card"><div class="muted" style="font-size:13px">رئيس لجنة التحكم والضبط: <b>' + esc(J.head) + '</b> · الأعضاء: ' + esc(J.ctrl.join('، ')) + '<br>المشرفون اليوميون: ' + esc(J.sup.join('، ')) +
+        '<br>مراقبان في كل لجنة في كل فترة (لجنة 7 مراقب واحد). لجان الابتدائي (8–10) عن بُعد.<br>🔒 هذا القسم للوكيل والمشرف والمدير ورئيس لجنة التحكم والضبط فقط.</div>' +
+        (J.saved ? '<div class="chip ok" style="margin-top:6px">✓ التوزيع معتمد' + (J.pdfAt ? ' · آخر PDF: ' + esc(J.pdfAt) : '') + '</div>' : '<div class="chip" style="margin-top:6px;background:#fff3cd">مسودة تلقائية – لم يُعتمد بعد</div>') +
+        '<div class="vtools" style="margin-top:8px;flex-wrap:wrap">' + (mg ? '<button class="btn" id="exsave">' + (J.saved ? '🔄 إعادة التوزيع واعتماده' : '✅ اعتماد التوزيع') + '</button>' : '') +
+        (J.pdf ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(J.pdf) + '">📄 PDF المعتمد (للتوقيع والأرشفة)</a>' : '') +
+        (J.saved && mg ? '<button class="btn ghost" id="expdf">🔄 إصدار PDF جديد</button>' : '') +
+        '<button class="btn ghost" id="exprint">🖨️ طباعة سريعة</button>' + (J.saved && mg ? '<button class="btn ghost" id="exmail">📧 إرسال لجان اليوم المختار بالبريد</button>' : '') +
+        (J.url ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(J.url) + '">📄 الملف (للتعديل اليدوي)</a>' : '') + '</div></div>' +
+        '<div class="vtools" style="flex-wrap:wrap;margin-bottom:8px"><button class="btn small' + (tab === 'day' ? '' : ' ghost') + '" data-tab="day">التوزيع اليومي</button><button class="btn small' + (tab === 'all' ? '' : ' ghost') + '" data-tab="all">كل الأيام</button><button class="btn small' + (tab === 'com' ? '' : ' ghost') + '" data-tab="com">اللجان والطلاب</button><button class="btn small' + (tab === 'load' ? '' : ' ghost') + '" data-tab="load">عدد فترات كل مراقب</button></div>';
+      if (tab === 'day') html += '<div class="vtools" style="flex-wrap:wrap;margin-bottom:8px">' + J.days.map(function (d) { return '<button class="btn small' + (d.iso === sel ? '' : ' ghost') + '" data-d="' + d.iso + '">' + esc(d.day) + ' ' + esc(exD(d.iso).slice(0, 5)) + '</button>'; }).join('') + '</div>' + dayCard(J.days.filter(function (d) { return d.iso === sel; })[0] || J.days[0], true);
+      if (tab === 'all') html += J.days.map(function (d) { return dayCard(d, false); }).join('');
+      if (tab === 'com') html += J.committees.map(function (c) { return '<details class="card"><summary><b>لجنة ' + c.no + '</b> – الصفوف ' + esc(c.grades.join('، ')) + ' – ' + c.n + ' طالباً' + (c.remote ? ' (ابتدائي – عن بُعد)' : '') + (c.room ? ' – ' + esc(c.room) : '') + '</summary>' +
+        (c.st ? '<div class="tscroll" style="overflow-x:auto"><table class="vt" style="width:100%;font-size:13px;font-weight:400"><thead><tr><th>رقم الجلوس</th><th>الطالب</th><th>الصف</th></tr></thead><tbody>' + c.st.map(function (s) { return '<tr><td>' + esc(s.seat) + '</td><td>' + esc(s.n) + '</td><td>' + esc(s.g) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') + '</details>'; }).join('');
+      if (tab === 'load') { var L = {}; J.days.forEach(function (d) { d.rows.forEach(function (r) { if (r.t) L[r.t] = (L[r.t] || 0) + 1; }); });
+        html += '<div class="card"><div class="muted" style="font-size:12px">الفترة = ساعة واحدة.</div><table class="vt" style="width:100%;font-size:13px;font-weight:400"><thead><tr><th>المراقب</th><th>عدد الفترات</th></tr></thead><tbody>' + Object.keys(L).sort(function (a, b) { return L[b] - L[a] || a.localeCompare(b, 'ar'); }).map(function (t) { return '<tr><td>' + esc(t) + '</td><td>' + L[t] + '</td></tr>'; }).join('') + '</tbody></table></div>'; }
       $('exb').innerHTML = html;
       Array.prototype.forEach.call(document.querySelectorAll('#exb [data-d]'), function (b) { b.onclick = function () { sel = b.getAttribute('data-d'); draw(); }; });
       Array.prototype.forEach.call(document.querySelectorAll('#exb [data-tab]'), function (b) { b.onclick = function () { tab = b.getAttribute('data-tab'); draw(); }; });
       if ($('exsave')) $('exsave').onclick = function () {
-        if (!confirm(J.saved ? 'إعادة التوزيع تحذف التوزيع المعتمد والتعديلات اليدوية عليه. متابعة؟' : 'اعتماد التوزيع التلقائي وحفظه؟')) return;
+        if (!confirm(J.saved ? 'إعادة التوزيع تحذف التوزيع المعتمد والتعديلات اليدوية عليه. متابعة؟' : 'اعتماد التوزيع التلقائي وإصدار PDF للتوقيع؟')) return;
         $('exsave').disabled = true; toast('⏳ جارٍ التوزيع وإصدار PDF المعتمد…', 60000);
         var win = window.open('', '_blank'); try { win.document.write('<p dir="rtl" style="font-family:Tahoma;padding:30px">⏳ جارٍ إصدار PDF المعتمد للتوقيع…</p>'); } catch (x) {}
         api('exSave', {}, 180000).then(function (j) {
-          toast('✓ اعتُمد التوزيع (' + j.n + ' حصة ملاحظة)' + (j.pdf ? ' وصدر PDF للطباعة والتوقيع' : ''), 7000);
+          toast('✓ اعتُمد التوزيع (' + j.n + ' فترة مراقبة)' + (j.short ? ' – نقص ' + j.short : '') + (j.pdf ? ' وصدر PDF للطباعة والتوقيع' : ''), 8000);
           if (j.pdf && win) win.location.href = j.pdf; else if (win) win.close();
           load();
         }).catch(function (e) { if (win) win.close(); if (e.auth) return logout(true); toast('⚠️ ' + e.message, 8000); if ($('exsave')) $('exsave').disabled = false; });
@@ -458,8 +459,8 @@
       };
       if ($('exmail')) $('exmail').onclick = function () {
         var d = J.days.filter(function (x) { return x.iso === sel; })[0] || J.days[0];
-        if (!confirm('إرسال لجان يوم ' + d.day + ' ' + exD(d.iso) + ' لكل ملاحظ بالبريد؟')) return;
-        api('exMail', { date: d.iso }, 120000).then(function (j) { toast('✓ أُرسل إلى ' + j.sent + ' معلماً' + (j.miss && j.miss.length ? ' – بلا بريد: ' + j.miss.join('، ') : ''), 8000); }).catch(function (e) { toast('⚠️ ' + e.message, 8000); });
+        if (!confirm('إرسال لجان يوم ' + d.day + ' ' + exD(d.iso) + ' لكل مراقب بالبريد؟')) return;
+        api('exMail', { date: d.iso }, 120000).then(function (j) { toast('✓ أُرسل إلى ' + j.sent + ' مراقباً' + (j.miss && j.miss.length ? ' – بلا بريد: ' + j.miss.join('، ') : ''), 8000); }).catch(function (e) { toast('⚠️ ' + e.message, 8000); });
       };
       if ($('exprint')) $('exprint').onclick = function () { exPrint(J, tab === 'day' ? J.days.filter(function (d) { return d.iso === sel; }) : J.days); };
     };
@@ -473,20 +474,21 @@
   function exPrint(J, days) {
     var w = window.open('', '_blank'); if (!w) return toast('اسمح بالنوافذ المنبثقة للطباعة', 6000);
     var base = location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, '');
+    var sg = function (L) { return (L || []).map(function () { return '<div class="n2">&nbsp;</div>'; }).join(''); };
+    var nm = function (L) { return (L || []).map(function (r) { return '<div class="n2">' + (r.t ? esc(r.t) : 'نقص') + '</div>'; }).join(''); };
     var body = days.map(function (d) {
-      var cls = {}; d.rows.forEach(function (r) { (cls[r.c] = cls[r.c] || { r: r, p: {} }).p[r.p] = r; });
-      var keys = Object.keys(cls).sort(function (a, b) { return a - b; }), notes = d.rows.filter(function (r) { return r.note; });
-      return '<div class="pg"><div class="hd"><img src="' + logoData(base) + '" alt=""><div><div class="ar">مدارس الأمجاد العالمية – قسم البنين</div><div class="en"><span class="box">AL-AMJAD</span> AL-AMJAD INTERNATIONAL SCHOOLS</div><div class="tg">Learning for the life</div></div><div style="margin-inline-start:auto;font-size:12px;color:#3d6b22;font-weight:bold">لجنة التحكم والضبط</div></div>' +
-        '<h1>توزيع الملاحظين – اختبارات الفصل الدراسي الأول 2026/2027</h1><div class="sub">' + esc(d.day) + ' ' + esc(exD(d.iso)) + ' · الصفوف 4–8: ' + esc(d.g1 || 'لا اختبار') + ' · الصفوف 9–12: ' + esc(d.g2 || 'لا اختبار') + ' · الحصة 4: ' + esc(d.time[4] || '') + ' · الحصة 5: ' + esc(d.time[5] || '') + '</div>' +
-        '<table><tr><th>اللجنة</th><th>المقر</th><th>الصفوف</th><th>عدد الطلاب</th><th>المادة</th><th>ملاحظ الحصة 4</th><th>توقيع</th><th>ملاحظ الحصة 5</th><th>توقيع</th></tr>' +
-        keys.map(function (k) { var x = cls[k], r = x.r; return '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(r.room || '') + '</td><td>' + esc(r.grades.join('، ')) + '</td><td>' + esc(r.n) + '</td><td>' + esc(r.subj) + '</td><td>' + esc((x.p[4] || {}).t || '') + '</td><td style="width:70px"></td><td>' + esc((x.p[5] || {}).t || '') + '</td><td style="width:70px"></td></tr>'; }).join('') + '</table>' +
-        (notes.length ? '<p style="font-size:12px"><b>حصص بديلة:</b> ' + notes.map(function (r) { return esc(r.t) + ': ' + esc(r.note); }).join(' · ') + '</p>' : '') +
+      var K = exGroup(d), keys = Object.keys(K).sort(function (a, b) { return a - b; });
+      return '<div class="pg"><div class="hd"><img src="' + logoData(base) + '" alt=""><div><div class="ar">مدارس الأمجاد العالمية – قسم البنين</div><div class="en"><span class="box">AL-AMJAD</span> AL-AMJAD INTERNATIONAL SCHOOLS</div><div class="tg">Learning for the life</div></div><div style="margin-inline-start:auto;font-size:12px;color:#3d6b22;font-weight:bold">لجنة التحكم والضبط<br>وكالة شؤون الطلاب</div></div>' +
+        '<h1>كشف توزيع المراقبين – اختبارات الفصل الدراسي الأول 2026/2027</h1><div class="sub">' + esc(d.day) + ' ' + esc(exD(d.iso)) + ' · الصفوف 4–8: ' + esc(d.g1 || 'لا اختبار') + ' · الصفوف 9–12: ' + esc(d.g2 || 'لا اختبار') + '<br>مدة الاختبار ' + (J.min || 120) + ' دقيقة: ' + esc(d.time.all || '') + ' · الفترة الأولى ' + esc(d.time[1] || '') + ' · الفترة الثانية ' + esc(d.time[2] || '') + '</div>' +
+        '<table><tr><th>اللجنة</th><th>المقر</th><th>الصفوف</th><th>الطلاب</th><th>المادة</th><th>مراقبا الفترة الأولى</th><th>التوقيع</th><th>مراقبا الفترة الثانية</th><th>التوقيع</th></tr>' +
+        keys.map(function (k) { var x = K[k], r = x.r; return '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(r.room || '') + '</td><td>' + esc(r.grades.join('، ')) + '</td><td>' + esc(r.n) + '</td><td>' + esc(r.subj) + '</td><td>' + nm(x.f[1]) + '</td><td class="s">' + sg(x.f[1]) + '</td><td>' + nm(x.f[2]) + '</td><td class="s">' + sg(x.f[2]) + '</td></tr>'; }).join('') + '</table>' +
         '<p style="font-size:12px"><b>المشرفون:</b> ' + esc(J.sup.join('، ')) + ' · <b>لجنة التحكم والضبط:</b> ' + esc(J.ctrl.join('، ')) + '</p>' +
-        '<div class="sg"><div>رئيس لجنة التحكم والضبط<br>' + esc(J.head) + '<br>..........................</div><div>وكيل المدرسة<br><br>..........................</div><div>مدير المدرسة<br><br>..........................</div></div></div>';
+        '<div class="sg"><div>رئيس لجنة التحكم والضبط<br>' + esc(J.head) + '<br>..........................</div><div>وكيل المدرسة<br><br>..........................</div><div>مدير المدرسة<br><br>..........................</div><div class="st">ختم المدرسة</div></div></div>';
     }).join('');
-    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>توزيع الملاحظين</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;color:#1f2a33;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pg{page-break-after:always}.pg:last-child{page-break-after:auto}' +
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف المراقبين</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;color:#1f2a33;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pg{page-break-after:always}.pg:last-child{page-break-after:auto}' +
       '.hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #1A9BD7;padding-bottom:8px}.hd img{width:60px;height:60px;object-fit:contain}.ar{color:#1A9BD7;font-weight:bold;font-size:18px}.en{color:#1A9BD7;font-size:11px;font-family:Arial}.box{background:#8DB56B;color:#fff;font-weight:bold;padding:1px 6px;border-radius:3px}.tg{color:#8DB56B;font-style:italic;font-family:Arial;font-size:11px}' +
-      'h1{text-align:center;color:#0b4f72;font-size:18px;margin:10px 0 2px}.sub{text-align:center;font-size:12px;margin-bottom:8px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #9aa;padding:5px;font-size:12px;text-align:start}th{background:#8DB56B;color:#fff}.sg{display:flex;justify-content:space-around;margin-top:22px;font-size:13px;text-align:center}</style></head><body>' + body + '</body></html>');
+      'h1{text-align:center;color:#0b4f72;font-size:18px;margin:10px 0 2px}.sub{text-align:center;font-size:12px;margin-bottom:8px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #9aa;padding:3px 5px;font-size:12px;text-align:start}th{background:#8DB56B;color:#fff}.n2{padding:4px 0}td.s{width:80px}td.s .n2{border-bottom:1px dotted #999}td.s .n2:last-child{border-bottom:0}' +
+      '.sg{display:flex;justify-content:space-around;align-items:center;margin-top:18px;font-size:13px;text-align:center}.st{width:95px;height:95px;border:2px dashed #1A9BD7;border-radius:50%;line-height:95px;color:#1A9BD7;font-size:12px}</style></head><body>' + body + '</body></html>');
     w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 1200);
   }
 
@@ -750,7 +752,7 @@
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب', 'طلاب فصولك: الغياب والتأخر والخروج والسلوك والنقاط', 'tool'),
         tile('#/evt', 'cal', 'فعالية / رحلة', 'فصلك في رحلة أو احتفال؟ سجّلها فلا تُحسب حصتك «لم تُرصد»', 'form'),
-        (todayISO() >= '2026-12-20' && todayISO() <= '2027-01-06') || u.ex === 'head' || u.ex === 'ctrl' ? tile('#/exams', 'file', 'الاختبارات النهائية', u.ex === 'head' ? 'رئيس لجنة التحكم والضبط: اللجان وتوزيع الملاحظين واعتماده' : 'لجاني في الاختبارات: اليوم والحصة والمادة', 'tool', 't_exme') : '',
+        u.ex === 'head' ? tile('#/exams', 'file', 'الاختبارات النهائية – لجنة التحكم والضبط', 'رئيس لجنة التحكم والضبط: اللجان وتوزيع المراقبين واعتماده والطباعة', 'tool', 't_exme') : '',
         tile('#/myvis', 'clip', 'تقارير زياراتي', 'تقارير الزيارات الصفية: الاطلاع والتوقيع الحي', 'tool'),
         tile('#/mtg', 'file', 'محاضر الاجتماعات', 'اطلب اجتماعاً واكتب محضره بقالب جاهز وتوقيعك، وتابع قراراته', 'tool'),
         (!mgr && (u.del || {}).dsm) ? tile('#/dsm', 'users', 'انصراف الطلاب', 'أنت مناوب اليوم: سجّل انصراف الطلاب بلمسة (الغائب والمستأذن لا يظهران)', 'tool') : '',
@@ -813,7 +815,7 @@
         tile('#/mtg', 'file', 'محاضر الاجتماعات واللجان', 'محضر PDF، والقرارات تتحول لمهام متابعة بمسؤول وموعد', 'tool'),
         tile('#/deleg', 'users', 'تفويض الرصد', 'تفويض معلم أو إداري لرصد التأخر الصباحي ودخول المعلمين الحصص', 'tool'),
         tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool'),
-        tile('#/exams', 'file', 'الاختبارات النهائية – لجنة التحكم والضبط', 'اللجان والطلاب، توزيع الملاحظين تلقائياً حسب جدول المعلمين، الإشراف، والطباعة وإرسال اللجان للمعلمين', 'tool', 't_exme'),
+        tile('#/exams', 'file', 'الاختبارات النهائية – لجنة التحكم والضبط', 'اللجان والطلاب، مراقبان في كل لجنة حسب جدول المعلمين، PDF معتمد للتوقيع، وإبلاغ المراقبين بالبريد والواتساب', 'tool', 't_exme'),
         tile('#/sublog', 'file', 'سجل حصص الانتظار', 'سجل رسمي بالفترة للزيارات والشواهد، مع الطباعة وPDF', 'tool'),
         tile('#/visitors', 'users', 'سجل زوار المدرسة', 'من في المدرسة الآن من أولياء الأمور وزوار الشركة ولمن جاؤوا، مع إبلاغ المقصود وتسجيل الخروج وملصق QR للبوابة', 'tool', 't_gst')]) +
       (isT ? '' : grid('طلباتي (الإداريون)', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام، ويعتمده إداري آخر', 'form')])) +
