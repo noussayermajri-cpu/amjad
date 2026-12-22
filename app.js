@@ -418,9 +418,11 @@
       if (staff()) {
         html += '<div class="card"><div class="muted" style="font-size:13px">رئيس لجنة التحكم والضبط: <b>' + esc(J.head) + '</b> · الأعضاء: ' + esc(J.ctrl.join('، ')) + '<br>المشرفون اليوميون: ' + esc(J.sup.join('، ')) +
           '<br>لجان الابتدائي (8–10) عن بُعد، فلا يُوزَّع عليها ملاحظون.</div>' +
-          (J.saved ? '<div class="chip ok" style="margin-top:6px">✓ التوزيع معتمد</div>' : '<div class="chip" style="margin-top:6px;background:#fff3cd">مسودة تلقائية – لم يُعتمد بعد</div>') +
-          '<div class="vtools" style="margin-top:8px">' + (J.role === 'mgr' || J.role === 'head' ? '<button class="btn" id="exsave">' + (J.saved ? '🔄 إعادة التوزيع واعتماده' : '✅ اعتماد التوزيع') + '</button>' : '') +
-          '<button class="btn ghost" id="exprint">🖨️ طباعة / PDF</button>' + (J.saved && (J.role === 'mgr' || J.role === 'head') ? '<button class="btn ghost" id="exmail">📧 إرسال لجان اليوم المختار للمعلمين</button>' : '') +
+          (J.saved ? '<div class="chip ok" style="margin-top:6px">✓ التوزيع معتمد' + (J.pdfAt ? ' · آخر PDF: ' + esc(J.pdfAt) : '') + '</div>' : '<div class="chip" style="margin-top:6px;background:#fff3cd">مسودة تلقائية – لم يُعتمد بعد</div>') +
+          '<div class="vtools" style="margin-top:8px;flex-wrap:wrap">' + (J.role === 'mgr' || J.role === 'head' ? '<button class="btn" id="exsave">' + (J.saved ? '🔄 إعادة التوزيع واعتماده' : '✅ اعتماد التوزيع') + '</button>' : '') +
+          (J.pdf ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(J.pdf) + '">📄 PDF المعتمد (للتوقيع والأرشفة)</a>' : '') +
+          (J.saved && (J.role === 'mgr' || J.role === 'head') ? '<button class="btn ghost" id="expdf">🔄 إصدار PDF جديد</button>' : '') +
+          '<button class="btn ghost" id="exprint">🖨️ طباعة سريعة</button>' + (J.saved && (J.role === 'mgr' || J.role === 'head') ? '<button class="btn ghost" id="exmail">📧 إرسال لجان اليوم المختار للمعلمين</button>' : '') +
           (J.url ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(J.url) + '">📄 الملف (للتعديل اليدوي)</a>' : '') + '</div></div>' +
           '<div class="vtools" style="flex-wrap:wrap;margin-bottom:8px"><button class="btn small' + (tab === 'day' ? '' : ' ghost') + '" data-tab="day">التوزيع اليومي</button><button class="btn small' + (tab === 'all' ? '' : ' ghost') + '" data-tab="all">كل الأيام</button><button class="btn small' + (tab === 'com' ? '' : ' ghost') + '" data-tab="com">اللجان والطلاب</button><button class="btn small' + (tab === 'load' ? '' : ' ghost') + '" data-tab="load">عدد حصص كل ملاحظ</button></div>';
         if (tab === 'day') html += '<div class="vtools" style="flex-wrap:wrap;margin-bottom:8px">' + J.days.map(function (d) { return '<button class="btn small' + (d.iso === sel ? '' : ' ghost') + '" data-d="' + d.iso + '">' + esc(d.day) + ' ' + esc(exD(d.iso).slice(0, 5)) + '</button>'; }).join('') + '</div>' + dayCard(J.days.filter(function (d) { return d.iso === sel; })[0] || J.days[0]);
@@ -440,8 +442,19 @@
       Array.prototype.forEach.call(document.querySelectorAll('#exb [data-tab]'), function (b) { b.onclick = function () { tab = b.getAttribute('data-tab'); draw(); }; });
       if ($('exsave')) $('exsave').onclick = function () {
         if (!confirm(J.saved ? 'إعادة التوزيع تحذف التوزيع المعتمد والتعديلات اليدوية عليه. متابعة؟' : 'اعتماد التوزيع التلقائي وحفظه؟')) return;
-        $('exsave').disabled = true; toast('⏳ جارٍ التوزيع…', 20000);
-        api('exSave', {}, 120000).then(function (j) { toast('✓ اعتُمد التوزيع (' + j.n + ' حصة ملاحظة)', 5000); load(); }).catch(function (e) { if (e.auth) return logout(true); toast('⚠️ ' + e.message, 8000); if ($('exsave')) $('exsave').disabled = false; });
+        $('exsave').disabled = true; toast('⏳ جارٍ التوزيع وإصدار PDF المعتمد…', 60000);
+        var win = window.open('', '_blank'); try { win.document.write('<p dir="rtl" style="font-family:Tahoma;padding:30px">⏳ جارٍ إصدار PDF المعتمد للتوقيع…</p>'); } catch (x) {}
+        api('exSave', {}, 180000).then(function (j) {
+          toast('✓ اعتُمد التوزيع (' + j.n + ' حصة ملاحظة)' + (j.pdf ? ' وصدر PDF للطباعة والتوقيع' : ''), 7000);
+          if (j.pdf && win) win.location.href = j.pdf; else if (win) win.close();
+          load();
+        }).catch(function (e) { if (win) win.close(); if (e.auth) return logout(true); toast('⚠️ ' + e.message, 8000); if ($('exsave')) $('exsave').disabled = false; });
+      };
+      if ($('expdf')) $('expdf').onclick = function () {
+        $('expdf').disabled = true; toast('⏳ جارٍ إصدار PDF…', 60000);
+        var win = window.open('', '_blank'); try { win.document.write('<p dir="rtl" style="font-family:Tahoma;padding:30px">⏳ جارٍ إصدار PDF…</p>'); } catch (x) {}
+        api('exPdf', {}, 180000).then(function (j) { toast('✓ صدر PDF جديد بآخر تعديلات الملف', 6000); if (win) win.location.href = j.pdf; load(); })
+          .catch(function (e) { if (win) win.close(); toast('⚠️ ' + e.message, 8000); if ($('expdf')) $('expdf').disabled = false; });
       };
       if ($('exmail')) $('exmail').onclick = function () {
         var d = J.days.filter(function (x) { return x.iso === sel; })[0] || J.days[0];
