@@ -494,6 +494,54 @@
     w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 1200);
   }
 
+  // ---------- اقتراحات تطوير التطبيق ----------
+  function viewSugg() {
+    var J = null, flt = 'الكل', $ = function (id) { return document.getElementById(id); };
+    var stCol = { 'جديد': '#fff3cd', 'قيد الدراسة': '#e3f2fd', 'مقبول – سيُنفَّذ': '#e8f5e9', 'نُفِّذ': '#c8e6c9', 'غير ممكن حالياً': '#eceff1' };
+    var chip = function (s) { return '<span class="chip" style="background:' + (stCol[s] || '#eee') + ';color:#17323F">' + esc(s) + '</span>'; };
+    h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>💡 اقتراحات تطوير التطبيق</h1><div id="sgb"><div class="loading">جارٍ التحميل…</div></div>');
+    var draw = function () {
+      if (!J || !$('sgb')) return;
+      var html = '';
+      if (!J.mgr) {
+        html += '<div class="card"><div class="muted" style="font-size:13px">رأيك يهمنا: اقترح ميزة جديدة أو تحسيناً أو بلّغ عن مشكلة، وستصلك حالة اقتراحك ورد الإدارة هنا.</div>' +
+          '<label style="display:block;margin-top:10px">المجال <select id="sga" style="width:100%">' + J.areas.map(function (a) { return '<option>' + esc(a) + '</option>'; }).join('') + '</select></label>' +
+          '<label style="display:block;margin-top:8px">الأهمية <select id="sgp" style="width:100%"><option>عادي</option><option>مهم</option><option>عاجل</option></select></label>' +
+          '<label style="display:block;margin-top:8px">اقتراحك<textarea id="sgt" maxlength="2000" placeholder="مثال: أتمنى أن يصلني تنبيه قبل حصة الانتظار بخمس دقائق" style="width:100%;min-height:110px;box-sizing:border-box;margin-top:4px"></textarea></label>' +
+          '<button class="btn" id="sgs" style="margin-top:10px;width:100%">📨 إرسال الاقتراح</button></div>' +
+          '<h2 class="sec">اقتراحاتي (' + J.list.length + ')</h2>' +
+          (J.list.length ? J.list.map(function (x) { return '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>#' + esc(x.no) + ' · ' + esc(x.area) + '</b>' + chip(x.st) + '</div><div style="margin:6px 0;white-space:pre-wrap">' + esc(x.text) + '</div><div class="muted" style="font-size:12px">' + esc(x.date) + ' ' + esc(x.time) + ' · ' + esc(x.pri) + '</div>' + (x.reply ? '<div style="margin-top:8px;background:#f4f8f1;border-radius:8px;padding:8px"><b>رد الإدارة:</b> ' + esc(x.reply) + '</div>' : '') + '</div>'; }).join('') : '<div class="muted">لم ترسل اقتراحات بعد.</div>');
+      } else {
+        var cnt = {}; J.list.forEach(function (x) { cnt[x.st] = (cnt[x.st] || 0) + 1; });
+        var L = J.list.filter(function (x) { return flt === 'الكل' || x.st === flt; });
+        html += '<div class="vtools" style="flex-wrap:wrap;margin-bottom:8px">' + ['الكل'].concat(J.sts).map(function (s) { return '<button class="btn small' + (s === flt ? '' : ' ghost') + '" data-f="' + esc(s) + '">' + esc(s) + ' (' + (s === 'الكل' ? J.list.length : (cnt[s] || 0)) + ')</button>'; }).join('') + '</div>' +
+          (L.length ? L.map(function (x) {
+            return '<div class="card" data-row="' + x.row + '"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>#' + esc(x.no) + ' · ' + esc(x.name) + '</b>' + chip(x.st) + '</div>' +
+              '<div class="muted" style="font-size:12px">' + esc(x.date) + ' ' + esc(x.time) + ' · ' + esc(x.area) + ' · الأهمية: ' + esc(x.pri) + '</div>' +
+              '<div style="margin:8px 0;white-space:pre-wrap">' + esc(x.text) + '</div>' +
+              '<div class="vtools" style="flex-wrap:wrap;gap:6px"><select class="sgst">' + J.sts.map(function (s) { return '<option' + (s === x.st ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' +
+              '<label style="font-size:13px"><input type="checkbox" class="sgn" checked> إشعار المعلم بالبريد</label></div>' +
+              '<textarea class="sgr" placeholder="رد الإدارة (يظهر للمعلم)" style="width:100%;min-height:50px;box-sizing:border-box;margin-top:6px">' + esc(x.reply || '') + '</textarea>' +
+              '<button class="btn small sgsave" style="margin-top:6px">حفظ</button>' + (x.rdate ? ' <span class="muted" style="font-size:12px">آخر رد: ' + esc(x.rdate) + '</span>' : '') + '</div>';
+          }).join('') : '<div class="muted">لا توجد اقتراحات في هذا التصنيف.</div>');
+      }
+      $('sgb').innerHTML = html;
+      Array.prototype.forEach.call(document.querySelectorAll('#sgb [data-f]'), function (b) { b.onclick = function () { flt = b.getAttribute('data-f'); draw(); }; });
+      if ($('sgs')) $('sgs').onclick = function () {
+        var t = $('sgt').value.trim(); if (t.length < 5) return toast('اكتب الاقتراح بوضوح', 4000);
+        $('sgs').disabled = true;
+        api('sgAdd', { area: $('sga').value, pri: $('sgp').value, text: t }).then(function (j) { toast('✓ شكراً لك، وصل اقتراحك رقم ' + j.no, 5000); load(); })
+          .catch(function (e) { if (e.auth) return logout(true); toast('⚠️ ' + e.message, 7000); $('sgs').disabled = false; });
+      };
+      Array.prototype.forEach.call(document.querySelectorAll('#sgb .sgsave'), function (b) { b.onclick = function () {
+        var c = b.closest('[data-row]'); b.disabled = true;
+        api('sgSet', { row: +c.getAttribute('data-row'), st: c.querySelector('.sgst').value, reply: c.querySelector('.sgr').value, notify: c.querySelector('.sgn').checked ? 1 : 0 })
+          .then(function () { toast('✓ حُفظ', 3000); load(); }).catch(function (e) { toast('⚠️ ' + e.message, 7000); b.disabled = false; });
+      }; });
+    };
+    var load = function () { api('sgList', {}, 60000).then(function (j) { J = j; draw(); }).catch(function (e) { if (e.auth) return logout(true); if ($('sgb')) $('sgb').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }); };
+    load();
+  }
   function viewSubs() {
     var d0 = get('sub_preset', '') || todayISO(); set('sub_preset', '');
     var S = { date: d0, teachers: [], absent: {}, slots: null, saved: [] };
@@ -659,6 +707,7 @@
     chart: '<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',
     check: '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    bulb: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/>',
     award: '<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
     inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
     compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
@@ -750,11 +799,12 @@
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
     var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form'), ((u.del || {}).dsm ? tile('#/dsm', 'users', 'انصراف الطلاب', 'أنت مناوب اليوم: سجّل انصراف الطلاب بلمسة', 'tool') : ''), tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'تسجيل الحالة والإجراء وإبلاغ ولي الأمر', 'tool'), tile('#/srv', 'alert', 'بلاغ خدمات مساندة', 'نظافة أو صيانة أو مقصف أو سلامة: أرسل البلاغ بالصورة', 'form'), tile('#/rq', 'file', 'نماذج الخدمات', 'صرف مواد، تأمين باص، سند استلام مواد – بتوقيع حي', 'form'), tile('#/mtg', 'file', 'محاضر الاجتماعات', 'محضر بقالب جاهز وتوقيع المسؤول', 'tool')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form'), tile('#/sugg', 'bulb', 'اقتراحات تطوير التطبيق', 'اقترح ميزة أو تحسيناً أو بلّغ عن مشكلة، وتابع رد الإدارة', 'form'), ((u.del || {}).dsm ? tile('#/dsm', 'users', 'انصراف الطلاب', 'أنت مناوب اليوم: سجّل انصراف الطلاب بلمسة', 'tool') : ''), tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'تسجيل الحالة والإجراء وإبلاغ ولي الأمر', 'tool'), tile('#/srv', 'alert', 'بلاغ خدمات مساندة', 'نظافة أو صيانة أو مقصف أو سلامة: أرسل البلاغ بالصورة', 'form'), tile('#/rq', 'file', 'نماذج الخدمات', 'صرف مواد، تأمين باص، سند استلام مواد – بتوقيع حي', 'form'), tile('#/mtg', 'file', 'محاضر الاجتماعات', 'محضر بقالب جاهز وتوقيع المسؤول', 'tool')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب', 'طلاب فصولك: الغياب والتأخر والخروج والسلوك والنقاط', 'tool'),
         tile('#/evt', 'cal', 'فعالية / رحلة', 'فصلك في رحلة أو احتفال؟ سجّلها فلا تُحسب حصتك «لم تُرصد»', 'form'),
         u.ex === 'head' ? tile('#/exams', 'file', 'الاختبارات النهائية – لجنة التحكم والضبط', 'رئيس لجنة التحكم والضبط: اللجان وتوزيع المراقبين واعتماده والطباعة', 'tool', 't_exme') : '',
+        tile('#/sugg', 'bulb', 'اقتراحات تطوير التطبيق', 'اقترح ميزة أو تحسيناً أو بلّغ عن مشكلة، وتابع رد الإدارة', 'form'),
         tile('#/myvis', 'clip', 'تقارير زياراتي', 'تقارير الزيارات الصفية: الاطلاع والتوقيع الحي', 'tool'),
         tile('#/mtg', 'file', 'محاضر الاجتماعات', 'اطلب اجتماعاً واكتب محضره بقالب جاهز وتوقيعك، وتابع قراراته', 'tool'),
         (!mgr && (u.del || {}).dsm) ? tile('#/dsm', 'users', 'انصراف الطلاب', 'أنت مناوب اليوم: سجّل انصراف الطلاب بلمسة (الغائب والمستأذن لا يظهران)', 'tool') : '',
@@ -817,6 +867,7 @@
         tile('#/mtg', 'file', 'محاضر الاجتماعات واللجان', 'محضر PDF، والقرارات تتحول لمهام متابعة بمسؤول وموعد', 'tool'),
         tile('#/deleg', 'users', 'تفويض الرصد', 'تفويض معلم أو إداري لرصد التأخر الصباحي ودخول المعلمين الحصص', 'tool'),
         tile('#/subs', 'repeat', 'حصص الانتظار', 'توزيع آلي حسب جدول المعلمين ونصاب اليوم', 'tool'),
+        tile('#/sugg', 'bulb', 'اقتراحات المعلمين لتطوير التطبيق', 'ما يقترحه المعلمون والإداريون، وتصنيفه والرد عليه', 'tool', 't_sgnew'),
         tile('#/exams', 'file', 'الاختبارات النهائية – لجنة التحكم والضبط', 'اللجان والطلاب، مراقبان في كل لجنة حسب جدول المعلمين، PDF معتمد للتوقيع، وإبلاغ المراقبين بالبريد والواتساب', 'tool', 't_exme'),
         tile('#/sublog', 'file', 'سجل حصص الانتظار', 'سجل رسمي بالفترة للزيارات والشواهد، مع الطباعة وPDF', 'tool'),
         tile('#/visitors', 'users', 'سجل زوار المدرسة', 'من في المدرسة الآن من أولياء الأمور وزوار الشركة ولمن جاؤوا، مع إبلاغ المقصود وتسجيل الخروج وملصق QR للبوابة', 'tool', 't_gst')]) +
@@ -6127,6 +6178,7 @@
     if (m[1] === 'report') return viewReport();
     if (m[1] === 'subs') return viewSubs();
     if (m[1] === 'sublog') return viewSubLog();
+    if (m[1] === 'sugg') return viewSugg();
     if (m[1] === 'exams') return viewExams();
     if (m[1] === 'visits') return viewVisits(m[2]);
     if (m[1] === 'late') return viewLate();
