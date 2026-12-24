@@ -3553,7 +3553,7 @@
     var fname = ('مساءلة ' + no + ' - ' + tch).replace(/[\\/:*?"<>|]/g, '-') + '.pdf';
     var vdec = colVal(sec, row, /القرار ▼|③ القرار|^القرار$/), vkind = /إنذار|انذار/.test(vdec) ? 'إنذار كتابي' : /لفت\s*(ال)?نظر/.test(vdec) ? 'لفت نظر' : '';
     var ov = document.createElement('div'); ov.className = 'docov';
-    ov.innerHTML = '<div class="docbar"><button class="btn small" id="dpr">🖨️ طباعة</button><button class="btn small green" id="dsh">📤 إرسال PDF</button><button class="btn small ghost" id="dml">📧 للمعلم بالبريد</button>' + (vkind ? '<button class="btn small" id="dlt" style="background:' + (vkind === 'إنذار كتابي' ? '#a8322a' : '#137aab') + ';border-color:transparent">📄 خطاب ' + vkind + ' (PDF)</button><button class="btn small ghost" id="dltm">📧 الخطاب للمعلم</button>' : '') + '<button class="btn small ghost" id="ddl">⬇ حفظ PDF</button><button class="btn small ghost" id="dsg">✍️ التوقيعات</button><button class="btn small ghost" id="dcl">✕ إغلاق</button></div>' + violDocHtml(sec, row);
+    ov.innerHTML = '<div class="docbar"><button class="btn small" id="dpr">🖨️ طباعة</button><button class="btn small green" id="dsh">📤 إرسال PDF</button><button class="btn small ghost" id="dml">📧 للمعلم بالبريد</button>' + (vkind ? '<button class="btn small" id="dlt" style="background:' + (vkind === 'إنذار كتابي' ? '#a8322a' : '#137aab') + ';border-color:transparent">📄 خطاب ' + vkind + ' (PDF)</button><button class="btn small ghost" id="dltm">📧 الخطاب للمعلم</button><button class="btn small ghost" id="dlts">✍️ توقيع الخطاب</button>' : '') + '<button class="btn small ghost" id="ddl">⬇ حفظ PDF</button><button class="btn small ghost" id="dsg">✍️ التوقيعات</button><button class="btn small ghost" id="dcl">✕ إغلاق</button></div>' + violDocHtml(sec, row);
     document.body.appendChild(ov); document.body.classList.add('printdoc');
     var close = function () { ov.remove(); document.body.classList.remove('printdoc'); };
     document.getElementById('dcl').onclick = close;
@@ -3594,7 +3594,8 @@
         toast('✓ نُزّل الخطاب، وحُفظت نسخة في مجلد المساءلات (سري)', 5000);
       }).catch(function (e) { b.disabled = false; b.textContent = t; if (e.auth) { close(); return logout(true); } errMsg(e); });
     };
-    if (document.getElementById('dlt')) { document.getElementById('dlt').onclick = function () { letter(this, 0); }; document.getElementById('dltm').onclick = function () { letter(this, 1); }; }
+    if (document.getElementById('dlt')) { document.getElementById('dlt').onclick = function () { letter(this, 0); }; document.getElementById('dltm').onclick = function () { letter(this, 1); };
+      document.getElementById('dlts').onclick = function () { sigManager('vlt', no, { admin: 'نصير الماجري', dir: 'سعد سعود العتيبي', t: tch }, function () { toast('✓ حُفظ التوقيع، وسيظهر في الخطاب عند إنشائه', 4000); }); }; }
     document.getElementById('dml').onclick = function () {
       var b = this; if (!confirm('إرسال نموذج المساءلة PDF إلى بريد أ. ' + tch + '؟')) return;
       b.disabled = true; var t = b.textContent; b.textContent = '⏳ جارٍ الإرسال…';
