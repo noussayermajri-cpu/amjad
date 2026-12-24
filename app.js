@@ -391,7 +391,7 @@
       L.map(function (x, i) { return '<tr>' + [i + 1, esc(x.day) + ' ' + f(x.date), esc(x.p), esc(x.c), esc(x.s), esc(x.t), esc(x.sub || '—'), subLogSt(x), esc(x.rec || '—'), esc(x.by)].map(function (v) { return '<td>' + v + '</td>'; }).join('') + (sig ? '<td style="width:95px;height:24px"></td>' : '') + '</tr>'; }).join('') + '</tbody></table>' +
       '<div class="two"><div><h2>عدد الحصص لكل معلم منتظر</h2><table><tr><th>المعلم</th><th>عدد الحصص</th></tr>' + S.by.map(function (x) { return '<tr><td>' + esc(x.t) + '</td><td>' + x.n + '</td></tr>'; }).join('') + '</table></div>' +
       '<div><h2>عدد حصص الغياب لكل معلم غائب</h2><table><tr><th>المعلم</th><th>عدد الحصص</th></tr>' + S.ab.map(function (x) { return '<tr><td>' + esc(x.t) + '</td><td>' + x.n + '</td></tr>'; }).join('') + '</table></div></div>' +
-      '<div class="sg"><div>وكيل شؤون المعلمين<br><br>..........................</div><div>مدير الأقسام<br><br>..........................</div><div>ختم المدرسة<br><br>&nbsp;</div></div></body></html>');
+      '<div class="sg"><div>وكيل شؤون المعلمين<br><br>..........................</div><div>مدير الأقسام<br><br>..........................</div></div></body></html>');
     w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 1200);
   }
 
@@ -485,7 +485,7 @@
         keys.map(function (k) { var x = K[k], r = x.r; return '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(r.room || '') + '</td><td>' + esc(r.grades.join('، ')) + '</td><td>' + esc(r.n) + '</td><td>' + esc(r.subj) + '</td><td>' + nm(x.f[1]) + '</td><td class="s">' + sg(x.f[1]) + '</td></tr>'; }).join('') + '</table>' +
         (d.rows.some(function (r) { return r.t && r.note; }) ? '<p style="font-size:12px"><b>ملاحظات:</b> ' + d.rows.filter(function (r) { return r.t && r.note; }).map(function (r) { return 'لجنة ' + esc(r.c) + ' – ' + esc(r.t) + ': ' + esc(r.note); }).join(' · ') + '</p>' : '') +
         '<p style="font-size:12px"><b>المشرفون:</b> ' + esc(J.sup.join('، ')) + ' · <b>لجنة التحكم والضبط:</b> ' + esc(J.ctrl.join('، ')) + '</p>' +
-        '<div class="sg"><div>رئيس لجنة التحكم والضبط<br>' + esc(J.head) + '<br>..........................</div><div>وكيل المدرسة<br><br>..........................</div><div>مدير المدرسة<br><br>..........................</div><div class="st">ختم المدرسة</div></div></div>';
+        '<div class="sg"><div>رئيس لجنة التحكم والضبط<br>' + esc(J.head) + '<br>..........................</div><div>وكيل المدرسة<br><br>..........................</div><div>مدير المدرسة<br><br>..........................</div></div></div>';
     }).join('');
     w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف المراقبين</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;color:#1f2a33;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pg{page-break-after:always}.pg:last-child{page-break-after:auto}' +
       '.hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #1A9BD7;padding-bottom:8px}.hd img{width:60px;height:60px;object-fit:contain}.ar{color:#1A9BD7;font-weight:bold;font-size:18px}.en{color:#1A9BD7;font-size:11px;font-family:Arial}.box{background:#8DB56B;color:#fff;font-weight:bold;padding:1px 6px;border-radius:3px}.tg{color:#8DB56B;font-style:italic;font-family:Arial;font-size:11px}' +
