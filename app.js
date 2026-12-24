@@ -797,9 +797,10 @@
     var S = {};
     // المعلم
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
+    var cttT = mgr ? tile('#/ctt', 'cal', 'جدول الفصول', 'الجدول الأسبوعي لكل فصل: المادة والمعلم في كل حصة، مع الحصة الحالية، وطباعة جدول فصل أو كل الفصول', 'tool') : '';
     var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form'), tile('#/sugg', 'bulb', 'اقتراحات تطوير التطبيق', 'اقترح ميزة أو تحسيناً أو بلّغ عن مشكلة، وتابع رد الإدارة', 'form'), ((u.del || {}).dsm ? tile('#/dsm', 'users', 'انصراف الطلاب', 'أنت مناوب اليوم: سجّل انصراف الطلاب بلمسة', 'tool') : ''), tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'تسجيل الحالة والإجراء وإبلاغ ولي الأمر', 'tool'), tile('#/srv', 'alert', 'بلاغ خدمات مساندة', 'نظافة أو صيانة أو مقصف أو سلامة: أرسل البلاغ بالصورة', 'form'), tile('#/rq', 'file', 'نماذج الخدمات', 'صرف مواد، تأمين باص، سند استلام مواد – بتوقيع حي', 'form'), tile('#/mtg', 'file', 'محاضر الاجتماعات', 'محضر بقالب جاهز وتوقيع المسؤول', 'tool')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT, cttT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form'), tile('#/sugg', 'bulb', 'اقتراحات تطوير التطبيق', 'اقترح ميزة أو تحسيناً أو بلّغ عن مشكلة، وتابع رد الإدارة', 'form'), ((u.del || {}).dsm ? tile('#/dsm', 'users', 'انصراف الطلاب', 'أنت مناوب اليوم: سجّل انصراف الطلاب بلمسة', 'tool') : ''), tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'تسجيل الحالة والإجراء وإبلاغ ولي الأمر', 'tool'), tile('#/srv', 'alert', 'بلاغ خدمات مساندة', 'نظافة أو صيانة أو مقصف أو سلامة: أرسل البلاغ بالصورة', 'form'), tile('#/rq', 'file', 'نماذج الخدمات', 'صرف مواد، تأمين باص، سند استلام مواد – بتوقيع حي', 'form'), tile('#/mtg', 'file', 'محاضر الاجتماعات', 'محضر بقالب جاهز وتوقيع المسؤول', 'tool')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب', 'طلاب فصولك: الغياب والتأخر والخروج والسلوك والنقاط', 'tool'),
         tile('#/evt', 'cal', 'فعالية / رحلة', 'فصلك في رحلة أو احتفال؟ سجّلها فلا تُحسب حصتك «لم تُرصد»', 'form'),
@@ -813,7 +814,7 @@
         mgr ? '' : tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'),
         hasForm('absence') ? fTile(m.forms.filter(function (f) { return f.key === 'absence'; })[0]) : '']) +
       grid('طلباتي', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form')]) +
-      (mgr ? grid('المدرسة الآن', 'monitor', [opsT, tdayT_, deptT]) : '') +
+      (mgr ? grid('المدرسة الآن', 'monitor', [opsT, tdayT_, deptT, cttT]) : '') +
       (mgr ? '' : vGroups('tch'));
     // الطالب
     S.stu = grid('رصد الطلاب', 'upload', m.forms.filter(function (f) { return f.key === 'behavior' || (f.key === 'absence' && !isT); }).map(fTile)) +
@@ -846,7 +847,7 @@
     S.gen = (isGmH || isSecH || mgr) ? grid('التعاميم', 'inbox', [cirT]) +
       (isGmH ? grid('إشراف المدير العام', 'globe', [opsT, tile('#/gm', 'file', 'قرار المدير العام في المساءلات', 'رأي المدير العام للمجمع وقراره النهائي وتوقيعه بعد قرار الإدارة', 'tool', 't_gm'), tile('#/risk', 'alert', 'الطلاب المعرّضون للخطر', 'من تكرر غيابه أو تأخره أو خروجه أو مشكلاته السلوكية', 'tool'), tile('#/report', 'chart', 'تقارير الأداء (أسبوعي / شهري)', 'قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة', 'tool'), tile('#/teacher', 'users', 'ملف المعلم الشامل', 'حضوره ومناوباته ومساءلاته وزياراته وكلاسيرا في صفحة واحدة', 'tool'), tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool')]) : '') +
       (isSecH ? grid('الغيابات والمساءلات', 'shield', [vT('abs_teach'), vT('tch_abs'), vT('tch_viol'), m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '']) : '') : '';
-    S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT, deptT]) + '<div id="kpis"></div>' +
+    S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT, deptT, cttT]) + '<div id="kpis"></div>' +
       grid('الإدخال', 'upload', m.forms.filter(function (f) { return !/^(absence|behavior)$/.test(f.key); }).map(fTile)) +
       grid('مهام مدير الأقسام', 'brief', [
         tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool'),
@@ -2578,6 +2579,73 @@
     });
     Object.keys(D).forEach(function (k) { D[k].tch.sort(function (a, b) { return b.rows.length - a.rows.length; }); });
     return D;
+  }
+  // ---------- جدول الفصول (أسبوعي لكل فصل، مع الطباعة) ----------
+  var CTT_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'], cttCur = '';
+  function cttClasses(j) {
+    var S = {}; j.sch.forEach(function (x) { String(x[4]).split(/\s*\/\s*/).forEach(function (c) { c = c.trim(); if (c) S[c] = 1; }); });
+    return Object.keys(S).sort(function (a, b) { return (parseInt(a, 10) - parseInt(b, 10)) || a.localeCompare(b); });
+  }
+  function cttGrid(j, cls) {
+    var G = {}, maxP = 0;
+    j.sch.forEach(function (x) {
+      var cs = String(x[4]).split(/\s*\/\s*/).map(function (c) { return c.trim(); }); if (cs.indexOf(cls) < 0) return;
+      var k = x[1] + '|' + x[2]; (G[k] = G[k] || []).push({ t: x[0], s: x[3], with: cs.length > 1 ? cs.join(' / ') : '' }); if (+x[2] > maxP) maxP = +x[2];
+    });
+    var n = 0; Object.keys(G).forEach(function (k) { n += G[k].length; });
+    return { G: G, maxP: Math.max(maxP, 6), n: n };
+  }
+  function cttTime(j, cls, p) { if (parseInt(cls, 10) <= 6) return ''; var b = (j.bell || []).filter(function (x) { return String(x.p) === String(p); })[0]; return b ? b.a + '–' + b.b : ''; }
+  function viewCtt() {
+    h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>🗓️ جدول الفصول</h1><div id="ctb"><div class="loading">جارٍ تحميل الجدول…</div></div>');
+    document.body.classList.add('wide');
+    var draw = function () {
+      var b = document.getElementById('ctb'); if (!b || !ttData) return;
+      var j = ttData, L = cttClasses(j); if (!cttCur || L.indexOf(cttCur) < 0) cttCur = L[0] || '';
+      var g = cttGrid(j, cttCur), todayWd = j.holiday ? 0 : j.wd, nowM = (function () { var d = rNow(); return d.getHours() * 60 + d.getMinutes(); })();
+      var curP = ''; (j.bell || []).forEach(function (x) { var a = String(x.a).split(':'), e = String(x.b).split(':'); if (a.length > 1 && nowM >= +a[0] * 60 + +a[1] && nowM < +e[0] * 60 + +e[1]) curP = String(x.p); });
+      var html = '<div class="vtools" style="flex-wrap:wrap;margin-bottom:8px">' + L.map(function (c) { return '<button class="btn small' + (c === cttCur ? '' : ' ghost') + '" data-c="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
+        '<div class="vtools" style="flex-wrap:wrap;margin-bottom:8px"><button class="btn small ghost" id="ctp">🖨️ طباعة جدول ' + esc(cttCur) + '</button><button class="btn small ghost" id="cta">🖨️ طباعة جداول كل الفصول</button></div>' +
+        '<div class="card"><b>فصل ' + esc(cttCur) + '</b> <span class="muted" style="font-size:13px">· ' + g.n + ' حصة في الأسبوع' + (parseInt(cttCur, 10) <= 6 ? ' · ابتدائي (عن بُعد)' : '') + '</span>' +
+        '<div class="tscroll" style="overflow-x:auto;margin-top:8px"><table class="vt" style="width:100%;font-size:13px;font-weight:400;border-collapse:collapse;min-width:640px"><thead><tr><th style="padding:6px">اليوم</th>';
+      for (var p = 1; p <= g.maxP; p++) html += '<th style="padding:6px">الحصة ' + p + (cttTime(j, cttCur, p) ? '<br><small class="muted" dir="ltr" style="unicode-bidi:isolate">' + esc(cttTime(j, cttCur, p)) + '</small>' : '') + '</th>';
+      html += '</tr></thead><tbody>';
+      CTT_DAYS.forEach(function (dn, i) {
+        var wd = i + 1, today = wd === todayWd;
+        html += '<tr' + (today ? ' style="background:#eef7fc"' : '') + '><td style="padding:6px;font-weight:700;white-space:nowrap">' + dn + (today ? ' <span class="chip ok" style="font-size:11px">اليوم</span>' : '') + '</td>';
+        for (var p = 1; p <= g.maxP; p++) {
+          var L2 = g.G[wd + '|' + p] || [], now = today && curP === String(p);
+          html += '<td style="padding:6px;border:1px solid #e3e9ee;vertical-align:top;' + (now ? 'outline:3px solid #8DB56B;' : '') + (L2.length ? '' : 'background:#fafafa;') + '">' + (L2.length ? L2.map(function (x) { return '<b>' + esc(x.s) + '</b><br><span class="muted" style="font-size:12px">أ. ' + esc(x.t) + '</span>' + (x.with ? '<br><small style="color:#8e44ad">مع ' + esc(x.with) + '</small>' : ''); }).join('<hr style="margin:4px 0;border:0;border-top:1px dashed #ccc">') : '<span class="muted">—</span>') + '</td>';
+        }
+        html += '</tr>';
+      });
+      html += '</tbody></table></div></div>';
+      b.innerHTML = html;
+      Array.prototype.forEach.call(b.querySelectorAll('[data-c]'), function (x) { x.onclick = function () { cttCur = x.getAttribute('data-c'); draw(); }; });
+      document.getElementById('ctp').onclick = function () { cttPrint(j, [cttCur]); };
+      document.getElementById('cta').onclick = function () { cttPrint(j, L); };
+    };
+    if (ttData && Date.now() - ttAt < 600000) draw();
+    api('ttAll', {}, 60000).then(function (j) { ttData = j; ttAt = Date.now(); draw(); }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('ctb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  function cttPrint(j, classes) {
+    var w = window.open('', '_blank'); if (!w) return toast('اسمح بالنوافذ المنبثقة للطباعة', 6000);
+    var base = location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, '');
+    var body = classes.map(function (cls) {
+      var g = cttGrid(j, cls), rows = '';
+      var head = '<tr><th>اليوم</th>'; for (var p = 1; p <= g.maxP; p++) head += '<th>الحصة ' + p + (cttTime(j, cls, p) ? '<br><small dir="ltr" style="unicode-bidi:isolate">' + esc(cttTime(j, cls, p)) + '</small>' : '') + '</th>'; head += '</tr>';
+      CTT_DAYS.forEach(function (dn, i) {
+        rows += '<tr><td class="d">' + dn + '</td>';
+        for (var p = 1; p <= g.maxP; p++) { var L2 = g.G[(i + 1) + '|' + p] || []; rows += '<td>' + L2.map(function (x) { return '<b>' + esc(x.s) + '</b><br><span>' + esc(x.t) + '</span>'; }).join('<hr>') + '</td>'; }
+        rows += '</tr>';
+      });
+      return '<div class="pg"><div class="hd"><img src="' + logoData(base) + '" alt=""><div><div class="ar">مدارس الأمجاد العالمية – قسم البنين</div><div class="en"><span class="box">AL-AMJAD</span> AL-AMJAD INTERNATIONAL SCHOOLS</div><div class="tg">Learning for the life</div></div><div style="margin-inline-start:auto;font-size:12px;color:#3d6b22;font-weight:bold">وكالة شؤون الطلاب<br>العام الدراسي 2026 – 2027</div></div>' +
+        '<h1>الجدول الدراسي – فصل ' + esc(cls) + '</h1><div class="sub">' + g.n + ' حصة في الأسبوع' + (parseInt(cls, 10) <= 6 ? ' · ابتدائي (عن بُعد)' : '') + '</div><table>' + head + rows + '</table></div>';
+    }).join('');
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>جدول الفصول</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;color:#1f2a33;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pg{page-break-after:always}.pg:last-child{page-break-after:auto}' +
+      '.hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #1A9BD7;padding-bottom:8px}.hd img{width:60px;height:60px;object-fit:contain}.ar{color:#1A9BD7;font-weight:bold;font-size:18px}.en{color:#1A9BD7;font-size:11px;font-family:Arial}.box{background:#8DB56B;color:#fff;font-weight:bold;padding:1px 6px;border-radius:3px}.tg{color:#8DB56B;font-style:italic;font-family:Arial;font-size:11px}' +
+      'h1{text-align:center;color:#0b4f72;font-size:22px;margin:12px 0 2px}.sub{text-align:center;font-size:12px;margin-bottom:10px;color:#555}table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{border:1px solid #9aa;padding:7px 4px;font-size:12.5px;text-align:center;vertical-align:middle;height:58px}th{background:#8DB56B;color:#fff;height:auto}td.d{background:#eef5e7;font-weight:bold}td span{font-size:11px;color:#555}hr{border:0;border-top:1px dashed #aaa;margin:3px 0}</style></head><body>' + body + '</body></html>');
+    w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 1200);
   }
   function viewDepts() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
@@ -6263,6 +6331,7 @@
     if (m[1] === 'sublog') return viewSubLog();
     if (m[1] === 'sugg') return viewSugg();
     if (m[1] === 'rmt') return viewRmt();
+    if (m[1] === 'ctt') return viewCtt();
     if (m[1] === 'exams') return viewExams();
     if (m[1] === 'visits') return viewVisits(m[2]);
     if (m[1] === 'late') return viewLate();
