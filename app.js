@@ -3697,7 +3697,7 @@
     h(back + '<h1>🛡️ الحضور والمناوبة والطابور</h1>' +
       '<div class="card"><div class="toolbar" style="gap:8px;flex-wrap:wrap"><label>اليوم <input type="date" id="dud" value="' + D.date + '"></label>' +
       '<button class="btn small ghost" id="dur">↻ تحديث</button> <a class="btn small ghost" id="dus" target="_blank" rel="noopener" href="#">✏️ تعديل جدول المناوبة</a></div>' +
-      '<div class="muted" style="font-size:13px">علّم على كل معلم: موجود أو غير موجود. عند «غير موجود» أو «متأخر» يمكنك إرسال مساءلة عدم الالتزام مباشرة إلى بريده.</div></div>' +
+      '<div class="muted" style="font-size:13px">علّم على كل معلم: موجود أو غير موجود. عند «غير موجود» أو «متأخر» يمكنك إرسال مساءلة عدم الالتزام مباشرة إلى بريده. المعلم الغائب اليوم لا يظهر في الطابور ولا الإشراف ولا المناوبة.</div></div>' +
       '<div id="duack"></div><div id="dub"><div class="loading">جارٍ التحميل…</div></div>');
     ackCard();
     document.getElementById('dud').onchange = function () { D.date = this.value || todayISO(); load(); };
@@ -3730,6 +3730,7 @@
       }).join('') + '</div>';
       var cur = PARTS.filter(function (x) { return x[0] === D.tab; })[0] || ['', ''];
       html += '<div class="duhead">' + esc(cur[1]) + '</div>';
+      if (D.tab !== 'حضور الدوام' && j.hid && j.hid[D.tab] && j.hid[D.tab].length) html += '<div class="card" style="border-inline-start:5px solid #95a5a6;font-size:13.5px">🚫 <b>غائبون اليوم – لا يُرصدون هنا:</b> ' + j.hid[D.tab].map(function (t) { var a = (j.absent || []).filter(function (x) { return x.t === t; })[0]; return 'أ. ' + esc(t) + (a ? ' <small class="muted">(' + esc(a.src === 'حضور الدوام' ? 'غير موجود في الحضور' : 'مسجّل في غياب المعلمين') + ')</small>' : ''); }).join('، ') + '<div class="muted" style="font-size:12px;margin-top:3px">حتى لا تصدر للمعلم الغائب أكثر من مساءلة. يكفي رصد غيابه في «الحضور والغياب والتأخر».</div></div>';
       j.groups.forEach(function (g, gi) {
         if (g.type !== D.tab) return;
         html += '<h2 class="sec">' + (TIC[g.type] || '•') + ' ' + esc(g.type) + (g.place && g.place !== 'جميع المراحل' ? ' – ' + esc(g.place) : '') + (g.type === 'الطابور الصباحي' || g.type === 'حضور الدوام' ? ' <small class="muted">' + g.slots.length + ' معلم</small>' : '') +
