@@ -120,7 +120,7 @@
     var sent = 0;
     return pending.reduce(function (p, e) {
       return p.then(function () {
-        return api('submit', { formKey: e.formKey, answers: e.answers, visitedPages: e.visitedPages, clientId: e.clientId })
+        return api('submit', { formKey: e.formKey, answers: e.answers, visitedPages: e.visitedPages, clientId: e.clientId, rmt: e.rmt, rmtC: e.rmtC, rmtP: e.rmtP })
           .then(function () { dequeue(e.clientId); sent++; })
           .catch(function (err) {
             if (err.auth) throw err;
@@ -825,6 +825,7 @@
         tile('#/dsm', 'users', 'انصراف الطلاب نهاية اليوم', 'من استُلم ومتى ومن المستلم، ومن تأخر استلامه', 'tool'),
         tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'زيارات العيادة والإجراء وإبلاغ ولي الأمر بواتساب', 'tool'),
         tile('#/passdur', 'chart', 'مدة الخروج من الفصل', 'كم دقيقة قضاها الطلاب خارج الفصل في دورة المياه والمقصف والإدارة، برسم بياني', 'tool'),
+        tile('#/rmt', 'monitor', 'الحضور عن بُعد – غير المتفاعلين', 'طلاب دخلوا الحصة عن بُعد ولم يتفاعلوا (نائم، لم يرد، الكاميرا مغلقة)، سُجّلوا غياب حصة، مع واتساب ولي الأمر', 'tool'),
         tile('#/missing', 'alert', 'غير موجودين في الفصل', 'طلاب حاضرون في المدرسة ولم يُوجدوا في حصصهم، يبلّغ عنهم المعلم بضغطة من رصد الغياب', 'tool', 't_mis'),
         tile('#/kiosksetup', 'monitor', 'الشاشات الذكية في الفصول', 'تهيئة شاشة كل فصل ورموز دخول المعلمين: غياب، خروج طلاب، نجوم، مرآة الفصل', 'tool'),
         tile('#/honor', 'award', 'لوحة الشرف ونقاط التحفيز', 'ترتيب الطلاب والفصول، نجوم الأسبوع والشهر وشهاداتهم، ورابط شاشة العرض', 'tool'),
@@ -2111,6 +2112,69 @@
       };
     });
   }
+  // ===== الحضور عن بُعد: حاضر غير متفاعل (يُسجَّل غياب حصة مع السبب) =====
+  var RMT_R = ['لم يرد على النداء', 'الكاميرا والمايك مغلقان طوال الحصة', 'نائم / غير موجود أمام الجهاز', 'خرج من الحصة قبل نهايتها', 'دخل متأخراً كثيراً', 'لم يشارك ولم يحل المطلوب'];
+  function rmtClass() { var m = String(absClass()).match(/(\d+)/); return !!m && +m[1] <= 6; }
+  function bindAbsRmt(cols, names, sum) {
+    var pc = cols.filter(function (c) { return c.k === 'p'; })[0]; if (!pc) return;
+    Array.prototype.forEach.call($app.querySelectorAll('[data-rmt]'), function (b) {
+      b.onclick = function () {
+        var ri = +b.dataset.rmt, n = names[ri], box = $app.querySelector('[data-rb="' + ri + '"]'), R = F.answers.__rmt || {};
+        if (R[n]) { // إلغاء
+          delete R[n]; F.answers.__rmt = R;
+          var a0 = (F.answers[pc.it.id] || []).filter(function (x) { return x !== n; }); if (a0.length) F.answers[pc.it.id] = a0; else delete F.answers[pc.it.id];
+          saveDraft(); return renderPage();
+        }
+        if (box.innerHTML) { box.innerHTML = ''; return; }
+        box.innerHTML = '<div style="border:1.5px solid #8e44ad;border-radius:10px;padding:8px;margin-top:6px;background:#faf5fd"><div style="font-size:13px;font-weight:700;margin-bottom:6px">اختر السبب (تُحسب الحصة غياباً):</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' + RMT_R.map(function (x, i) { return '<button type="button" class="absb" data-rr="' + i + '" style="font-size:12.5px;padding:8px 4px">' + esc(x) + '</button>'; }).join('') + '</div>' +
+          '<input type="text" class="rmtn" maxlength="300" placeholder="ملاحظة إضافية (اختياري)" style="width:100%;margin-top:6px;box-sizing:border-box"></div>';
+        Array.prototype.forEach.call(box.querySelectorAll('[data-rr]'), function (x) {
+          x.onclick = function () {
+            cols.forEach(function (c) { var a = F.answers[c.it.id]; if (Array.isArray(a)) { a = a.filter(function (y) { return y !== n; }); if (a.length) F.answers[c.it.id] = a; else delete F.answers[c.it.id]; } });
+            F.answers[pc.it.id] = (F.answers[pc.it.id] || []).concat([n]);
+            R[n] = { r: RMT_R[+x.dataset.rr], note: box.querySelector('.rmtn').value.trim() }; F.answers.__rmt = R;
+            saveDraft(); renderPage(); toast('😴 سُجّل ' + n.split(' ')[0] + ' حاضراً غير متفاعل (غياب حصة)', 3500);
+          };
+        });
+      };
+    });
+  }
+  function rmtPayload(ans) {
+    var R = F.answers.__rmt || {}, all = []; Object.keys(ans).forEach(function (k) { if (Array.isArray(ans[k])) all = all.concat(ans[k]); });
+    var L = Object.keys(R).filter(function (n) { return all.indexOf(n) >= 0; }).map(function (n) { return { name: n, r: R[n].r, note: R[n].note || '' }; });
+    return L.length ? { rmt: L, rmtC: absClass(), rmtP: F.preP || '' } : null;
+  }
+  function rmtWaText(name, c, reason, p) {
+    var u = state.user || {};
+    return 'السلام عليكم ورحمة الله وبركاته،\nولي أمر الطالب ' + name + ' (' + c + ') المحترم،\nنفيدكم بأن ابنكم دخل ' + (p ? 'الحصة ' + p + ' ' : 'الحصة ') + 'عن بُعد اليوم لكنه لم يكن متفاعلاً: ' + reason + '، لذا سُجّلت الحصة غياباً.\nنرجو متابعته وحثّه على الحضور الفعلي والمشاركة.\n' + (u.name ? 'أ. ' + u.name + ' – ' : '') + 'مدارس الأمجاد العالمية' +
+      '\n────────────\nDear Parent of ' + name + ' (' + c + '),\nYour son joined ' + (p ? 'period ' + p : 'the lesson') + ' online today but was not actively present (' + reason + '), so it was recorded as an absence.\nPlease follow up and encourage him to attend and participate.\nAl-Amjad International Schools';
+  }
+  function rmtDoneHtml(R, c) {
+    if (!R || !R.parents || !R.parents.length) return '';
+    return '<div class="card" style="text-align:start;border:2px solid #8e44ad"><b>😴 حاضرون غير متفاعلين (سُجّلوا غياب حصة)</b><div class="muted" style="font-size:13px">أبلغ ولي الأمر بضغطة (من واتسابك):</div>' + R.parents.map(function (x) {
+      return '<div style="margin-top:8px"><b>' + esc(x.name) + '</b> <small class="muted">' + esc(x.r) + '</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">' +
+        (x.ph.length ? x.ph.map(function (p, k) { return '<a class="btn small" style="background:#25D366;border-color:#25D366" target="_blank" rel="noopener" href="https://wa.me/' + esc(p) + '?text=' + encodeURIComponent(rmtWaText(x.name, c, x.r, R.p)) + '">📲 واتساب ولي الأمر' + (x.ph.length > 1 ? ' ' + (k + 1) : '') + '</a>'; }).join('') : '<span class="muted" style="font-size:12px">لا يوجد رقم لولي الأمر</span>') + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function viewRmt() {
+    h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>😴 الحضور عن بُعد – غير المتفاعلين</h1><div class="card muted" style="font-size:13px">طلاب دخلوا الحصة عن بُعد ولم يكونوا متفاعلين (نائم، لم يرد، الكاميرا مغلقة…). يسجّلهم المعلم من رصد الغياب، وتُحسب الحصة غياباً.</div>' +
+      '<div class="toolbar" style="display:flex;gap:8px;align-items:center"><input type="date" id="rmd"><button class="btn small ghost" id="rmtd" type="button">اليوم</button></div><div id="rmb"><div class="loading">جارٍ التحميل…</div></div>');
+    var cur = '';
+    var load = function () {
+      api('rmtList', { date: cur }, 60000).then(function (j) {
+        var d = document.getElementById('rmd'); if (d && !d.value) d.value = j.date; var b = document.getElementById('rmb'); if (!b) return;
+        b.innerHTML = j.list.length ? '<div class="card"><span class="chip">' + j.list.length + ' حالة في اليوم</span></div>' + j.list.map(function (x) {
+          return '<div class="card" style="border-inline-start:5px solid #8e44ad"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>' + esc(x.name) + ' <small class="muted">' + esc(x.c) + '</small></b><span class="chip' + (x.month >= 3 ? ' bad' : '') + '">' + x.month + ' هذا الشهر</span></div>' +
+            '<div style="font-size:14px;line-height:1.9">🕘 ' + esc(x.at) + (x.p ? ' · الحصة ' + esc(x.p) : '') + ' · أ. ' + esc(x.t) + '<br><b style="color:#8e44ad">' + esc(x.r) + '</b>' + (x.note ? ' – ' + esc(x.note) : '') + '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + x.parents.map(function (p, k) { return '<a class="btn small" style="background:#25D366;border-color:#25D366" target="_blank" rel="noopener" href="https://wa.me/' + esc(p) + '?text=' + encodeURIComponent(rmtWaText(x.name, x.c, x.r, x.p)) + '">📲 ولي الأمر' + (x.parents.length > 1 ? ' ' + (k + 1) : '') + '</a>'; }).join('') + '</div></div>';
+        }).join('') : '<div class="infoline">✓ لا توجد حالات في هذا اليوم.</div>';
+      }).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('rmb'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+    };
+    document.getElementById('rmd').onchange = function () { cur = this.value; load(); };
+    document.getElementById('rmtd').onclick = function () { cur = ''; document.getElementById('rmd').value = ''; load(); };
+    load();
+  }
   function viewMissing() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
     h(back + '<h1>🔍 طلاب غير موجودين في الفصل</h1><div class="card muted" style="font-size:13px">يبلّغ المعلم بضغطة من شاشة رصد الغياب عن طالب حاضر في المدرسة لكنه غير موجود في حصته. تظهر البلاغات للإدارة فقط، ولا تظهر لولي الأمر. إذا كان الطالب خارج الفصل بإذن (دورة المياه…) أو مستأذناً، يُخبَر المعلم بذلك ولا يُسجَّل بلاغ.</div>' +
@@ -2999,7 +3063,7 @@
   }
   function absMatrix(page) {
     absCss();
-    var cols = absCols(page), names = absNames(cols);
+    var cols = absCols(page), names = absNames(cols), rmtOn = rmtClass(), rm = F.answers.__rmt || {};
     var html = '<div class="item"><label class="q">اضغط الحالة المناسبة أمام اسم الطالب. من لا تضغط له شيئاً يُعدّ حاضراً، والضغط مرة ثانية يلغي الاختيار.</label>';
     if (names.length > 12) html += '<input type="search" id="absFilter" placeholder="🔎 ابحث بالاسم…" value="' + esc(F.filters.__abs || '') + '" style="margin:6px 0">';
     html += '<div class="abssum" id="absSum"></div><div class="absm">';
@@ -3007,7 +3071,7 @@
       var s = absState(cols, n);
       html += '<div class="absrow' + (s >= 0 ? ' has' : '') + '" data-r="' + ri + '"><div class="absname">' + (ri + 1) + '. ' + esc(n) + '</div><div class="absbtns">' + cols.map(function (c, ci) {
         return '<button type="button" class="absb k' + c.k + (s === ci ? ' on' : '') + '" data-r="' + ri + '" data-c="' + ci + '">' + esc(c.t) + '</button>';
-      }).join('') + '</div><button type="button" class="absb" data-mis="' + ri + '" style="margin-top:6px;width:100%;font-size:12.5px;padding:6px;border-style:dashed;color:#c0392b">🔍 غير موجود في الفصل (حاضر في المدرسة)</button></div>';
+      }).join('') + '</div>' + (rmtOn ? '<button type="button" class="absb' + (rm[n] ? ' on' : '') + '" data-rmt="' + ri + '" style="margin-top:6px;width:100%;font-size:12.5px;padding:6px;border-style:dashed;color:#8e44ad' + (rm[n] ? ';background:#8e44ad;border-color:#8e44ad;color:#fff' : '') + '">' + (rm[n] ? '😴 حاضر غير متفاعل: ' + esc(rm[n].r) + ' (تُحسب غياب حصة)' : '😴 حاضر غير متفاعل (عن بُعد)') + '</button><div class="rmtbox" data-rb="' + ri + '"></div>' : '<button type="button" class="absb" data-mis="' + ri + '" style="margin-top:6px;width:100%;font-size:12.5px;padding:6px;border-style:dashed;color:#c0392b">🔍 غير موجود في الفصل (حاضر في المدرسة)</button>') + '</div>';
     });
     return html + '</div></div>';
   }
@@ -3024,6 +3088,7 @@
         var ri = +b.dataset.r, ci = +b.dataset.c, n = names[ri], was = absState(cols, n), on = was !== ci;
         cols.forEach(function (c) { var a = F.answers[c.it.id]; if (Array.isArray(a)) { a = a.filter(function (x) { return x !== n; }); if (a.length) F.answers[c.it.id] = a; else delete F.answers[c.it.id]; } });
         if (on) F.answers[cols[ci].it.id] = (F.answers[cols[ci].it.id] || []).concat([n]);
+        if (F.answers.__rmt && F.answers.__rmt[n]) { delete F.answers.__rmt[n]; var rb0 = $app.querySelector('[data-rmt="' + ri + '"]'); if (rb0) { rb0.classList.remove('on'); rb0.removeAttribute('style'); rb0.style.cssText = 'margin-top:6px;width:100%;font-size:12.5px;padding:6px;border-style:dashed;color:#8e44ad'; rb0.textContent = '😴 حاضر غير متفاعل (عن بُعد)'; } }
         var row = b.parentNode.parentNode;
         row.querySelectorAll('.absb[data-c]').forEach(function (x) { x.classList.toggle('on', on && +x.dataset.c === ci); });
         row.classList.toggle('has', on);
@@ -3035,7 +3100,7 @@
       var ap = function () { var q = f.value.trim(); F.filters.__abs = q; $app.querySelectorAll('.absrow').forEach(function (r) { r.style.display = !q || names[+r.dataset.r].indexOf(q) >= 0 ? '' : 'none'; }); };
       f.addEventListener('input', ap); ap();
     }
-    slvMarkAbs(cols, names); bindAbsMis(names);
+    slvMarkAbs(cols, names); bindAbsMis(names); bindAbsRmt(cols, names, sum);
   }
   // صفحة صف في نموذج الغياب: فيها قوائم طلاب (اختيار متعدد)
   function isAbsPage(page) {
@@ -3317,11 +3382,12 @@
     var prev = document.getElementById('prev'); if (prev) prev.disabled = true;
     var c = collect();
     var entry = { clientId: uuid(), formKey: F.key, title: F.def.title, answers: c.answers, visitedPages: c.visitedPages, createdAt: new Date().toISOString(), status: 'sending', u: (state.user || {}).email || '', summary: summary(c.answers) };
+    if (F.key === 'absence') { var rp = rmtPayload(c.answers); if (rp) { entry.rmt = rp.rmt; entry.rmtC = rp.rmtC; entry.rmtP = rp.rmtP; } }
     queue(entry);               // يُحفظ في الجهاز قبل الإرسال؛ لا يضيع حتى لو أُغلق التطبيق
     del('draft_' + F.key);
     inFlight[entry.clientId] = 1;
     if (F.key === 'absence' && !(state.user || {}).kiosk) return bgSubmit(entry);
-    api('submit', { formKey: entry.formKey, answers: entry.answers, visitedPages: entry.visitedPages, clientId: entry.clientId }, entry.formKey === 'violation' ? 120000 : 60000)
+    api('submit', { formKey: entry.formKey, answers: entry.answers, visitedPages: entry.visitedPages, clientId: entry.clientId, rmt: entry.rmt, rmtC: entry.rmtC, rmtP: entry.rmtP }, entry.formKey === 'violation' ? 120000 : 60000)
       .then(function (j) {
         delete inFlight[entry.clientId];
         dequeue(entry.clientId); state.sending = false;
@@ -3348,7 +3414,7 @@
       '<div class="actions"><a class="btn" href="#/home">متابعة – الرئيسية</a></div>');
     var here = function () { var b = document.getElementById('bgs'); return !!b && b.dataset.id === entry.clientId; };
     var mine = function () { return (state.user || {}).email === entry.u; };
-    api('submit', { formKey: entry.formKey, answers: entry.answers, visitedPages: entry.visitedPages, clientId: entry.clientId }, 60000).then(function (j) {
+    api('submit', { formKey: entry.formKey, answers: entry.answers, visitedPages: entry.visitedPages, clientId: entry.clientId, rmt: entry.rmt, rmtC: entry.rmtC, rmtP: entry.rmtP }, 60000).then(function (j) {
       delete inFlight[entry.clientId]; dequeue(entry.clientId);
       if (here()) { F = snap; return viewDone(true, j.savedAt, j); }
       if (mine()) { toast('✓ تم حفظ رصد الغياب', 4000); if (document.getElementById('myrec')) { loadMyRec(); loadMyMirror(); } }
@@ -3382,6 +3448,7 @@
         : j.duplicate ? '' : '<p class="muted">ستظهر المساءلة في «رصد المخالفات» خلال دقيقة، ويمكنك إرسالها من «نماذج المساءلات».</p>';
       if (j && key === 'absence') vm = (j.edited ? '<p style="color:var(--ok);font-weight:700">✏️ عُدّل رصد هذا الفصل في هذه الحصة (حلّ محل الرصد السابق).</p>' : '') +
         '<p class="muted" style="font-size:13px">أخطأت في الرصد؟ يمكنك تعديله في نفس الحصة ولنفس الفصل.</p>';
+      if (j && key === 'absence' && j.rmt) vm += rmtDoneHtml(j.rmt, (j.rmt && j.rmt.c) || (function () { try { return absClass(); } catch (e) { return ''; } })());
       var lastAns = F && F.key === key ? JSON.parse(JSON.stringify(F.answers || {})) : null;
       h('<div class="okbox"><div class="big">✓</div><h1 style="color:var(--ok)">تم الحفظ بنجاح</h1><p>تم تسجيل الإدخال في ملف المدرسة.<br><b>' + esc(fmtTime(savedAt)) + '</b></p>' + vm + '</div>' +
         '<div class="actions">' + (key === 'absence' && lastAns ? '<button class="btn" id="absed">✏️ تعديل هذا الرصد</button>' : '') + '<a class="btn' + (key === 'absence' ? ' ghost' : '') + '" href="#/form/' + key + '" id="again">إدخال جديد</a><a class="btn ghost" href="#/home">الرئيسية</a></div>');
@@ -6179,6 +6246,7 @@
     if (m[1] === 'subs') return viewSubs();
     if (m[1] === 'sublog') return viewSubLog();
     if (m[1] === 'sugg') return viewSugg();
+    if (m[1] === 'rmt') return viewRmt();
     if (m[1] === 'exams') return viewExams();
     if (m[1] === 'visits') return viewVisits(m[2]);
     if (m[1] === 'late') return viewLate();
