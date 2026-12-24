@@ -3551,8 +3551,9 @@
     docCss();
     var no = colVal(sec, row, /^رقم$/).trim(), tch = colVal(sec, row, /^المعلم$/).trim();
     var fname = ('مساءلة ' + no + ' - ' + tch).replace(/[\\/:*?"<>|]/g, '-') + '.pdf';
+    var vdec = colVal(sec, row, /القرار ▼|③ القرار|^القرار$/), vkind = /إنذار|انذار/.test(vdec) ? 'إنذار كتابي' : /لفت\s*(ال)?نظر/.test(vdec) ? 'لفت نظر' : '';
     var ov = document.createElement('div'); ov.className = 'docov';
-    ov.innerHTML = '<div class="docbar"><button class="btn small" id="dpr">🖨️ طباعة</button><button class="btn small green" id="dsh">📤 إرسال PDF</button><button class="btn small ghost" id="dml">📧 للمعلم بالبريد</button><button class="btn small ghost" id="ddl">⬇ حفظ PDF</button><button class="btn small ghost" id="dsg">✍️ التوقيعات</button><button class="btn small ghost" id="dcl">✕ إغلاق</button></div>' + violDocHtml(sec, row);
+    ov.innerHTML = '<div class="docbar"><button class="btn small" id="dpr">🖨️ طباعة</button><button class="btn small green" id="dsh">📤 إرسال PDF</button><button class="btn small ghost" id="dml">📧 للمعلم بالبريد</button>' + (vkind ? '<button class="btn small" id="dlt" style="background:' + (vkind === 'إنذار كتابي' ? '#a8322a' : '#137aab') + ';border-color:transparent">📄 خطاب ' + vkind + ' (PDF)</button><button class="btn small ghost" id="dltm">📧 الخطاب للمعلم</button>' : '') + '<button class="btn small ghost" id="ddl">⬇ حفظ PDF</button><button class="btn small ghost" id="dsg">✍️ التوقيعات</button><button class="btn small ghost" id="dcl">✕ إغلاق</button></div>' + violDocHtml(sec, row);
     document.body.appendChild(ov); document.body.classList.add('printdoc');
     var close = function () { ov.remove(); document.body.classList.remove('printdoc'); };
     document.getElementById('dcl').onclick = close;
@@ -3580,6 +3581,20 @@
     };
     var errMsg = function (e) { if (!e.auth) toast(e.net ? 'تعذر الاتصال، حاول مرة أخرى' : e.message, 5000); };
     document.getElementById('ddl').onclick = function () { make(this).then(save).catch(errMsg); };
+    var letter = function (b, mail) {
+      var t = b.textContent;
+      if (mail && !confirm('إرسال خطاب ' + vkind + ' إلى بريد أ. ' + tch + '؟')) return;
+      b.disabled = true; b.textContent = '⏳ جارٍ التجهيز…';
+      api('violLetter', { no: no, mail: mail }, 90000).then(function (r) {
+        b.disabled = false; b.textContent = t;
+        if (mail) return toast('✓ أُرسل الخطاب إلى ' + r.to, 5000);
+        var bin = atob(r.b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u], { type: 'application/pdf' })); a.download = r.name.replace(/[\\/:*?"<>|]/g, '-');
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+        toast('✓ نُزّل الخطاب، وحُفظت نسخة في مجلد المساءلات (سري)', 5000);
+      }).catch(function (e) { b.disabled = false; b.textContent = t; if (e.auth) { close(); return logout(true); } errMsg(e); });
+    };
+    if (document.getElementById('dlt')) { document.getElementById('dlt').onclick = function () { letter(this, 0); }; document.getElementById('dltm').onclick = function () { letter(this, 1); }; }
     document.getElementById('dml').onclick = function () {
       var b = this; if (!confirm('إرسال نموذج المساءلة PDF إلى بريد أ. ' + tch + '؟')) return;
       b.disabled = true; var t = b.textContent; b.textContent = '⏳ جارٍ الإرسال…';
