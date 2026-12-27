@@ -797,10 +797,11 @@
     var S = {};
     // المعلم
     var opsT = tile('#/ops', 'monitor', 'شاشة العمليات', 'كل فصل الآن: الحصة والمادة والمعلم والوقت المتبقي، والانتظار والمستأذنون', 'tool');
+    var bioT = mgr ? tile('#/bio', 'check', 'بصمة المعلمين', 'الدخول والخروج من جهاز البصمة: المتأخر، ومن لم يبصم، والخارج مبكراً', 'tool') : '';
     var cttT = mgr ? tile('#/ctt', 'cal', 'جدول الفصول', 'الجدول الأسبوعي لكل فصل: المادة والمعلم في كل حصة، مع الحصة الحالية، وطباعة جدول فصل أو كل الفصول', 'tool') : '';
     var deptT = tile('#/depts', 'users', 'الأقسام العلمية', 'الإنجليزية والرياضيات والعلوم والهوية وغيرها: معلمو كل قسم وموادهم وحصصهم وجداولهم', 'tool');
     var tdayT_ = mgr ? tile('#/tday', 'users', 'يوم المعلم الآن', 'اختر أي معلم لترى أين هو الآن وحصصه ومناوباته اليوم', 'tool') : '';
-    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT, cttT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form'), tile('#/sugg', 'bulb', 'اقتراحات تطوير التطبيق', 'اقترح ميزة أو تحسيناً أو بلّغ عن مشكلة، وتابع رد الإدارة', 'form'), ((u.del || {}).dsm ? tile('#/dsm', 'users', 'انصراف الطلاب', 'أنت مناوب اليوم: سجّل انصراف الطلاب بلمسة', 'tool') : ''), tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'تسجيل الحالة والإجراء وإبلاغ ولي الأمر', 'tool'), tile('#/srv', 'alert', 'بلاغ خدمات مساندة', 'نظافة أو صيانة أو مقصف أو سلامة: أرسل البلاغ بالصورة', 'form'), tile('#/rq', 'file', 'نماذج الخدمات', 'صرف مواد، تأمين باص، سند استلام مواد – بتوقيع حي', 'form'), tile('#/mtg', 'file', 'محاضر الاجتماعات', 'محضر بقالب جاهز وتوقيع المسؤول', 'tool')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
+    S.tch = !isT ? (mgr ? grid('متابعة المعلمين الآن', 'monitor', [opsT, tdayT_, deptT, cttT, bioT]) : (isStf ? grid('يومي (الإداريون)', 'clip', [((u.del || {}).late) ? tile('#/late', 'cal', 'سجل المتأخرين الصباحي', 'رصد الطلاب المتأخرين صباحاً', 'tool') : '', ((u.del || {}).ent) ? tile('#/ent', 'check', 'رصد دخول المعلمين الحصص', 'في وقته أو متأخر أو لم يدخل', 'tool') : '', tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'), tile('#/myleave', 'cal', 'طلب استئذان', 'استئذان الإداريين: اطلب الخروج أثناء الدوام', 'form'), tile('#/sugg', 'bulb', 'اقتراحات تطوير التطبيق', 'اقترح ميزة أو تحسيناً أو بلّغ عن مشكلة، وتابع رد الإدارة', 'form'), ((u.del || {}).dsm ? tile('#/dsm', 'users', 'انصراف الطلاب', 'أنت مناوب اليوم: سجّل انصراف الطلاب بلمسة', 'tool') : ''), tile('#/clinic', 'alert', 'العيادة والحالات المرضية', 'تسجيل الحالة والإجراء وإبلاغ ولي الأمر', 'tool'), tile('#/srv', 'alert', 'بلاغ خدمات مساندة', 'نظافة أو صيانة أو مقصف أو سلامة: أرسل البلاغ بالصورة', 'form'), tile('#/rq', 'file', 'نماذج الخدمات', 'صرف مواد، تأمين باص، سند استلام مواد – بتوقيع حي', 'form'), tile('#/mtg', 'file', 'محاضر الاجتماعات', 'محضر بقالب جاهز وتوقيع المسؤول', 'tool')]) : '')) : '<div id="mynow"><div class="card"><div class="loading">جارٍ تجهيز يومك…</div></div></div><div id="mypass"></div><div id="mystar"></div><div id="mylate"></div><div id="mymirror"></div><div id="myrec"></div><div id="mysubs"></div><div id="myleave"></div><div id="mypin"></div>' +
       grid('يومي', 'clip', [tile('#/mytasks', 'clip', 'مهامي اليوم', 'حصصي ومناوباتي وإشرافي والانتظار والتكليفات والخطة الأسبوعية', 'form'), tile('#/honor', 'award', 'لوحة الشرف', 'ترتيب الطلاب والفصول ونجوم الأسبوع والشهر', 'tool'),
         tile('#/stu', 'users', 'ملف الطالب', 'طلاب فصولك: الغياب والتأخر والخروج والسلوك والنقاط', 'tool'),
         tile('#/evt', 'cal', 'فعالية / رحلة', 'فصلك في رحلة أو احتفال؟ سجّلها فلا تُحسب حصتك «لم تُرصد»', 'form'),
@@ -814,7 +815,7 @@
         mgr ? '' : tile('#/cir', 'inbox', 'التعاميم', 'تعاميم الإدارة العامة: الاطلاع والإقرار والتوقيع', 'tool', 't_cir'),
         hasForm('absence') ? fTile(m.forms.filter(function (f) { return f.key === 'absence'; })[0]) : '']) +
       grid('طلباتي', 'cal', [tile('#/myleave', 'cal', 'طلب استئذان', 'اطلب الخروج أثناء الدوام، وتابع اعتماد الوكيل لطلبك', 'form')]) +
-      (mgr ? grid('المدرسة الآن', 'monitor', [opsT, tdayT_, deptT, cttT]) : '') +
+      (mgr ? grid('المدرسة الآن', 'monitor', [opsT, tdayT_, deptT, cttT, bioT]) : '') +
       (mgr ? '' : vGroups('tch'));
     // الطالب
     S.stu = grid('رصد الطلاب', 'upload', m.forms.filter(function (f) { return f.key === 'behavior' || (f.key === 'absence' && !isT); }).map(fTile)) +
@@ -847,7 +848,7 @@
     S.gen = (isGmH || isSecH || mgr) ? grid('التعاميم', 'inbox', [cirT]) +
       (isGmH ? grid('إشراف المدير العام', 'globe', [opsT, tile('#/gm', 'file', 'قرار المدير العام في المساءلات', 'رأي المدير العام للمجمع وقراره النهائي وتوقيعه بعد قرار الإدارة', 'tool', 't_gm'), tile('#/risk', 'alert', 'الطلاب المعرّضون للخطر', 'من تكرر غيابه أو تأخره أو خروجه أو مشكلاته السلوكية', 'tool'), tile('#/report', 'chart', 'تقارير الأداء (أسبوعي / شهري)', 'قياس المدرسة في الأسبوع والشهر ومقارنتها بالفترة السابقة', 'tool'), tile('#/teacher', 'users', 'ملف المعلم الشامل', 'حضوره ومناوباته ومساءلاته وزياراته وكلاسيرا في صفحة واحدة', 'tool'), tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool')]) : '') +
       (isSecH ? grid('الغيابات والمساءلات', 'shield', [vT('abs_teach'), vT('tch_abs'), vT('tch_viol'), m.views.some(function (v) { return v.key === 'tch_viol'; }) ? tile('#/viol', 'file', 'نماذج المساءلات', 'طباعة نموذج المساءلة أو إرساله PDF بعد رد المعلم وقرار الإدارة', 'tool') : '']) : '') : '';
-    S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT, deptT, cttT]) + '<div id="kpis"></div>' +
+    S.adm = mgr ? grid('المدرسة الآن', 'monitor', [opsT, deptT, cttT, bioT]) + '<div id="kpis"></div>' +
       grid('الإدخال', 'upload', m.forms.filter(function (f) { return !/^(absence|behavior)$/.test(f.key); }).map(fTile)) +
       grid('مهام مدير الأقسام', 'brief', [
         tile('#/visits', 'clip', 'الزيارات الصفية وتقييم الأداء', 'أجندة الزيارات الشهرية، تقييم المعلم أثناء الحصة، وتقرير يُرسل له بالبريد وواتساب', 'tool'),
@@ -2646,6 +2647,52 @@
       '.hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #1A9BD7;padding-bottom:8px}.hd img{width:60px;height:60px;object-fit:contain}.ar{color:#1A9BD7;font-weight:bold;font-size:18px}.en{color:#1A9BD7;font-size:11px;font-family:Arial}.box{background:#8DB56B;color:#fff;font-weight:bold;padding:1px 6px;border-radius:3px}.tg{color:#8DB56B;font-style:italic;font-family:Arial;font-size:11px}' +
       'h1{text-align:center;color:#0b4f72;font-size:22px;margin:12px 0 2px}.sub{text-align:center;font-size:12px;margin-bottom:10px;color:#555}table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{border:1px solid #9aa;padding:7px 4px;font-size:12.5px;text-align:center;vertical-align:middle;height:58px}th{background:#8DB56B;color:#fff;height:auto}td.d{background:#eef5e7;font-weight:bold}td span{font-size:11px;color:#555}hr{border:0;border-top:1px dashed #aaa;margin:3px 0}</style></head><body>' + body + '</body></html>');
     w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 1200);
+  }
+  // ---------- بصمة المعلمين (جهاز ZKTeco) ----------
+  var bioDate = '';
+  function viewBio() {
+    h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>🖐️ بصمة المعلمين</h1><div id="bib"><div class="loading">جارٍ تحميل البصمات…</div></div>');
+    document.body.classList.add('wide');
+    var load = function () {
+      api('bioDay', { date: bioDate }, 60000).then(draw).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('bib'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+    };
+    var draw = function (j) {
+      var b = document.getElementById('bib'); if (!b) return;
+      bioDate = j.date;
+      var L = j.list || [], cnt = { on: 0, late: 0, none: 0, early: 0 };
+      L.forEach(function (x) { if (!x.in) cnt.none++; else if (x.late) cnt.late++; else cnt.on++; if (x.early) cnt.early++; });
+      var last = j.last || {}, ago = j.ago, sync;
+      if (!last.at) sync = '<span class="chip bad">لم يصل شيء من جهاز البصمة بعد</span> <span class="muted" style="font-size:13px">شغّل برنامج الربط على كمبيوتر المدرسة</span>';
+      else sync = '<span class="chip ' + (ago != null && ago <= 15 ? 'ok' : 'warn') + '">آخر مزامنة: ' + esc(last.at) + (ago != null ? ' (قبل ' + ago + ' دقيقة)' : '') + '</span>' + (last.err ? ' <span class="chip bad" title="' + esc(last.err) + '">تعذّر الاتصال بالجهاز في آخر محاولة</span>' : '') + (last.devTime ? ' <span class="muted" style="font-size:12px">ساعة الجهاز: ' + esc(last.devTime) + '</span>' : '');
+      var html = '<div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">' +
+        '<label style="display:flex;gap:6px;align-items:center">اليوم: <input type="date" id="bid" value="' + esc(j.date) + '" max="' + esc(j.today) + '"></label>' +
+        '<span class="muted" style="font-size:13px">الدوام ' + esc(j.cfg.start) + ' – ' + esc(j.cfg.end) + (j.cfg.grace ? ' · مهلة ' + j.cfg.grace + ' د' : '') + '</span>' +
+        '<button class="btn small ghost" id="bir">↻ تحديث</button><div style="flex-basis:100%"></div>' + sync + '</div>' +
+        '<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0">' +
+        [['في الوقت', cnt.on, '#3d6b22'], ['متأخر', cnt.late, '#b9770e'], ['لم يبصم', cnt.none, '#c0392b'], ['خرج مبكراً', cnt.early, '#8e44ad']].map(function (k) { return '<div class="card" style="text-align:center;margin:0"><div style="font-size:26px;font-weight:800;color:' + k[2] + '">' + k[1] + '</div><div class="muted" style="font-size:13px">' + k[0] + '</div></div>'; }).join('') + '</div>';
+      if ((j.unmapped || []).length) {
+        var opts = '<option value="">— اختر المعلم —</option>' + (j.teachers || []).map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
+        html += '<div class="card" style="border-inline-start:5px solid #b9770e"><b>بصمات لم تُربط بمعلم (' + j.unmapped.length + ')</b><div class="muted" style="font-size:13px;margin:4px 0 8px">اختر صاحب كل رقم بصمة مرة واحدة، وتُحسب بصماته تلقائياً بعد ذلك.</div>' +
+          j.unmapped.map(function (u) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><span class="chip">رقم ' + esc(u.id) + '</span><span>' + esc(u.dev || 'بلا اسم في الجهاز') + '</span><select data-bm="' + esc(u.id) + '">' + opts + '</select></div>'; }).join('') + '</div>';
+      }
+      html += '<div class="card"><div class="tscroll" style="overflow-x:auto"><table class="vt" style="width:100%;border-collapse:collapse;font-size:14px;min-width:560px"><thead><tr><th style="padding:6px">المعلم</th><th>الدخول</th><th>الخروج</th><th>التأخر</th><th>الخروج المبكر</th><th>الحالة</th></tr></thead><tbody>' +
+        L.map(function (x) {
+          var c = !x.in ? '#c0392b' : x.late ? '#b9770e' : '#3d6b22';
+          return '<tr style="border-top:1px solid #e3e9ee"><td style="padding:6px;font-weight:600">' + esc(x.t) + '</td><td dir="ltr" style="text-align:center">' + esc(x.in || '—') + '</td><td dir="ltr" style="text-align:center">' + esc(x.out || '—') + '</td><td style="text-align:center">' + (x.late ? x.late + ' د' : '—') + '</td><td style="text-align:center">' + (x.early ? x.early + ' د' : '—') + '</td><td style="color:' + c + ';font-weight:700">' + esc(x.st) + '</td></tr>';
+        }).join('') + '</tbody></table></div></div>';
+      if ((j.maps || []).length) html += '<details class="card"><summary><b>ربط أرقام البصمة بالمعلمين (' + j.maps.length + ')</b></summary><div style="margin-top:8px">' +
+        j.maps.map(function (u) { var o = '<option value="">— غير مربوط —</option>' + (j.teachers || []).map(function (t) { return '<option' + (t === u.t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join(''); return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><span class="chip">رقم ' + esc(u.id) + '</span><span style="min-width:120px">' + esc(u.dev || '') + '</span><select data-bm="' + esc(u.id) + '">' + o + '</select></div>'; }).join('') + '</div></details>';
+      b.innerHTML = html;
+      document.getElementById('bid').onchange = function () { bioDate = this.value; b.innerHTML = '<div class="loading">جارٍ التحميل…</div>'; load(); };
+      document.getElementById('bir').onclick = function () { load(); };
+      Array.prototype.forEach.call(b.querySelectorAll('select[data-bm]'), function (sel) {
+        sel.onchange = function () {
+          sel.disabled = true;
+          api('bioMapSet', { id: sel.getAttribute('data-bm'), t: sel.value }).then(function () { toast('تم الربط ✓'); load(); }).catch(function (e) { sel.disabled = false; toast(e.message, 6000); });
+        };
+      });
+    };
+    load();
   }
   function viewDepts() {
     var back = '<button class="back" data-go="#/home">→ الرئيسية</button>';
@@ -6373,6 +6420,7 @@
     if (m[1] === 'sugg') return viewSugg();
     if (m[1] === 'rmt') return viewRmt();
     if (m[1] === 'ctt') return viewCtt();
+    if (m[1] === 'bio') return viewBio();
     if (m[1] === 'exams') return viewExams();
     if (m[1] === 'visits') return viewVisits(m[2]);
     if (m[1] === 'late') return viewLate();
