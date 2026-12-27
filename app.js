@@ -5351,7 +5351,7 @@
     function kindOf(r) { return /ملغاة/.test(colVal(SEC, r, /القرار ▼|③ القرار|^القرار$/)) ? 'cancel' : stKind(colVal(SEC, r, /^الحالة$/)); }
     function stKind(st) { return /مغلق|✅/.test(st) ? 'done' : /بانتظار قرار/.test(st) ? 'dec' : 'wait'; }
     function draw() {
-      var rows = SEC.rows.filter(function (r) { return colVal(SEC, r, /^رقم$/).trim() && colVal(SEC, r, /^المعلم$/).trim() && kindOf(r) !== 'cancel'; }).slice().reverse();
+      var rows = SEC.rows.filter(function (r) { return colVal(SEC, r, /^رقم$/).trim() && colVal(SEC, r, /^المعلم$/).trim() && kindOf(r) !== 'cancel'; }).map(function (r, i) { return { r: r, i: i, n: +((colVal(SEC, r, /^رقم$/).match(/\d+/) || [-1])[0]) }; }).sort(function (a, b) { return (b.n - a.n) || (b.i - a.i); }).map(function (x) { return x.r; });
       var cnt = { cancel: 0, all: rows.length, dec: 0, wait: 0, done: 0 };
       rows.forEach(function (r) { cnt[kindOf(r)]++; });
       var tabs = [['all', 'الكل'], ['dec', 'ردّ المعلم – بانتظار القرار'], ['wait', 'بانتظار رد المعلم'], ['done', 'مغلقة']];
@@ -5661,10 +5661,26 @@
         });
       };
     }
+    // المساءلات والقرارات والحالات المحوّلة للوكيل والموجه: الأحدث في الأعلى والأقدم في الأسفل
+    var NEWFIRST = { tch_viol: 1, beh_cases: 1, beh_couns: 1 };
+    function newFirst(sec) {
+      if (sec.type !== 'table' || !sec.rows || sec.rows.length < 2) return;
+      var hs = sec.header.map(function (x) { return txt(x.t); }), di = dateCol(sec), ni = -1;
+      hs.forEach(function (t, i) { if (ni < 0 && /^(رقم|م|الرقم|رقم المساءلة|رقم الحالة)$/.test(t.trim())) ni = i; });
+      var num = function (r) { var m = ni >= 0 ? txt(r.cells[ni]).match(/\d+/) : null; return m ? +m[0] : -1; };
+      sec.rows.forEach(function (r, i) { r._o = i; });
+      sec.rows.sort(function (a, b) {
+        var da = di >= 0 ? toISO(txt(a.cells[di])) : '', db = di >= 0 ? toISO(txt(b.cells[di])) : '';
+        if (da !== db) return da && db ? (da < db ? 1 : -1) : (da ? -1 : 1);
+        var na = num(a), nb = num(b); if (na !== nb) return nb - na;
+        return (+b.r || b._o) - (+a.r || a._o);
+      });
+    }
     function draw(v) {
       if (v.pick) return drawReport(v);
       V = v;
       v.sections.forEach(waFix);
+      if (NEWFIRST[key]) v.sections.forEach(newFirst);
       v._det = -1; // جدول «تفصيل الغائبين والمتأخرين» في التقرير اليومي: يُضاف إليه زر الإرسال لكل طالب
       if (key === 'abs_daily') v.sections.forEach(function (sec, si) {
         if (v._det >= 0 || sec.type !== 'table') return;
