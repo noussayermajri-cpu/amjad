@@ -5562,13 +5562,24 @@
       }
       return out;
     }
-    function tableHtml(sec, si) {
+    // لوحة «رصد المخالفات»: المساءلات المفتوحة (بلا قرار) أولاً ثم المغلقة، مع بقاء الأحدث في الأعلى داخل كل جزء
+    function violSplit(sec) {
+      if (sec.type !== 'table' || !sec.rows) return false;
+      var hs = sec.header.map(function (x) { return txt(x.t); }), si = hs.indexOf('الحالة');
+      if (si < 0) return false;
+      var closed = function (r) { return /مغلق|✅/.test(txt(r.cells[si])); };
+      var op = sec.rows.filter(function (r) { return !closed(r); }), cl = sec.rows.filter(closed);
+      sec.rows = op.concat(cl); sec._open = op.length;
+      return true;
+    }
+    function tableHtml(sec, si, from, to) {
       var heads = sec.header.map(function (h) { return txt(h.t); });
-      var di = dateCol(sec);
-      var html = '<div class="tcount"><span class="tc">' + sec.rows.length + '</span> سجل</div><div class="tablewrap pro"><table class="sheet pro" data-si="' + si + '"><thead><tr>' + (sec.edit ? '<th>إجراء</th>' : '') +
+      var di = dateCol(sec), rg = from != null;
+      var html = '<div class="tcount"><span class="tc">' + (rg ? to - from : sec.rows.length) + '</span> سجل</div><div class="tablewrap pro"><table class="sheet pro" data-si="' + si + '"><thead><tr>' + (sec.edit ? '<th>إجراء</th>' : '') +
         heads.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>';
       if (!sec.rows.length) html += '<tr><td colspan="' + (heads.length + 1) + '" class="emptyrow">لا توجد سجلات حالياً ✓</td></tr>';
       sec.rows.forEach(function (r, ri) {
+        if (rg && (ri < from || ri >= to)) return;
         html += '<tr class="data"' + (di >= 0 ? ' data-d="' + esc(toISO(txt(r.cells[di]))) + '"' : '') + '>' + (sec.edit ? '<td class="act"><button class="btn small" data-edit="' + si + ':' + ri + '">✏️ قرار / تعديل</button>' + (key === 'tch_viol' ? ' <button class="btn small ghost" data-doc="' + si + ':' + ri + '">📄 النموذج</button>' : '') + '</td>' : '') + r.cells.map(function (c, ci) {
           var t = txt(c);
           return '<td data-label="' + esc(heads[ci]) + '"' + (t === '' ? ' class="empty"' : '') + '>' + cellHtml(c, heads[ci]) + '</td>';
@@ -5692,6 +5703,14 @@
         if (sec.type === 'text') { if (body) body += '<h2 class="sub">' + esc(sec.text) + '</h2>'; else texts.push(sec.text); return; }
         if (!sec.rows.length && sec.header.length <= 4) { body += '<div class="infoline">' + sec.header.map(function (h) { return esc(h.t); }).join(' ') + '</div>'; return; }
         if (sec.rows.length === 1 && !sec.edit && sec.header.length <= 12) { body += kpiTiles(sec); return; }
+        if (key === 'tch_viol' && violSplit(sec)) {
+          var nO = sec._open;
+          body += '<h2 class="sub" style="color:#b9770e">⏳ مساءلات لم يُتخذ فيها قرار (' + nO + ')</h2>' +
+            (nO ? tableHtml(sec, si, 0, nO) : '<div class="infoline">لا توجد مساءلات بانتظار القرار ✓</div>') +
+            '<h2 class="sub" style="color:var(--green);margin-top:22px">✅ مساءلات مغلقة (' + (sec.rows.length - nO) + ')</h2>' +
+            (sec.rows.length > nO ? tableHtml(sec, si, nO, sec.rows.length) : '<div class="infoline">لا توجد مساءلات مغلقة بعد</div>');
+          return;
+        }
         body += tableHtml(sec, si);
       });
       if (v.date) {
