@@ -2653,6 +2653,8 @@
   function viewBio() {
     h('<button class="back" data-go="#/home">→ الرئيسية</button><h1>🖐️ بصمة المعلمين</h1><div id="bib"><div class="loading">جارٍ تحميل البصمات…</div></div>');
     document.body.classList.add('wide');
+    var waited = false;
+    bioWant(true);
     var load = function () {
       api('bioDay', { date: bioDate }, 60000).then(draw).catch(function (e) { if (e.auth) return logout(true); var b = document.getElementById('bib'); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
     };
@@ -2662,8 +2664,11 @@
       var L = j.list || [], cnt = { on: 0, late: 0, none: 0, early: 0 };
       L.forEach(function (x) { if (!x.in) cnt.none++; else if (x.late) cnt.late++; else cnt.on++; if (x.early) cnt.early++; });
       var last = j.last || {}, ago = j.ago, sync;
+      var pend = !waited && j.date === j.today && ago != null && ago >= 2;   // طُلبت مزامنة: نعيد التحميل بعد دقيقة ونصف
+      if (pend) { waited = true; setTimeout(function () { if (document.getElementById('bib') && /#\/bio/.test(location.hash)) load(); }, 90000); }
       if (!last.at) sync = '<span class="chip bad">لم يصل شيء من جهاز البصمة بعد</span> <span class="muted" style="font-size:13px">شغّل برنامج الربط على كمبيوتر المدرسة</span>';
       else sync = '<span class="chip ' + (ago != null && ago <= 15 ? 'ok' : 'warn') + '">آخر مزامنة: ' + esc(last.at) + (ago != null ? ' (قبل ' + ago + ' دقيقة)' : '') + '</span>' + (last.err ? ' <span class="chip bad" title="' + esc(last.err) + '">تعذّر الاتصال بالجهاز في آخر محاولة</span>' : '') + (last.devTime ? ' <span class="muted" style="font-size:12px">ساعة الجهاز: ' + esc(last.devTime) + '</span>' : '');
+      if (pend) sync += ' <span class="chip">⏳ طُلبت مزامنة الآن من جهاز البصمة، تتحدث الصفحة وحدها خلال دقيقة ونصف</span>';
       var html = '<div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">' +
         '<label style="display:flex;gap:6px;align-items:center">اليوم: <input type="date" id="bid" value="' + esc(j.date) + '" max="' + esc(j.today) + '"></label>' +
         '<span class="muted" style="font-size:13px">الدوام ' + esc(j.cfg.start) + ' – ' + esc(j.cfg.end) + (j.cfg.grace ? ' · مهلة ' + j.cfg.grace + ' د' : '') + '</span>' +
@@ -6480,9 +6485,16 @@
   window.addEventListener('hashchange', function () { if (!state.sending) route(); });
   document.getElementById('brand').onclick = function () { location.hash = '#/home'; };
 
+  // فتح التطبيق يطلب مزامنة فورية من جهاز البصمة (للإدارة؛ الخادم يتجاهل غيرهم). برنامج كمبيوتر المدرسة يلبّي الطلب خلال دقيقة
+  function bioWant(force) {
+    if (!/admin|director|supervisor/.test(((state.user || {}).roles || []).join(','))) return;
+    try { var t = +(localStorage.getItem('amjad_bio_want') || 0); if (!force && Date.now() - t < 180000) return; localStorage.setItem('amjad_bio_want', String(Date.now())); } catch (e) {}
+    api('bioWant', {}).catch(function () {});
+  }
   // تحديث الصلاحيات والقائمة عند كل فتح (لو أُضيف معلم أو حُذف)
   function refreshMe() {
     if (!state.token || !navigator.onLine) return;
+    bioWant();
     api('me').then(function (j) {
       var same = JSON.stringify([state.user, state.menu]) === JSON.stringify([j.user, j.menu]); // لم يتغير شيء: لا نعيد تحميل الرئيسية
       state.user = j.user; state.menu = j.menu; set('user', j.user); set('menu', j.menu);
@@ -6508,5 +6520,6 @@
   }
 
   route(); refreshMe(); flushOutbox();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && state.token && navigator.onLine) bioWant(); }); // الرجوع إلى التطبيق من الخلفية
   window.__amjad = { state: state, outbox: outbox, flushOutbox: flushOutbox }; // للاختبار
 })();
