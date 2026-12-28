@@ -6486,16 +6486,16 @@
   document.getElementById('brand').onclick = function () { location.hash = '#/home'; };
 
   // فتح التطبيق يطلب مزامنة فورية من جهاز البصمة (للإدارة؛ الخادم يتجاهل غيرهم). برنامج كمبيوتر المدرسة يلبّي الطلب خلال دقيقة
-  function bioWant(force) {
-    if (!/admin|director|supervisor/.test(((state.user || {}).roles || []).join(','))) return;
-    try { var t = +(localStorage.getItem('amjad_bio_want') || 0); if (!force && Date.now() - t < 180000) return; localStorage.setItem('amjad_bio_want', String(Date.now())); } catch (e) {}
-    api('bioWant', {}).catch(function () {});
+  function bioWant(force, viaMe) {
+    if (!/admin|director|supervisor/.test(((state.user || {}).roles || []).join(','))) return false;
+    try { var t = +(localStorage.getItem('amjad_bio_want') || 0); if (!force && Date.now() - t < 180000) return false; localStorage.setItem('amjad_bio_want', String(Date.now())); } catch (e) {}
+    if (!viaMe) api('bioWant', {}).catch(function () {});
+    return true;   // viaMe: الطلب يُرسل مع «me» نفسه بلا طلب إضافي
   }
   // تحديث الصلاحيات والقائمة عند كل فتح (لو أُضيف معلم أو حُذف)
   function refreshMe() {
     if (!state.token || !navigator.onLine) return;
-    bioWant();
-    api('me').then(function (j) {
+    api('me', bioWant(false, true) ? { bio: 1 } : {}).then(function (j) {
       var same = JSON.stringify([state.user, state.menu]) === JSON.stringify([j.user, j.menu]); // لم يتغير شيء: لا نعيد تحميل الرئيسية
       state.user = j.user; state.menu = j.menu; set('user', j.user); set('menu', j.menu);
       if (!same && (/^#\/(home)?$/.test(location.hash || '#/home') || !location.hash)) viewHome();
