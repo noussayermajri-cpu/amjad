@@ -3500,7 +3500,7 @@
     queue(entry);               // يُحفظ في الجهاز قبل الإرسال؛ لا يضيع حتى لو أُغلق التطبيق
     del('draft_' + F.key);
     inFlight[entry.clientId] = 1;
-    if (F.key === 'absence' && !(state.user || {}).kiosk) return bgSubmit(entry);
+    if (F.key !== 'violation' && !(state.user || {}).kiosk) return bgSubmit(entry); // الحفظ في الخلفية: الغياب والسلوك
     api('submit', { formKey: entry.formKey, answers: entry.answers, visitedPages: entry.visitedPages, clientId: entry.clientId, rmt: entry.rmt, rmtC: entry.rmtC, rmtP: entry.rmtP }, entry.formKey === 'violation' ? 120000 : 60000)
       .then(function (j) {
         delete inFlight[entry.clientId];
@@ -3531,18 +3531,18 @@
     api('submit', { formKey: entry.formKey, answers: entry.answers, visitedPages: entry.visitedPages, clientId: entry.clientId, rmt: entry.rmt, rmtC: entry.rmtC, rmtP: entry.rmtP }, 60000).then(function (j) {
       delete inFlight[entry.clientId]; dequeue(entry.clientId);
       if (here()) { F = snap; return viewDone(true, j.savedAt, j); }
-      if (mine()) { toast('✓ تم حفظ رصد الغياب', 4000); if (document.getElementById('myrec')) { loadMyRec(); loadMyMirror(); } }
+      if (mine()) { toast('✓ تم حفظ «' + entry.title + '»', 4000); if (document.getElementById('myrec')) { loadMyRec(); loadMyMirror(); } }
     }).catch(function (e) {
       delete inFlight[entry.clientId];
       if (e.auth) { markOutbox(entry.clientId, { status: 'pending' }); if (mine()) logout(true); return; }
       if (e.server) {
         if (here()) { dequeue(entry.clientId); F = snap; set('draft_' + F.key, { answers: F.answers, page: F.page, history: F.history }); return renderPage(e.message); }
         markOutbox(entry.clientId, { status: 'error', error: e.message });
-        if (mine()) toast('⚠️ لم يُحفظ رصد الغياب: ' + e.message + ' — افتح «بانتظار الإرسال»', 10000);
+        if (mine()) toast('⚠️ لم يُحفظ «' + entry.title + '»: ' + e.message + ' — افتح «بانتظار الإرسال»', 10000);
         return;
       }
       markOutbox(entry.clientId, { status: 'pending' });
-      if (here()) { F = snap; viewDone(false); } else if (mine()) toast('📤 لم يصل الرصد بعد، سيُرسل تلقائياً', 6000);
+      if (here()) { F = snap; viewDone(false); } else if (mine()) toast('📤 لم يصل «' + entry.title + '» بعد، سيُرسل تلقائياً', 6000);
     });
   }
 
