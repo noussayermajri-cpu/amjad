@@ -555,7 +555,7 @@
       $st.textContent = 'جارٍ التحميل…'; $res.innerHTML = '';
       api('subGet', { date: S.date }).then(function (j) {
         S.teachers = j.teachers; S.saved = j.saved || []; S.absent = {};
-        document.getElementById('sday').textContent = j.day + (j.holiday ? ' — إجازة' : '');
+        document.getElementById('sday').textContent = j.day + (j.holiday ? ' — لا حصص' : '');
         S.saved.forEach(function (r) { S.absent[r.t] = 1; });
         $st.innerHTML = j.teachers.map(function (x) {
           return '<label class="chk" style="display:inline-block;min-width:12em;margin:.2em .4em"><input type="checkbox" data-t="' + esc(x.t) + '"' + (S.absent[x.t] ? ' checked' : '') + '> ' + esc(x.t) +
@@ -1062,7 +1062,7 @@
       if (j) { set('kiosk_skew2', j.now - (rNow().getHours() * 60 + rNow().getMinutes())); KSK.J = j; }
       j = KSK.J; if (!j) return;
       var now = kskNow(), cur = j.cur, nx = j.next;
-      var curH = j.holiday ? '<div style="font-size:26px">اليوم إجازة 🌴</div>' : cur ? '<div style="font-size:22px">الحصة الآن</div><div style="font-size:34px;font-weight:800;color:#0b4f72">الحصة ' + esc(cur.p) + ' · ' + esc(cur.s) + '</div><div style="font-size:22px">أ. ' + esc(cur.t) + '</div>' +
+      var curH = j.holiday ? '<div style="font-size:26px">لا توجد حصص اليوم</div>' : cur ? '<div style="font-size:22px">الحصة الآن</div><div style="font-size:34px;font-weight:800;color:#0b4f72">الحصة ' + esc(cur.p) + ' · ' + esc(cur.s) + '</div><div style="font-size:22px">أ. ' + esc(cur.t) + '</div>' +
         '<div style="background:#e8eef2;border-radius:12px;height:18px;overflow:hidden;margin:10px auto;max-width:600px"><i style="display:block;height:100%;width:' + Math.max(0, Math.min(100, Math.round((now - cur.from) / Math.max(1, cur.to - cur.from) * 100))) + '%;background:linear-gradient(90deg,#8DB56B,#1A9BD7)"></i></div>' +
         '<div style="font-size:26px">⏱ باقي <b style="color:#c0392b">' + kskFmt(cur.to - now) + '</b> · تنتهي ' + esc(cur.b || kskHm(cur.to)) + '</div>' : '<div style="font-size:26px;color:#555">لا توجد حصة الآن</div>';
       b.innerHTML = '<div style="text-align:center;padding:10px">' +
@@ -1156,7 +1156,7 @@
     h(back + '<h1>⭐ نجوم التحفيز</h1><div id="ptb"><div class="loading">جارٍ التحميل…</div></div>');
     api('ptsLesson', {}, 60000).then(function (j) {
       var b = document.getElementById('ptb'); if (!b) return;
-      if (j.holiday) { b.innerHTML = '<div class="infoline">اليوم إجازة.</div>'; return; }
+      if (j.holiday) { b.innerHTML = '<div class="infoline">لا توجد حصص اليوم (إجازة أو أيام اختبارات).</div>'; return; }
       if (!j.cur.length) { b.innerHTML = '<div class="infoline">تُمنح النجوم أثناء حصتك فقط. لا توجد لديك حصة الآن.</div><div class="vbtns"><a class="btn ghost" href="#/honor">🏆 لوحة الشرف</a></div>'; return; }
       var cls = j.cur.map(function (x) { return x.c; }); if (cls.indexOf(PTS.c) < 0) PTS.c = cls[0];
       if (j.cats.indexOf(PTS.cat) < 0) PTS.cat = j.cats[0];
@@ -1911,7 +1911,7 @@
     var fail = function (e, btn) { if (btn) btn.disabled = false; if (e.auth) return logout(true); toast(e.net ? 'تعذر الاتصال' : e.message, 5000); };
     var draw = function (j) {
       var b = document.getElementById('evb'); if (!b) return;
-      if (j.holiday) { b.innerHTML = '<div class="infoline">هذا اليوم إجازة أو عطلة نهاية الأسبوع.</div>'; return; }
+      if (j.holiday) { b.innerHTML = '<div class="infoline">لا توجد حصص في هذا اليوم (إجازة أو أيام اختبارات أو عطلة نهاية الأسبوع).</div>'; return; }
       var po = function (id, v) { var s = '<select id="' + id + '">'; for (var i = 1; i <= 7; i++) s += '<option' + (i === v ? ' selected' : '') + '>' + i + '</option>'; return s + '</select>'; };
       var html = '<div class="card"><h3 style="margin:0 0 8px">➕ تسجيل فعالية</h3>' +
         '<label>النوع <select id="evt">' + EVT_TYPES.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
@@ -2238,7 +2238,7 @@
   }
   function passDraw() {
     var b = document.getElementById('passb'), j = PASS.j; if (!b || !j) return;
-    if (j.holiday) { b.innerHTML = '<div class="infoline">اليوم إجازة.</div>'; return; }
+    if (j.holiday) { b.innerHTML = '<div class="infoline">لا توجد حصص اليوم (إجازة أو أيام اختبارات).</div>'; return; }
     var html = '', cls = (j.cur || []).map(function (x) { return x.c; }), board = j.role !== 'teacher';
     if (cls.length) {
       if (cls.indexOf(PASS.c) < 0) PASS.c = cls[0];
@@ -2330,7 +2330,7 @@
     h(back + T + '<div id="lateb"><div class="loading">جارٍ التحميل…</div></div>');
     api('lateGet', {}, 60000).then(function (j) {
       var b = document.getElementById('lateb'); if (!b) return;
-      if (j.holiday) { b.innerHTML = '<div class="infoline">اليوم إجازة.</div>'; return; }
+      if (j.holiday) { b.innerHTML = '<div class="infoline">لا توجد حصص اليوم (إجازة أو أيام اختبارات).</div>'; return; }
       var cls = Object.keys(j.classes).sort(function (x, y) { return (parseInt(x, 10) - parseInt(y, 10)) || x.localeCompare(y); });
       if (!LATE.c || !j.classes[LATE.c]) LATE.c = cls[0];
       var done = {}; j.today.forEach(function (x) { done[x.c + '|' + x.name] = x; });
@@ -2384,7 +2384,7 @@
   }
   function drawEnt() {
     var j = ENT.d, b = document.getElementById('entb'); if (!b || !j) return;
-    if (j.holiday) { b.innerHTML = '<div class="infoline">اليوم إجازة.</div>'; return; }
+    if (j.holiday) { b.innerHTML = '<div class="infoline">لا توجد حصص اليوم (إجازة أو أيام اختبارات).</div>'; return; }
     var ps = [], n = riyadhMins(); j.list.forEach(function (x) { if (ps.indexOf(x.p) < 0) ps.push(x.p); });
     var rows = j.list.filter(function (x) { return x.p === ENT.p; });
     var cnt = function (p) { var a = j.list.filter(function (x) { return x.p === p; }); return a.filter(function (x) { return x.m; }).length + '/' + a.length; };
@@ -2502,7 +2502,7 @@
     var SS = { s: state_(B.s), p: state_(B.p) };
     var same = JSON.stringify(B.s) === JSON.stringify(B.p);
     var modeTxt = j.bells && j.bells.mode ? ' · التوقيت: ' + esc(j.bells.mode) : '';
-    var head = j.holiday ? '<div class="opsnow">🌴 اليوم إجازة – لا توجد حصص</div>' : same ? line('المدرسة', SS.s) : line('المتوسط والثانوي', SS.s) + line('الابتدائي', SS.p);
+    var head = j.holiday ? '<div class="opsnow">لا توجد حصص اليوم (إجازة أو أيام اختبارات)</div>' : same ? line('المدرسة', SS.s) : line('المتوسط والثانوي', SS.s) + line('الابتدائي', SS.p);
     hd.innerHTML = '<div class="opshead"><div class="opsclock">' + m2hm(n) + '</div><div>' + esc(dualDate(j.date).g) + modeTxt + head + '</div></div>';
     if (j.holiday) { b.innerHTML = ''; return; }
     var key = function (p, c) { return p + '|' + c; }, R = {}, SB = {};
@@ -2728,7 +2728,7 @@
         }).join('') + '</table>';
       var nowR = today.filter(function (r) { return String(r.p) === curOf(r.c); })[0];
       return '<div class="card dpt' + (t.t === me ? ' me' : '') + '"><div class="dpth"><b>أ. ' + esc(t.t) + '</b><span class="chip">' + t.rows.length + ' حصة/أسبوع</span></div>' + subj +
-        '<div class="dptoday">' + (j.holiday ? 'اليوم إجازة' : nowR ? '📍 الآن: الحصة ' + nowR.p + ' – ' + esc(nowR.s) + ' – فصل ' + esc(nowR.c) : today.length ? 'اليوم: ' + today.map(function (r) { return 'ح' + r.p + ' ' + esc(r.c); }).join(' · ') : 'لا حصص له اليوم') + '</div>' +
+        '<div class="dptoday">' + (j.holiday ? 'لا حصص اليوم' : nowR ? '📍 الآن: الحصة ' + nowR.p + ' – ' + esc(nowR.s) + ' – فصل ' + esc(nowR.c) : today.length ? 'اليوم: ' + today.map(function (r) { return 'ح' + r.p + ' ' + esc(r.c); }).join(' · ') : 'لا حصص له اليوم') + '</div>' +
         '<details><summary>الجدول الأسبوعي</summary>' + grid + '</details></div>';
     }).join('') + '</div>';
     html += '<div class="muted" style="font-size:12.5px;margin-top:8px">يُنسب المعلم للقسم الذي يدرّس فيه أكثر حصصه، وتظهر كل مواده تحت اسمه. المصدر: جدول المعلمين المعتمد.</div>';
@@ -4957,7 +4957,7 @@
     };
     function draw() {
       var j = R.data;
-      if (j.holiday) return (document.getElementById('rmb').innerHTML = '<div class="infoline">هذا اليوم إجازة أو عطلة نهاية الأسبوع.</div>');
+      if (j.holiday) return (document.getElementById('rmb').innerHTML = '<div class="infoline">لا توجد حصص في هذا اليوم (إجازة أو أيام اختبارات أو عطلة نهاية الأسبوع).</div>');
       var by = {}, bc = {};
       j.miss.forEach(function (x) { (by[x.t] = by[x.t] || []).push(x); (bc[x.c] = bc[x.c] || []).push(x); });
       var nat = function (a, b) { return String(a).localeCompare(String(b), 'ar', { numeric: true }); };
@@ -5769,7 +5769,7 @@
         if (!t || !d) return;
         $p.innerHTML = '<option value="">جارٍ التحميل…</option>';
         api('visSlots', { t: t, date: d, id: v ? v.id : '' }).then(function (j) {
-          if (j.holiday) { $p.innerHTML = '<option value="">' + esc(j.day) + ' إجازة</option>'; return; }
+          if (j.holiday) { $p.innerHTML = '<option value="">' + esc(j.day) + ' – لا حصص</option>'; return; }
           if (j.early) { $p.innerHTML = '<option value="">أقرب موعد ' + esc(j.minDate) + ' (إبلاغ قبل أسبوع)</option>'; return; }
           if (j.full) { $p.innerHTML = '<option value="">اكتمل الحد: زيارتان في هذا اليوم</option>'; return; }
           $p.innerHTML = j.lessons.length ? '<option value="">— اختر —</option>' + j.lessons.map(function (l) {
@@ -5810,7 +5810,7 @@
     }
     function walkDraw() {
       var j = WK.data, $b = document.getElementById('wbody'); if (!$b) return;
-      if (j.holiday) { $b.innerHTML = '<div class="warnbox">' + esc(j.day) + ' إجازة أو عطلة نهاية الأسبوع.</div>'; return; }
+      if (j.holiday) { $b.innerHTML = '<div class="warnbox">' + esc(j.day) + ' – لا توجد حصص (إجازة أو أيام اختبارات أو عطلة).</div>'; return; }
       var lbtn = function (x) { return '<button class="btn small ghost" data-wp="' + x.p + '" data-wt="' + esc(x.t) + '">ح' + x.p + ' · ' + esc(x.c) + ' · ' + esc(x.t) + '</button>'; };
       var html = '';
       // جولة يدوية: يختار الزائر الفصل والحصة، ويظهر المعلم والمادة من الجدول ويمكن تغييرهما
